@@ -21,6 +21,12 @@ const INDEX_VERSION: u32 = 3;
 const AGENTS: [&str; 6] = ["codex", "claude", "antigravity", "pi", "hermes", "dsh"];
 const LIVE_WINDOW_MS: i64 = 15 * 60_000;
 const SCAN_INTERVAL: Duration = Duration::from_secs(8);
+/// Thousands of old transcripts never change again. Between full passes only
+/// the recently written ones and the folders they live in are looked at.
+const FULL_SCAN_MS: i64 = 60_000;
+const HOT_FILE_MS: i64 = 6 * 60 * 60_000;
+/// The saved index is only a head start: anything missing from it is read again.
+const SAVE_INTERVAL_MS: i64 = 60_000;
 const IDLE_AFTER_MS: i64 = 90_000;
 
 #[derive(Clone, Copy, Default, Serialize, Deserialize, Debug, PartialEq)]
@@ -91,6 +97,8 @@ struct Runtime {
     last_request: i64,
     dirty: bool,
     started: bool,
+    last_full: i64,
+    last_save: i64,
 }
 
 static RUNTIME: OnceLock<Mutex<Runtime>> = OnceLock::new();
@@ -399,6 +407,36 @@ fn sources() -> Vec<(String, PathBuf)> {
     out
 }
 
+/// The files worth checking between full passes: those written lately, plus any
+/// new transcript next to them (a new conversation in the same folder).
+fn hot_sources(files: &HashMap<String, FileState>, now: i64) -> Vec<(String, PathBuf)> {
+    let mut out = Vec::new();
+    let mut folders: HashMap<PathBuf, String> = HashMap::new();
+    for (key, state) in files {
+        if now - (state.mtime as i64) >= HOT_FILE_MS {
+            continue;
+        }
+        let path = PathBuf::from(key);
+        if let Some(dir) = path.parent() {
+            folders.insert(dir.to_path_buf(), state.agent.clone());
+        }
+        out.push((state.agent.clone(), path));
+    }
+    for (dir, agent) in folders {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.extension().and_then(|x| x.to_str()) == Some("jsonl")
+                && !files.contains_key(p.to_string_lossy().as_ref())
+                && e.file_type().is_ok_and(|t| t.is_file())
+            {
+                out.push((agent.clone(), p));
+            }
+        }
+    }
+    out
+}
+
 fn index_path() -> Option<PathBuf> {
     // Kept beside the desktop app, not in the connector folder (its ACL is locked down).
     dirs::data_local_dir().map(|d| d.join("khLink").join("usage-index.json"))
@@ -424,17 +462,26 @@ fn save_index(index: &Index) {
     }
 }
 
-/// One pass over every transcript; unchanged files cost one metadata call.
-fn scan_once() {
-    {
+/// One pass over the transcripts; unchanged files cost one metadata call.
+/// `full` looks at every file, otherwise only at the recently active ones.
+fn scan_once(full: bool) {
+    let hot = {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         if rt.scanning {
             return;
         }
         rt.scanning = true;
-    }
-    let files = sources();
-    {
+        let now = now_ms();
+        if full || !rt.scanned_once || rt.last_full == 0 || now - rt.last_full >= FULL_SCAN_MS {
+            rt.last_full = now;
+            None
+        } else {
+            Some(hot_sources(&rt.index.files, now))
+        }
+    };
+    let full = hot.is_none();
+    let files = hot.unwrap_or_else(sources);
+    if full {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         rt.progress = (0, files.len());
     }
@@ -458,12 +505,16 @@ fn scan_once() {
         if rt.scanned_once {
             rt.live.extend(live);
         }
-        rt.progress = (i + 1, files.len());
+        if full {
+            rt.progress = (i + 1, files.len());
+        }
     }
     let snapshot = {
         let mut rt = runtime().lock().unwrap_or_else(|e| e.into_inner());
         let before = rt.index.files.len();
-        rt.index.files.retain(|k, _| seen.contains(k));
+        if full {
+            rt.index.files.retain(|k, _| seen.contains(k));
+        }
         if rt.index.files.len() != before {
             rt.dirty = true;
         }
@@ -471,9 +522,13 @@ fn scan_once() {
         rt.live.retain(|(ts, _, _)| *ts >= cutoff);
         rt.scanning = false;
         rt.scanned_once = true;
-        rt.progress = (files.len(), files.len());
-        if rt.dirty {
+        if full {
+            rt.progress = (files.len(), files.len());
+        }
+        let now = now_ms();
+        if rt.dirty && now - rt.last_save >= SAVE_INTERVAL_MS {
             rt.dirty = false;
+            rt.last_save = now;
             rt.index.version = INDEX_VERSION;
             Some(rt.index.clone())
         } else {
@@ -499,7 +554,7 @@ fn ensure_started() {
     rt.scanned_once = !rt.index.files.is_empty();
     drop(rt);
     std::thread::spawn(|| loop {
-        scan_once();
+        scan_once(false);
         loop {
             std::thread::sleep(SCAN_INTERVAL);
             let last = runtime().lock().unwrap_or_else(|e| e.into_inner()).last_request;
@@ -787,7 +842,7 @@ pub async fn token_dashboard(range: String, tz_offset_min: i64, refresh: Option<
         if refresh == Some(true) {
             let busy = runtime().lock().unwrap_or_else(|e| e.into_inner()).scanning;
             if !busy {
-                scan_once();
+                scan_once(true);
             }
         }
         dashboard(&range, tz_offset_min)
@@ -938,11 +993,40 @@ mod tests {
     }
 
     #[test]
+    fn between_full_passes_only_recent_files_and_their_new_neighbours_are_checked() {
+        let dir = std::env::temp_dir().join(format!("khlink-usage-hot-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let (active, quiet) = (dir.join("active"), dir.join("quiet"));
+        fs::create_dir_all(&active).unwrap();
+        fs::create_dir_all(&quiet).unwrap();
+        for f in [active.join("now.jsonl"), active.join("old.jsonl"), active.join("new.jsonl"), active.join("note.txt"), quiet.join("old.jsonl")] {
+            fs::write(f, "").unwrap();
+        }
+        let now = now_ms();
+        let known = |p: PathBuf, age: i64| (p.to_string_lossy().to_string(), FileState { agent: "claude".into(), mtime: (now - age) as u64, ..Default::default() });
+        let files: HashMap<String, FileState> = [
+            known(active.join("now.jsonl"), 1000),
+            known(active.join("old.jsonl"), HOT_FILE_MS + 1000),
+            known(quiet.join("old.jsonl"), HOT_FILE_MS + 1000),
+        ].into_iter().collect();
+        let mut got: Vec<_> = hot_sources(&files, now).into_iter().map(|(a, p)| (a, p.file_name().unwrap().to_string_lossy().to_string())).collect();
+        got.sort();
+        assert_eq!(got, vec![("claude".to_string(), "new.jsonl".to_string()), ("claude".to_string(), "now.jsonl".to_string())]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     #[ignore]
     fn real_scan_on_this_computer() {
         let t = std::time::Instant::now();
-        scan_once();
+        scan_once(true);
         println!("scan {:?} files {}", t.elapsed(), runtime().lock().unwrap().index.files.len());
+        let t = std::time::Instant::now();
+        scan_once(true);
+        println!("full again {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        scan_once(false);
+        println!("recent only {:?}", t.elapsed());
         if let Ok(dir) = std::env::var("KH_USAGE_DUMP") {
             for r in ["today", "7d", "30d", "all"] {
                 let _ = &dir;

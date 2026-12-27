@@ -46,8 +46,19 @@ function codexNotInstalled() {
 // long as the connector lives, and each PowerShell start held the whole
 // connector for 2-13 seconds on a busy computer. Only the first answer is
 // waited for; an expired one stays in use while a new one is read aside.
-const storeProbes = new Map(); // file -> { ok, until, reading }
-const rememberProbe = (file, ok) => storeProbes.set(file, { ok, until: Date.now() + (ok ? 180_000 : 30_000) });
+//
+// One failed check does not drop a build that has been working. On a busy
+// computer that happened several times a day, and each time the host moved to
+// a two-month-old codex.exe left in LOCALAPPDATA and back again, both of them
+// restarts (2026-12-22..25). It has to fail twice in a row; a build that was
+// really removed is gone from disk and is skipped at once.
+const storeProbes = new Map(); // file -> { ok, until, reading, failed }
+const rememberProbe = (file, ok) => {
+  const before = storeProbes.get(file);
+  const doubted = !ok && before?.ok && !before.failed;
+  if (doubted) return storeProbes.set(file, { ok: true, failed: true, until: Date.now() + 5_000 });
+  return storeProbes.set(file, { ok, until: Date.now() + (ok ? 180_000 : 30_000) });
+};
 function canLaunchStoreBinary(file) {
   // A stale package can pass existsSync but fail CreateProcess with EPERM.
   const cached = storeProbes.get(file);
@@ -60,7 +71,8 @@ function canLaunchStoreBinary(file) {
     return cached.ok;
   }
   const result = spawnSync(file, ['--version'], { stdio: 'ignore', windowsHide: true, timeout: 3000 });
-  const ok = !result.error && result.status === 0;
+  // It started and was only slow: a stale package fails at once instead.
+  const ok = result.error?.code === 'ETIMEDOUT' || (!result.error && result.status === 0);
   rememberProbe(file, ok);
   return ok;
 }
@@ -74,8 +86,22 @@ function newestPackage(a, b) {
 
 let storeLookup; // { dirs, until, reading }
 const STORE_QUERY = "[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); Get-AppxPackage | Where-Object { $_.Name -eq 'OpenAI.Codex' -or $_.Name -eq 'OpenAI.CodexBeta' } | ForEach-Object { $_.InstallLocation }";
+const STORE_REGISTRY = 'HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\Repository\\Packages';
+// The same list from the registry, for when PowerShell did not answer in time.
+function storeFromRegistry() {
+  const reg = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'reg.exe');
+  try {
+    const output = execFileSync(reg, ['query', STORE_REGISTRY, '/s', '/f', 'OpenAI.Codex', '/d'],
+      { encoding: 'utf8', windowsHide: true, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return [...output.matchAll(/PackageRootFolder\s+REG_SZ\s+(.+?)\s*$/gm)].map(m => m[1])
+      .filter(dir => /^OpenAI\.Codex(Beta)?_/.test(path.basename(dir))).join('\n');
+  } catch { return ''; }
+}
 function rememberStore(output) {
-  const dirs = String(output || '').trim().split(/\r?\n/).filter(p => path.isAbsolute(p)).sort(newestPackage);
+  let dirs = String(output || '').trim().split(/\r?\n/).filter(p => path.isAbsolute(p)).sort(newestPackage);
+  // An empty answer after a full one is a failed read, not an uninstall: a
+  // removed package is gone from disk, which every candidate is checked for.
+  if (!dirs.length && storeLookup?.dirs.length) dirs = storeLookup.dirs;
   storeLookup = { dirs, until: Date.now() + 180_000 };
 }
 function registeredStoreCodex() {
@@ -84,8 +110,8 @@ function registeredStoreCodex() {
   if (!storeLookup) {
     let output = '';
     try { output = execFileSync(powershell, args, { encoding: 'utf8', windowsHide: true, timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] }); }
-    catch { /* AppX unavailable on this installation. */ }
-    rememberStore(output);
+    catch { /* AppX unavailable on this installation, or too slow. */ }
+    rememberStore(output?.trim() ? output : storeFromRegistry());
   } else if (Date.now() >= storeLookup.until && !storeLookup.reading) {
     const old = storeLookup;
     old.reading = true;
@@ -300,7 +326,7 @@ class CodexClient extends EventEmitter {
       })); }, timeoutMs);
       this.pending.set(id, { method, resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
       // Register first: a synchronous/very fast transport reply used to be lost.
-      try { this.send({ jsonrpc: '2.0', id, method, params }); }
+      try { this.send({ jsonrpc: '2.0', id, method, params: allProviders(method, params) }); }
       catch (error) { const item = this.pending.get(id); this.pending.delete(id); item?.reject(Object.assign(error, { delivery: 'not_sent', method })); }
     });
   }
@@ -358,6 +384,13 @@ async function terminateOwnedHost(config, state) {
     if (!current || current.pid !== state.pid) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+}
+
+// Without modelProviders Codex lists only tasks recorded under the provider that
+// config.toml names right now. After a switch (custom -> openai, 2026-12-25) that
+// hid every older task: no pins, no status, no new messages on the phone.
+function allProviders(method, params) {
+  return method === 'thread/list' && !params?.modelProviders ? { ...params, modelProviders: [] } : params;
 }
 
 module.exports = { CodexClient, findCodexBinary, resolveCodexBinary };

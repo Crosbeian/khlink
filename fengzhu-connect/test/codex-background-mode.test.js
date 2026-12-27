@@ -521,9 +521,14 @@ test('missing write receipt is uncertain and never sent again on retry', async (
 test('background phone answers protocol questions directly and identifies questions owned by another app', async () => {
   const { c, windows } = fixture();
   c.workbenchApi = { effectiveDriverMode: () => 'background' };
-  for (const action of ['claude.desktop.answer', 'codex.question.skip']) {
-    await assert.rejects(send(c, action, action, { driverMode: undefined }), /原窗口/);
-  }
+  // A question of the window goes to the window's own panel, which checks it.
+  const asked = [];
+  c.answerCodexOnDesktop = async (id) => { asked.push(['answer', id]); return { answered: true }; };
+  c.submitSkippedQuestions = async (id) => { asked.push(['skip', id]); return { skipped: ['q'] }; };
+  c.withCodexDesktopWindowLock = (run) => run();
+  await send(c, 'claude.desktop.answer', 'claude.desktop.answer', { driverMode: undefined });
+  await send(c, 'codex.question.skip', 'codex.question.skip', { driverMode: undefined });
+  assert.deepEqual(asked, [['answer', 'chat'], ['skip', 'chat']]);
   c.codex.serverRequests = new Map([['7', { id: 7, method: 'item/tool/requestUserInput',
     params: { threadId: 'chat', questions: [{ id: 'q', question: '选哪一个？', options: [{ label: '一', description: '方案一' }] }] } }]]);
   const replies = [];
@@ -585,6 +590,41 @@ test('live answers steer the asking turn; an answered, replaced or cancelled que
     assert.equal(calls.length, status === 'running' ? 1 : 0);
     if (calls.length) assert.equal(calls[0][1].expectedTurnId, 'original-turn');
     assert.deepEqual(windows, []);
+  }
+});
+
+// Codex writes the user's messages again when it compacts, in the middle of the turn.
+test('a question can still be answered after the turn was compacted', async t => {
+  for (const [completed, askedAfter] of [[false, false], [false, true], [true, false], [true, true]]) {
+    const { c, calls } = fixture(() => ({ turnId: 'original-turn', turn: { id: 'answer-turn' } }));
+    let { text, edge, record } = asyncCard(t, c);
+    record('compacted', { message: '摘'.repeat(400_000) });
+    record('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: '帮我挑茶' }] });
+    if (askedAfter) {
+      record('response_item', { type: 'function_call', call_id: 'cup', name: 'request_user_input_async',
+        arguments: JSON.stringify({ questions: [{ title: '用哪个杯子？' }] }) });
+      text = text.replace('tea', 'cup').replace('选哪种茶？', '用哪个杯子？');
+    }
+    if (completed) edge('task_complete');
+    const res = await send(c, 'turn.steer', 'one', { text, turnId: 'original-turn' });
+    assert.equal(res.accepted, true, JSON.stringify({ completed, askedAfter, res }));
+    assert.deepEqual(calls.map(([method]) => method), [completed ? 'turn/start' : 'turn/steer']);
+  }
+});
+
+test('a question is matched wherever a read of the record happens to begin', async t => {
+  const fs = require('node:fs');
+  for (let shift = 0; shift < 3; shift += 1) {
+    const { c, calls } = fixture(() => ({ turnId: 'original-turn' }));
+    const { text } = asyncCard(t, c);
+    const file = c.rolloutFilesByThread.get('chat');
+    const bytes = fs.readFileSync(file), at = bytes.indexOf(Buffer.from('哪种茶')) + shift;
+    const filler = JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', pad: '' }, timestamp: new Date().toISOString() });
+    const pad = 512 * 1024 - (bytes.length - at) - Buffer.byteLength(filler) - 1;
+    fs.appendFileSync(file, filler.replace('"pad":""', `"pad":"${'x'.repeat(pad)}"`) + '\n');
+    assert.equal(fs.statSync(file).size - 512 * 1024, at);
+    assert.equal((await send(c, 'turn.steer', 'one', { text, turnId: 'original-turn' })).accepted, true);
+    assert.equal(calls.length, 1);
   }
 });
 

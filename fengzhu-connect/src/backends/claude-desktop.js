@@ -8,6 +8,7 @@
 // a metadata file for a session created from the phone so the desktop sidebar
 // lists it the next time the app loads its session list.
 const fs = require('node:fs');
+const { openHeld, closeHeld } = require('../held-files');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -341,13 +342,14 @@ function lineAround(fd, size, at) {
 // The transcript row with this uuid, scanning the file in chunks: a long
 // session's transcript runs to hundreds of MB, too big to read whole (and,
 // past ~512 MB, too long for one string).
-function readTranscriptRow(file, uuid) {
-  const fd = fs.openSync(file, 'r');
+function readTranscriptRow(file, uuid, retry = true) {
+  const fd = openHeld(file);
   try {
     const size = fs.fstatSync(fd).size;
     const key = `${file}|${uuid}`;
     let range = transcriptRowRanges.get(key);
-    if (!range || range.end > size) {
+    const remembered = Boolean(range && range.end <= size);
+    if (!remembered) {
       range = null;
       const needle = Buffer.from(`"uuid":"${uuid}"`); const chunk = 8 << 20;
       const buffer = Buffer.alloc(chunk + needle.length);
@@ -364,8 +366,15 @@ function readTranscriptRow(file, uuid) {
       transcriptRowRanges.set(key, range);
     }
     const line = Buffer.alloc(range.end - range.start); fs.readSync(fd, line, 0, line.length, range.start);
-    return JSON.parse(line.toString('utf8'));
-  } finally { fs.closeSync(fd); }
+    let row = null;
+    try { row = JSON.parse(line.toString('utf8')); } catch (error) { if (!remembered) throw error; }
+    // A transcript written anew has other rows at the remembered place.
+    if (remembered && row?.uuid !== uuid) {
+      transcriptRowRanges.delete(key);
+      return retry ? readTranscriptRow(file, uuid, false) : null;
+    }
+    return row;
+  } finally { closeHeld(fd); }
 }
 
 // The image a ref points to, as raw bytes, read from the transcript on disk.
@@ -373,9 +382,9 @@ function readTranscriptImage(file, ref) {
   const [uuid, blockIndex, partIndex] = String(ref || '').split('/');
   if (!/^[0-9a-f-]{36}$/i.test(uuid || '')) throw new Error('无效的图片引用');
   const row = readTranscriptRow(file, uuid);
-  if (!row) throw new Error('找不到这张图片');
+  if (!row) { console.error(`[fengzhu-connect] picture ${uuid} is not in ${path.basename(file)}`); throw new Error('找不到这张图片'); }
   const part = row?.message?.content?.[Number(blockIndex)]?.content?.[Number(partIndex)];
-  if (part?.type !== 'image' || typeof part.source?.data !== 'string') throw new Error('找不到这张图片');
+  if (part?.type !== 'image' || typeof part.source?.data !== 'string') { console.error(`[fengzhu-connect] picture ${ref}: no image data in its row`); throw new Error('找不到这张图片'); }
   return { bytes: Buffer.from(part.source.data, 'base64'), mimeType: part.source.media_type || 'image/png' };
 }
 
@@ -560,7 +569,7 @@ function forEachTranscriptChunk(file, offset, lineCount, onLines, { firstTail = 
   let size; try { size = fs.statSync(file).size; } catch { return null; }
   if (size < offset) { offset = 0; lineCount = 0; }
   if (size === offset) return { offset, lineCount, skipped: false };
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   try {
     let skipped = false;
     if (offset === 0 && firstTail && size > firstTail) {
@@ -583,7 +592,7 @@ function forEachTranscriptChunk(file, offset, lineCount, onLines, { firstTail = 
       offset += end + 1; lineCount += lines.length;
     }
     return { offset, lineCount, skipped };
-  } finally { fs.closeSync(fd); }
+  } finally { closeHeld(fd); }
 }
 
 // Read new transcript lines after `offset` bytes. Only complete lines are
@@ -610,7 +619,7 @@ function readTranscript(file, offset = 0, lineCount = 0, previousState = {}, opt
 function peekTranscriptState(file, tailBytes = 64 * 1024) {
   let size; try { size = fs.statSync(file).size; } catch { return null; }
   const start = Math.max(0, size - tailBytes);
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   try {
     const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start);
     const lines = buffer.toString('utf8').split('\n');
@@ -618,7 +627,7 @@ function peekTranscriptState(file, tailBytes = 64 * 1024) {
     const state = {};
     transcriptItems(lines.filter(Boolean), 0, state);
     return state;
-  } finally { fs.closeSync(fd); }
+  } finally { closeHeld(fd); }
 }
 
 // What an unanswered prompt is about: the newest tool call in the transcript
@@ -637,9 +646,9 @@ const BRANCH_STAY = '留在当前分支';
 function pendingToolUse(file, tool, tailBytes = 256 * 1024) {
   let size; try { size = fs.statSync(file).size; } catch { return null; }
   const start = Math.max(0, size - tailBytes);
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   let text;
-  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { fs.closeSync(fd); }
+  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { closeHeld(fd); }
   const lines = text.split('\n'); if (start > 0) lines.shift();
   const calls = []; const answered = new Set();
   for (const line of lines) {
@@ -663,9 +672,9 @@ function toolUseAnswered(file, toolUseId, tailBytes = 1024 * 1024) {
   if (!file || !toolUseId) return false;
   let size; try { size = fs.statSync(file).size; } catch { return false; }
   const start = Math.max(0, size - tailBytes);
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   let text;
-  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { fs.closeSync(fd); }
+  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { closeHeld(fd); }
   return text.includes(`"tool_use_id":"${toolUseId}"`);
 }
 
@@ -682,9 +691,9 @@ function promptRejected(file, { tool, at } = {}, tailBytes = 1024 * 1024) {
   if (!file || !tool || !at) return false;
   let size; try { size = fs.statSync(file).size; } catch { return false; }
   const start = Math.max(0, size - tailBytes);
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   let text;
-  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { fs.closeSync(fd); }
+  try { const buffer = Buffer.alloc(size - start); fs.readSync(fd, buffer, 0, buffer.length, start); text = buffer.toString('utf8'); } finally { closeHeld(fd); }
   const lines = text.split('\n'); if (start > 0) lines.shift();
   let call = null; const rejected = new Map();
   for (const line of lines) {

@@ -22,7 +22,7 @@ questions.editor={kind:'question',async:true,canSkip:true,questions:[open]};
 window.questionPackets=[];
 const plain=window.testRequest;
 window.testRequest=async(method,path,body)=>{
-  if(path==='/workbench/command'&&body.action==='turn.steer'){questionPackets.push(body);return {result:{accepted:true}}}
+  if(path==='/workbench/command'&&body.action==='turn.steer'){questionPackets.push(body);delete questions.editor;return {result:{accepted:true}}}
   return plain(method,path,body);
 };
 """ % json.dumps(LONG)
@@ -90,6 +90,9 @@ def verify(browser, skin):
     wait_until(page, '()=>questionPackets.length===1')
     packet = page.evaluate('questionPackets[0]')
     assert packet['action'] == 'turn.steer' and '"answer":"中间"' in packet['args']['text'], packet
+    # The card closes before the answer is in the transcript: the record shows what was sent.
+    sent = page.locator('#wb-stream .wb-interact-card.is-record').filter(has_text='标题放在哪边？')
+    expect(sent).to_contain_text('已回答：中间')
     page.close()
     print('PASS', skin, 'title bar, open question and answered question', flush=True)
 

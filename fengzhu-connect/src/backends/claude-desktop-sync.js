@@ -38,6 +38,7 @@ function claudeExecFor(owner, platform = process.platform) {
   return owner._claudeMacExec;
 }
 const { encryptJson } = require('../crypto');
+const { holdFile } = require('../held-files');
 const { ClaudeDesktopStore, findDesktopClaudeBin, realDesktopPath, probeModels, readTranscript, forEachTranscriptChunk, readTranscriptImage, peekTranscriptState, pendingToolUse, toolUseAnswered, promptRejected, transcriptPath, prettyModelId, START_SESSION_TOOL, OFFER_NEW, OFFER_HERE, BRANCH_TOOL, BRANCH_NEW, BRANCH_STAY } = require('./claude-desktop');
 const { readDesktopQueue } = require('./claude-desktop');
 const { reduceQueue } = require('./claude-desktop-queue');
@@ -840,7 +841,8 @@ const methods = {
     for (const [threadId, meta] of this.claudeThreads) {
       if (meta.archived || !meta.sessionId || !meta.transcriptLastEvent || meta.transcriptLastEvent === 'end_turn') continue;
       const file = meta.transcriptFile && fs.existsSync(meta.transcriptFile) ? meta.transcriptFile : transcriptPath(meta.workdir, meta.sessionId, this.claudeDesktop?.projectsRoot);
-      let tail = null; try { tail = file ? peekTranscriptState(file) : null; } catch { /* unreadable */ }
+      const release = file ? await holdFile(file) : null;
+      let tail = null; try { tail = file ? peekTranscriptState(file) : null; } catch { /* unreadable */ } finally { release?.(); }
       const newer = tail?.lastEvent && (tail.lastEventAt || 0) >= (meta.transcriptLastEventAt || 0)
         && (tail.lastEvent !== meta.transcriptLastEvent || tail.lastEventAt !== meta.transcriptLastEventAt);
       if (newer) {
@@ -885,7 +887,9 @@ const methods = {
       if (this._claudePeek.get(threadId) === mtimeMs) continue;
       const first = !this._claudePeek.has(threadId);
       this._claudePeek.set(threadId, mtimeMs);
-      const state = peekTranscriptState(file); if (!state?.lastEvent) continue;
+      const release = await holdFile(file);
+      let state; try { state = peekTranscriptState(file); } finally { release(); }
+      if (!state?.lastEvent) continue;
       const wasBusy = this.claudeDesktopBusy(threadId);
       const activityChanged = state.lastEventAt > 0 && meta.activityAt !== state.lastEventAt;
       this.setClaudeThreadFields(threadId, { transcriptFile: file, transcriptLastEvent: state.lastEvent, transcriptLastEventAt: state.lastEventAt || mtimeMs,
@@ -943,10 +947,16 @@ const methods = {
     for (let running = this._claudeTranscriptLocks.get(threadId); running; running = this._claudeTranscriptLocks.get(threadId)) {
       await running.catch(() => {});
     }
+    let release = () => {};
     const work = (async () => {
-      const current = this.claudeThreads.get(threadId);
-      const file = current.transcriptFile && fs.existsSync(current.transcriptFile) ? current.transcriptFile : transcriptPath(current.workdir, current.sessionId, this.claudeDesktop?.projectsRoot);
+      const known = this.claudeThreads.get(threadId);
+      const file = known.transcriptFile && fs.existsSync(known.transcriptFile) ? known.transcriptFile : transcriptPath(known.workdir, known.sessionId, this.claudeDesktop?.projectsRoot);
       if (!file) return { items: 0 };
+      // A long session's transcript is hundreds of MB and still being written:
+      // opened on this thread it held everything up for up to ten seconds.
+      release = await holdFile(file);
+      const current = this.claudeThreads.get(threadId);
+      if (!current) return { items: 0 };
       // Reproject old image/card history once on opening, with stable ids.
       let offset = current.transcriptOffset || 0; let lines = current.transcriptLines || 0; let rebuilt = false;
       let checkedSchema = current.transcriptSchema || 1;
@@ -969,6 +979,7 @@ const methods = {
         const tail = peekTranscriptState(file);
         if (tail?.lastEvent) Object.assign(result, { lastEvent: tail.lastEvent, lastEventAt: tail.lastEventAt, lastTerminalStatus: tail.lastTerminalStatus });
       }
+      release();
       this.reconcileSendReceipts?.('claude', threadId, result.items);
       // The turn state is committed together with the offset, before any
       // await: a connector reloaded mid-upload (seen 2026-11-05, 21 挖矿) had
@@ -1048,7 +1059,7 @@ const methods = {
       return { items: items.length };
     })();
     this._claudeTranscriptLocks.set(threadId, work);
-    try { return await work; } finally { if (this._claudeTranscriptLocks.get(threadId) === work) this._claudeTranscriptLocks.delete(threadId); }
+    try { return await work; } finally { release(); if (this._claudeTranscriptLocks.get(threadId) === work) this._claudeTranscriptLocks.delete(threadId); }
   },
 
   // ---- workflows (see claude-workflows.js) -------------------------------
@@ -1066,14 +1077,16 @@ const methods = {
     // In chunks, and a first scan of a huge transcript from its tail (see
     // forEachTranscriptChunk): a whole 1 GB file failed to read every minute.
     const workflows = { ...(meta.workflows || {}) };
-    const read = forEachTranscriptChunk(file, offset, lineCount, (lines, first) => {
+    const release = await holdFile(file);
+    let read;
+    try { read = forEachTranscriptChunk(file, offset, lineCount, (lines, first) => {
       const { launches, notifications } = workflowEvents(lines, first);
       for (const launch of launches) if (!workflows[launch.taskId]) workflows[launch.taskId] = { ...launch, status: 'running' };
       for (const notice of notifications) {
         const workflow = workflows[notice.taskId];
         if (workflow && !WORKFLOW_FINAL.has(workflow.status)) Object.assign(workflow, { status: notice.status, endedAt: notice.at });
       }
-    });
+    }); } finally { release(); }
     if (!read || read.offset === offset) return;
     this.setClaudeThreadFields(threadId, { workflows, workflowScanFile: file, workflowScanOffset: read.offset, workflowScanLines: read.lineCount });
     this.saveClaudeThreads();

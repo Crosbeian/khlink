@@ -1491,3 +1491,18 @@ test('an Antigravity conversation read before its thread table loads still shows
   const cx = await wb.readMemberSettings('cx-unknown');
   assert.equal(cx.backend, 'codex');
 });
+
+test('after a restart a Codex conversation saved mid-turn is not listed as running until a live status says so', async t => {
+  await ready();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-wb-saved-status-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const key = crypto.randomBytes(32), config = { accountKey: key, deviceId: 'local' };
+  const history = new DirectHistory(path.join(dir, 'hist'), config);
+  const wb = new WorkbenchApi({ config, directHistory: history, threadBackendId: () => 'codex' }, { configDir: dir });
+  for (const [id, val] of [['ended', { status: 'active' }], ['failed', { status: 'failed' }], ['pi', { status: 'running', backend: 'pi' }]])
+    await history.put('/api/v2/history/threads', { id, archived: false, updatedAt: 1, ...encryptJson(key, 'history.thread', id, id, { id, title: id, ...val }) });
+  const statuses = async () => Object.fromEntries((await wb.readLocalThreads()).map(row => [row.id, row.status]));
+  assert.deepEqual(await statuses(), { ended: 'idle', failed: 'failed', pi: 'running' });
+  wb.onConnectorEmit('thread.status', 'ended', { status: 'desktop_running' });
+  assert.equal((await statuses()).ended, 'desktop_running');
+});

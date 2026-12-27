@@ -4,6 +4,7 @@
 // envelope, but putting that envelope in Desktop's rich-text composer makes
 // it Markdown-escaped. The native question control sends it unescaped.
 const fs = require('node:fs');
+const { openHeld, closeHeld } = require('./held-files');
 const { CodexQuestionTracker, isCodexQuestionReply } = require('./codex-questions');
 const MAX_REPLY_BYTES = 16 * 1024 * 1024;
 
@@ -36,12 +37,12 @@ function parseAsyncAnswer(text) { const replies = parseAsyncAnswers(text); retur
 function pendingAsyncCall(replies, evidence) {
   if (!Array.isArray(replies) || !replies.length || !evidence?.turnStartMarker) return null;
   const events = evidence.questionEvents || [];
-  let completedEnd;
+  let completedEnd, start;
   if (evidence.status === 'completed') {
     // Desktop keeps the last turn's native async panel after task_complete.
     // Ignore only that normal completion for submission, never an older
     // boundary, a cancellation, or a real answer that followed it.
-    const start = events.findLast(event => event.type === 'start');
+    start = events.findLast(event => event.type === 'start');
     completedEnd = events.findLast(event => event.type === 'end');
     if (!start?.turnId || completedEnd?.turnId !== start.turnId || evidence.statusTurnId !== start.turnId ||
         completedEnd.at !== evidence.statusMarker?.at || completedEnd.at < start.at ||
@@ -52,7 +53,7 @@ function pendingAsyncCall(replies, evidence) {
   const callId = replies[0].callId;
   const originalAsk = events.findLast(event => event.type === 'ask' && event.callId === callId);
   if (!originalAsk || originalAsk.questions.length !== replies.length) return null;
-  if (completedEnd && (originalAsk.at > completedEnd.at || originalAsk.at < evidence.turnStartMarker.at)) return null;
+  if (completedEnd && (originalAsk.at > completedEnd.at || originalAsk.at < start.at)) return null;
   const questions = tracker.snapshot('desktop', { running: true })?.questions || [];
   const sameCall = questions.filter(q => {
     try { const id = JSON.parse(q.id); return Array.isArray(id) && id[0] === 'request_user_input_async' && id[1] === callId; }
@@ -109,7 +110,7 @@ function nativeAsyncAnswerReceipt(file, offset, expected) {
   const expectedReplies = Array.isArray(expected) ? expected : [expected];
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = openHeld(file);
     const size = fs.fstatSync(fd).size;
     if (size < offset || size - offset > MAX_REPLY_BYTES) return false;
     let start = offset;
@@ -132,7 +133,7 @@ function nativeAsyncAnswerReceipt(file, offset, expected) {
           row.questionId === expectedReplies[i].questionId && row.question === expectedReplies[i].question && row.value === expectedReplies[i].value)) return { at: Date.parse(record.timestamp) || null };
     }
   } catch { return false; }
-  finally { if (fd !== undefined) fs.closeSync(fd); }
+  finally { if (fd !== undefined) closeHeld(fd); }
   return false;
 }
 

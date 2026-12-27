@@ -37,7 +37,8 @@ window.testRequest=async(method,route,body)=>{
 def verify(page, skin):
     enter(page,skin,FIXTURE)
     page.locator('.wb-rail [data-action=select-group][data-id=journal]').first.click()
-    page.locator('.wb-team-switch').click()
+    if skin != 'desktop':  # on the desktop the team is always open in the list
+        page.locator('.wb-team-switch').click()
     open_button = page.locator('[data-action=open-new-member]')
     open_button.click()
     form=page.locator('#wb-form-new-member')
@@ -84,7 +85,7 @@ def verify(page, skin):
         assert form.evaluate("e=>e.offsetWidth<=innerWidth && e.scrollWidth<=e.clientWidth+1")
         page.set_viewport_size({'width':360,'height':780})
     submit.click()
-    expect(form.get_by_role('alert')).to_contain_text('请更新电脑连接器')
+    expect(form.get_by_role('alert')).to_contain_text('请更新khLink' if skin=='desktop' else '请更新电脑连接器')
     expect(name).to_have_value('小白')
     expect(form.locator('.wb-nm-selection')).to_contain_text('复核 HTML 截图')
     submit.click()

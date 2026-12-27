@@ -35,7 +35,7 @@ test('account local sealed history: archives, old pages, backend separation, cac
   let r = await search('蓝湖');
   assert.deepEqual(r.hits.map(h=>[h.id,h.count,h.user]),[['one',2,false]]);
   assert.deepEqual(r.missing.sort(),['missing','three']);
-  const index = path.join(root, 'search-v1', path.basename(history.itemFile('one')));
+  const index = path.join(root, 'search-v1', path.basename(history.itemFile('one')).replace('.rows', '.json'));
   assert.ok(!fs.readFileSync(index, 'utf8').includes('蓝湖'));
   stopSearch(history);
   assert.equal((await search('蓝湖')).hits[0].count, 2);

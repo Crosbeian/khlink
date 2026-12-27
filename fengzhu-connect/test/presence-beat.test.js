@@ -18,12 +18,15 @@ test('the whole presence goes out once, then only small beats until something ch
   assert.ok(sent[0][1].threadOwners);
   // The load and a running turn's event time move every second: still a beat.
   state.cpu = 55; state.active = [{ threadId: 't1', status: 'desktop_running', updatedAt: 2 }];
-  assert.equal(connector.publishPresence({ sentAt: 2000 }), false);
-  assert.deepEqual(sent[1], ['connector.presence', { deviceName: 'PC', connectorId: 'pc-1', sentAt: 2000, pcLoad: { cpu: 55, at: 2000 } }]);
+  // The seconds in between say nothing: each frame wakes every phone.
+  for (const at of [2000, 3000, 4000, 5000]) assert.equal(connector.publishPresence({ sentAt: at }), false);
+  assert.equal(sent.length, 1);
+  assert.equal(connector.publishPresence({ sentAt: 5900 }), false);
+  assert.deepEqual(sent[1], ['connector.presence', { deviceName: 'PC', connectorId: 'pc-1', sentAt: 5900, pcLoad: { cpu: 55, at: 5900 } }]);
   assert.ok(JSON.stringify(sent[1][1]).length < 200);
   // A turn finishing changes what the phone must know.
   state.active = [];
-  assert.equal(connector.publishPresence({ sentAt: 3000 }), true);
+  assert.equal(connector.publishPresence({ sentAt: 6900 }), true, 'a change does not wait for the beat');
   assert.deepEqual(sent[2][1].activeThreads, []);
 });
 
@@ -49,10 +52,19 @@ test('a lock or wake setting change immediately sends a full presence', () => {
   const state = { cpu: 1, active: [], owners: [], screen: { supported: true, locked: false, keepAwake: false, wakeActive: false, lockId: null } };
   const { connector, sent } = connectorWith(state);
   assert.equal(connector.publishPresence({ sentAt: 1000 }), true);
-  assert.equal(connector.publishPresence({ sentAt: 2000 }), false);
+  assert.equal(connector.publishPresence({ sentAt: 6000 }), false);
   state.screen = { ...state.screen, locked: true, lockId: 'lock-a' };
-  assert.equal(connector.publishPresence({ sentAt: 3000 }), true);
+  assert.equal(connector.publishPresence({ sentAt: 7000 }), true);
   assert.deepEqual(sent[2][1].screen, state.screen);
   state.screen = { ...state.screen, keepAwake: true, wakeActive: true };
-  assert.equal(connector.publishPresence({ sentAt: 4000 }), true);
+  assert.equal(connector.publishPresence({ sentAt: 8000 }), true);
+});
+
+test('the statuses of running turns are repeated every few seconds, not every second', () => {
+  const connector = Object.create(Connector.prototype);
+  const sent = [];
+  connector.desktopStatuses = new Map([['a', 'desktop_running'], ['b', 'completed']]);
+  connector.emit = (kind, id) => sent.push(id);
+  for (let second = 0; second <= 20; second += 1) connector.repeatActiveThreadStatuses(100_000 + second * 1000 + (second % 3) * 50);
+  assert.deepEqual(sent, ['a', 'a', 'a', 'a', 'a']);
 });

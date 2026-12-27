@@ -121,3 +121,36 @@ test('explicit manual refresh without agy CLI still allows user-initiated Deskto
   assert.equal(state.groups[0].fiveHour.remainingPercent, 88);
   assert.equal(state.groups[0].sevenDay.remainingPercent, 84);
 });
+
+test('the scheduled read waits longer while the quota stands still, and is quick again after a change or a turn', async (t) => {
+  let percent = 88;
+  const at = () => {
+    const parsed = parsedUsage();
+    parsed.groups[0].fiveHour.remainingPercent = percent;
+    return { ok: true, source: 'agy-cli', parsed, elapsedMs: 12 };
+  };
+  let reply = at;
+  const { self, cliCalls } = fixture(t, { cliAvailable: true, cliReader: () => reply() });
+  const run = async () => {
+    const calls = cliCalls.length;
+    const minutes = await self.autoRefreshAntigravityUsage(Date.now() + 3600_000) / 60_000;
+    assert.equal(cliCalls.length, calls + 1);
+    return minutes;
+  };
+  const waits = [];
+  for (let i = 0; i < 6; i += 1) waits.push(await run());
+  assert.deepEqual(waits, [2, 2, 4, 8, 10, 10]);
+
+  percent = 70;
+  assert.equal(await run(), 2, 'a changed figure means Antigravity is in use');
+
+  reply = () => ({ ok: false, reason: 'agy_usage_timeout' });
+  assert.deepEqual([await run(), await run(), await run()], [2, 4, 8]);
+
+  self._antigravityTimer = {};
+  const planned = [];
+  self.scheduleAntigravityUsageAuto = (ms) => planned.push(ms / 60_000);
+  self.schedulePostTurnAntigravityUsageRefresh();
+  assert.deepEqual(planned, [2]);
+  assert.equal(self._antigravityUsageStillRuns, 0);
+});

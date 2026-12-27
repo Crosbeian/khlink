@@ -541,8 +541,12 @@ namespace KhLink {
             }
             return bytes;
         }
+        // Fixed for the life of a process. .NET Framework lists every process to
+        // find it (32 ms), and the helper asks for each phone 2.5 times a second.
+        static readonly int OwnSession=ReadSession();
+        static int ReadSession() { using(var current=Process.GetCurrentProcess()) return current.SessionId; }
         static string MicChannel(string grantId) {
-            return "khLink.Skydive.Mic." + Process.GetCurrentProcess().SessionId + "." + Guid.Parse(grantId).ToString("N");
+            return "khLink.Skydive.Mic." + OwnSession + "." + Guid.Parse(grantId).ToString("N");
         }
         // The manager can tell whether an already running helper is the
         // approved build. These signals never grant control or open a mic.

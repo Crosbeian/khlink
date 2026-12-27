@@ -40,7 +40,7 @@ window.testRequest = async (method,path,body) => {
   const result=await baseRequest(method,path,body);
   if (path.includes('/timeline?')) for (const m of result.members) {
     m.followups=queue.get(m.threadId)||[];
-    if (m.threadId==='reviewer') m.approvals=[{rpcId:'permit',request:{summary:'回归测试权限'}}];
+    if (m.threadId==='reviewer') m.approvals=[{rpcId:'permit',method:'item/commandExecution/requestApproval',request:{summary:'回归测试权限'}}];
   }
   if(path==='/workbench/bootstrap' || path==='/workbench/groups') result.storageScope='pane-test';
   return result;
@@ -67,8 +67,13 @@ with sync_playwright() as manager:
     expect(editor.locator('[data-action=send-pane]')).to_be_disabled()
     expect(reviewer.locator('.wb-pane-tray')).to_contain_text('回归测试权限')
     expect(editor.locator('.wb-pane-tray [data-action=approval-decide]')).to_have_count(0)
+    # The protocol's own method name squeezed the title into one column on a phone (2026-12-26).
+    expect(reviewer.locator('.wb-interact-card')).not_to_contain_text('requestApproval')
     reviewer.locator('[data-action=approval-decide][data-decision=accept]').click()
     wait_until(page,"()=>commands.some(c=>c.threadId==='reviewer' && c.args.rpcId==='permit')")
+    # A decided request is gone at once, though the computer still lists it.
+    expect(reviewer.locator('[data-action=approval-decide]')).to_have_count(0)
+    expect(reviewer.locator('.wb-pulse-dot.waiting')).to_have_count(0)
 
     a.fill('检查图片')
     b.fill('撰写说明')
@@ -118,6 +123,15 @@ with sync_playwright() as manager:
     expect(reviewer.locator('.wb-pulse-dot.running')).to_have_count(1)
     expect(reviewer.locator('.wb-pane-stop button')).to_have_count(1)
     assert reviewer.locator('.wb-pulse-dot.running').evaluate("e=>getComputedStyle(e).backgroundColor") == 'rgb(245, 158, 11)'
+    # One the computer refuses comes back, so it can be decided again.
+    page.evaluate("() => { const now = Date.now; Date.now = () => now() + 60000; changeStatus('reviewer','completed'); }")
+    accept = reviewer.locator('[data-action=approval-decide][data-decision=accept]')
+    expect(accept).to_have_count(1)
+    page.evaluate("() => { const prior = testRequest; testRequest = (method, route, body) => body?.action === 'approval.resolve' ? new Promise((_, no) => { window.refuse = () => no(new Error('审批没有送达')); }) : prior(method, route, body); }")
+    accept.click()
+    expect(accept).to_have_count(0)
+    page.evaluate('refuse()')
+    expect(accept).to_have_count(1)
     assert not errors, errors
     browser.close()
 print('PASS member draft isolation, IME, delayed image, concurrent dispatch, failure recovery, queues and approval routing')

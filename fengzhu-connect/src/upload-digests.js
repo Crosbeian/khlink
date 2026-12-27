@@ -10,7 +10,10 @@
 // keyed digest of each row it uploaded and skips rows whose digest is
 // unchanged.
 //
-// One small file per conversation, written a moment after its uploads. The
+// One file per conversation, plus a `.log` with a line per digest since that
+// file was written: the file of a long conversation is 14 MB, and writing it
+// again two seconds after every message kept the connector busy (2026-12-27).
+// Both are written a moment after the uploads. The
 // digest is an HMAC under the account key, so another account (or a new key)
 // never matches and the file reveals nothing about the content. A
 // conversation's record is dropped once it has not been used for MAX_AGE_MS:
@@ -29,6 +32,8 @@ const MAX_AGE_MS = 30 * 24 * 3_600_000;
 const TOUCH_SAVE_MS = 24 * 3_600_000;
 const SAVE_DELAY_MS = 2_000;
 const MAX_PENDING_HASHES = 20_000;
+// The log is folded into the file once it is this long and half its size.
+const LOG_MIN_BYTES = 256 * 1024;
 
 class UploadDigests {
   constructor(dir, accountKey, options = {}) {
@@ -68,18 +73,38 @@ class UploadDigests {
       else return entry;
     }
     try {
-      const saved = JSON.parse(fs.readFileSync(this.file(threadId), 'utf8'));
+      const text = fs.readFileSync(this.file(threadId), 'utf8');
+      const saved = JSON.parse(text);
       // Records written before the last use was kept count as used now.
       const usedAt = Number.isFinite(saved?.usedAt) ? saved.usedAt : this.now();
       if (saved?.threadId === threadId && saved.items && typeof saved.items === 'object' &&
-        Number.isFinite(saved.startedAt) && this.now() - usedAt <= this.maxAgeMs) {
-        entry = { startedAt: saved.startedAt, usedAt, items: new Map(Object.entries(saved.items)) };
+        Number.isFinite(saved.startedAt)) {
+        entry = { startedAt: saved.startedAt, usedAt, items: new Map(Object.entries(saved.items)), saved: true, fileBytes: text.length };
+        this.readLog(threadId, entry); // may hold a later use
+        if (this.now() - entry.usedAt > this.maxAgeMs) entry = null;
       }
     } catch { /* No record yet, or unreadable: start a new one. */ }
     entry ||= { startedAt: this.now(), usedAt: this.now(), items: new Map() };
     this.threads.set(threadId, entry);
     return entry;
   }
+
+  /** Applies the digests noted since the file was written: `[time]` or `[time,item,key]` lines. */
+  readLog(threadId, entry) {
+    let text; try { text = fs.readFileSync(this.logFile(threadId), 'utf8'); } catch { return; }
+    entry.logBytes = Buffer.byteLength(text);
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      let row; try { row = JSON.parse(line); } catch { continue; } // cut short: that row is sent again
+      if (!Array.isArray(row) || !Number.isFinite(row[0])) continue;
+      entry.usedAt = Math.max(entry.usedAt, row[0]);
+      if (typeof row[1] === 'string' && typeof row[2] === 'string') entry.items.set(row[1], row[2]);
+    }
+    // A cut line must not swallow the next one.
+    if (text && !text.endsWith('\n')) entry.saved = false;
+  }
+
+  logFile(threadId) { return this.file(threadId).replace(/\.json$/, '.log'); }
 
   rowKey(row, digest) { return `${digest}:${row.order ?? ''}:${row.createdAt ?? ''}`; }
 
@@ -110,6 +135,7 @@ class UploadDigests {
     for (const { row, key } of items) {
       if (!key || entry.items.get(String(row.id)) === key) continue;
       entry.items.set(String(row.id), key); changed = true;
+      (entry.added ||= new Map()).set(String(row.id), key);
     }
     if (changed) { entry.usedAt = this.now(); this.markDirty(threadId); }
     else this.touch(threadId, entry);
@@ -126,11 +152,13 @@ class UploadDigests {
   forget(threadId) {
     if (threadId === undefined) {
       for (const id of new Set([...this.threads.keys()])) this.forget(id);
-      try { for (const name of fs.readdirSync(this.dir)) if (name.endsWith('.json')) fs.rmSync(path.join(this.dir, name), { force: true }); } catch { /* none */ }
+      try { for (const name of fs.readdirSync(this.dir)) if (/\.(json|log)$/.test(name)) fs.rmSync(path.join(this.dir, name), { force: true }); } catch { /* none */ }
       return;
     }
     this.threads.delete(threadId); this.dirty.delete(threadId);
-    try { fs.rmSync(this.file(threadId), { force: true }); } catch { /* none */ }
+    for (const file of [this.file(threadId), this.logFile(threadId)]) {
+      try { fs.rmSync(file, { force: true }); } catch { /* none */ }
+    }
   }
 
   markDirty(threadId) {
@@ -147,11 +175,25 @@ class UploadDigests {
     for (const threadId of this.dirty) {
       const entry = this.threads.get(threadId);
       if (!entry) continue;
-      const file = this.file(threadId);
+      const file = this.file(threadId); const log = this.logFile(threadId);
+      const added = entry.added || new Map(); entry.added = null;
       try {
-        fs.writeFileSync(`${file}.tmp`, JSON.stringify({ threadId, startedAt: entry.startedAt, usedAt: entry.usedAt, items: Object.fromEntries(entry.items) }));
+        if (entry.saved && (entry.logBytes || 0) < Math.max(LOG_MIN_BYTES, (entry.fileBytes || 0) / 2)) {
+          const lines = added.size ? [...added].map(([id, key]) => JSON.stringify([entry.usedAt, id, key])) : [JSON.stringify([entry.usedAt])];
+          const text = `${lines.join('\n')}\n`;
+          fs.appendFileSync(log, text);
+          entry.logBytes = (entry.logBytes || 0) + Buffer.byteLength(text);
+          continue;
+        }
+        entry.saved = false;
+        const text = JSON.stringify({ threadId, startedAt: entry.startedAt, usedAt: entry.usedAt, items: Object.fromEntries(entry.items) });
+        fs.writeFileSync(`${file}.tmp`, text);
+        // The log first: without it the file only lacks rows, which are sent
+        // again. The other way round old digests could replace newer ones.
+        fs.rmSync(log, { force: true });
         fs.renameSync(`${file}.tmp`, file);
-      } catch { /* A lost record only means rows are sent again. */ }
+        entry.saved = true; entry.logBytes = 0; entry.fileBytes = Buffer.byteLength(text);
+      } catch { entry.saved = false; /* A lost record only means rows are sent again. */ }
     }
     this.dirty.clear();
   }

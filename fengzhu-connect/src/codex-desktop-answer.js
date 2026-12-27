@@ -4,6 +4,7 @@
 // not turn its answer into a new chat message: drive that exact prompt, then
 // verify its call_id in the local rollout before reporting success.
 const fs = require('node:fs');
+const { openHeld, closeHeld } = require('./held-files');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -43,7 +44,7 @@ function rolloutTailRecords(file) {
   if (!file) return [];
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = openHeld(file);
     const size = fs.fstatSync(fd).size;
     const start = Math.max(0, size - MAX_TAIL);
     const bytes = Buffer.alloc(size - start);
@@ -60,7 +61,7 @@ function rolloutTailRecords(file) {
     }
     return records;
   } catch { return []; }
-  finally { if (fd !== undefined) fs.closeSync(fd); }
+  finally { if (fd !== undefined) closeHeld(fd); }
 }
 
 function questionRolloutState(file, callId) {

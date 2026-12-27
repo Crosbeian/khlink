@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const { openHeld, closeHeld } = require('../held-files');
 const crypto = require('node:crypto');
 const { StringDecoder } = require('node:string_decoder');
 const { requestMarkerId, stripClaudeRequestMarker } = require('../request-marker');
@@ -39,13 +40,13 @@ function reduceQueue(previous, operations, previousReceipts = []) {
 // One-time repair of a nonempty legacy queue; reads bounded chunks and never
 // constructs or uploads historical conversation items. mtime is irrelevant.
 function readQueue(file, userText, maxBytes = Infinity, cleanQueueContent = value => value) {
-  const fd = fs.openSync(file, 'r'), decoder = new StringDecoder('utf8');
+  const fd = openHeld(file), decoder = new StringDecoder('utf8');
   const buffer = Buffer.alloc(1024 * 1024);
-  let pending = '', remaining = maxBytes, state = { queue: [], receipts: [] };
+  let pending = '', remaining = maxBytes, position = 0, state = { queue: [], receipts: [] };
   try {
     let count;
-    while (remaining > 0 && (count = fs.readSync(fd, buffer, 0, Math.min(buffer.length, remaining), null))) {
-      remaining -= count;
+    while (remaining > 0 && (count = fs.readSync(fd, buffer, 0, Math.min(buffer.length, remaining), position))) {
+      remaining -= count; position += count;
       pending += decoder.write(buffer.subarray(0, count));
       let end;
       while ((end = pending.indexOf('\n')) >= 0) {
@@ -71,6 +72,6 @@ function readQueue(file, userText, maxBytes = Infinity, cleanQueueContent = valu
     // The writer may still own an incomplete last line; leave it for the
     // normal transcript offset reader rather than treating it as a receipt.
     return state;
-  } finally { fs.closeSync(fd); }
+  } finally { closeHeld(fd); }
 }
 module.exports = { reduceQueue, readQueue };

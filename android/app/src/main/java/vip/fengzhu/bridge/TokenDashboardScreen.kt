@@ -2,10 +2,7 @@ package vip.fengzhu.bridge
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -63,6 +60,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -378,12 +376,7 @@ private fun TokenHeroCard(
     val tier = remember(targetTotal) { tokenScaleTier(targetTotal) }
     val isLive = snap.live.running.isNotEmpty() || snap.live.perMinute > 0L
 
-    val pulseAlpha by rememberInfiniteTransition(label = "live-pulse").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "pulse-alpha",
-    )
+    val clock = rememberLowRateClock(isLive)
 
     TokenDashboardCard(palette) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -409,7 +402,7 @@ private fun TokenHeroCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
-                            Box(Modifier.size(6.dp).background(Color(0xFF12A15A).copy(alpha = pulseAlpha), CircleShape))
+                            Box(Modifier.size(6.dp).graphicsLayer { alpha = 1f - 0.7f * breathPhase(clock.value, 900) }.background(Color(0xFF12A15A), CircleShape))
                             Text("运行中", color = Color(0xFF0F8A4F), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }

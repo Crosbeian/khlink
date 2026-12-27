@@ -1,6 +1,7 @@
 const path = require('node:path');
 
-// These read-only children are emitted by Codex itself for writable roots.
+// These read-only children are emitted by Codex itself for every writable root,
+// including the visualizations folder it adds beside the working directory.
 // Any other nested restriction needs its named profile; it cannot be
 // represented faithfully with a legacy workspaceWrite sandbox.
 const protectedChildren = new Set(['.git', '.agents', '.codex', '.aws']);
@@ -28,7 +29,7 @@ function workspaceSandbox(profile, cwd) {
       else return null;
     } else return null;
   }
-  if (!specials.has('root') || !writable.has(key(cwd)) || guarded.some(p => key(paths.dirname(p)) !== key(cwd))) return null;
+  if (!specials.has('root') || !writable.has(key(cwd)) || guarded.some(p => !writable.has(key(paths.dirname(p))))) return null;
   writable.delete(key(cwd));
   return { type: 'workspaceWrite', writableRoots: [...writable.values()], networkAccess: profile.network === 'enabled',
     excludeTmpdirEnvVar: !specials.has('tmpdir'), excludeSlashTmp: !specials.has('slash_tmp') };
@@ -69,7 +70,7 @@ function nativeCodexPolicy(source, sandbox, readOnly, fullAccess, approvalPolicy
 
 function nativePermissionParams(policy, resume = false) {
   if (!policy) return {};
-  if (policy.unsupported) throw Object.assign(new Error('原会话使用自定义权限，当前 Codex 协议需要具名权限配置才能完整恢复。请在原会话选择具名配置，或在 khLink 明确选择新的权限。'), { delivery: 'not_sent' });
+  if (policy.unsupported) throw Object.assign(new Error('请在对话设置里重新点选一次权限模式并保存，再发送。这个对话在电脑上用的是自定义权限，这里没法原样沿用。'), { delivery: 'not_sent' });
   const params = {};
   if (policy.approvalPolicy != null) params.approvalPolicy = policy.approvalPolicy;
   if (policy.approvalsReviewer) params.approvalsReviewer = policy.approvalsReviewer;

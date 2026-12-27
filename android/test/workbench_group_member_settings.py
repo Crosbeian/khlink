@@ -37,7 +37,8 @@ def verify(page, skin):
     if skin != 'desktop':
         page.evaluate("KhAndroid.openSettings=id=>{window.nativeSettingsTarget=id}")
     page.locator('.wb-rail [data-action=select-group][data-id=journal]').first.click()
-    page.locator('.wb-team-switch').click()
+    if skin != 'desktop':  # on the desktop the team is always open in the list
+        page.locator('.wb-team-switch').click()
     editor=page.locator('[data-wb-member-settings=editor][data-wb-member-settings-kind=model]')
     reviewer=page.locator('[data-wb-member-settings=reviewer][data-wb-member-settings-kind=model]')
     expect(editor).to_have_text(' · gpt-first')
@@ -118,12 +119,12 @@ def verify_composer(page, skin):
         picker.click()
         page.locator('.m-target-pop [data-action=member-page][data-id=neon]').click()
         expect(bar).to_have_attribute('data-thread-id', 'neon')
-        expect(bar).to_have_text('Gemini 4 Neon· 高')
+        expect(bar).to_have_text('Gemini 4 Neon High')
         wait_until(page, '()=>pollReady()')
         page.evaluate("sendEvent({type:'thread.settings',threadId:'editor',payload:{}})")
         wait_until(page,'()=>!!releaseEditorRead')
         page.evaluate('releaseEditorRead()')
-        expect(bar).to_have_text('Gemini 4 Neon· 高')
+        expect(bar).to_have_text('Gemini 4 Neon High')
         bar.click()
         assert page.evaluate('nativeSettingsTarget') == 'neon'
     else:

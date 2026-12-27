@@ -171,7 +171,8 @@ def verify(page, skin):
     assert_floating(anchor)
     event("delta('editor',{reasoning:'检查本次图例'})")
     expect(anchor.locator('.wb-latest-preview')).to_have_text('思考 · 检查本次图例')
-    offset=history(stream,80)
+    # Far enough up: when the turn ends the live lines leave, and the page gets shorter.
+    offset=history(stream,300)
     event("delta('editor',{text:'按日期排序完成，正在复核标题。'})")
     expect(anchor).to_contain_text('按日期排序')
     after=page.locator(stream).evaluate('e=>e.scrollTop')
@@ -181,6 +182,25 @@ def verify(page, skin):
     anchor.click()
     bottom(stream)
     expect(anchor).to_be_hidden()
+    # The finished turn drops its live lines a moment later, and the page gets shorter.
+    expect(page.locator(stream+' [data-live-stream]')).to_have_count(0)
+    bottom(stream)
+    def squeeze(px):
+        page.evaluate('''async px=>{const e=document.querySelector('#wb-stream');
+            e.style.marginBottom=px+'px';
+            for(let i=0;i<3;i++) await new Promise(resolve=>requestAnimationFrame(resolve))}''',px)
+    # A composer that grows after the page was drawn must not cover the last line.
+    height=page.locator(stream).evaluate('e=>e.clientHeight')
+    squeeze(60)
+    assert page.locator(stream).evaluate('e=>e.clientHeight')<height, (skin,'reader did not shrink')
+    bottom(stream)
+    squeeze(0)
+    for distance in (200,24):
+        reading=history(stream,distance)
+        squeeze(60)
+        after=page.locator(stream).evaluate('e=>e.scrollTop')
+        assert abs(after-reading)<2, (skin,'reading position after the reader shrank',reading,after)
+        squeeze(0)
     history(stream,80)
     expect(anchor).to_have_attribute('data-mode','latest')
     expect(anchor).to_be_visible()
@@ -267,7 +287,6 @@ def verify_tool_preview(page, skin):
     expect(cols.nth(1).locator('.wb-latest-anchor')).to_contain_text('配图已换成终稿')
     def select_member(id):
         if skin=='desktop':
-            page.locator('.wb-team-switch').click()
             page.locator(f'.wb-topo-node[data-id="{id}"]').click()
             expect(page.locator(f'.wb-member-window[data-source-thread="{id}"] .wb-pane-input')).to_be_focused()
         else:

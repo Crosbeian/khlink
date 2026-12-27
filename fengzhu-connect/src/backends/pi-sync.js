@@ -14,6 +14,9 @@ const { clip } = require('../history');
 const { PiWebClient, messageItems, readPiSessionMessages } = require('./pi-web');
 
 const POLL_MS = 5_000;
+// With nothing running or recently used, PI WEB is asked less often; sending,
+// opening a conversation and following a turn ask it directly.
+const QUIET_POLL_MS = 20_000;
 const WORKSPACES_REFRESH_MS = 60_000;
 // Every workspace is listed through PI WEB this often; in between only those
 // whose session files changed, or that have a live session. Listing all of
@@ -71,9 +74,14 @@ const methods = {
     this.piFile = path.join(path.dirname(this.config.configFile), 'pi-threads.json');
     this.piThreads = this.readPiThreads();
     console.log(`[fengzhu-connect] pi sync on (${this.piThreads.size} known)`);
-    this._piTimer = setInterval(() => this.pollPi().catch((error) => this.log(error)), POLL_MS);
+    this._piTimer = setInterval(() => (this.piPollDue() ? this.pollPi() : Promise.resolve()).catch((error) => this.log(error)), POLL_MS);
     this._piTimer.unref?.();
     this.pollPi().catch((error) => this.log(error));
+  },
+
+  piPollDue(now = Date.now()) {
+    if (now - (this._piPolledAt || 0) >= QUIET_POLL_MS || !this.piOnline) return true;
+    return [...this.piThreads.values()].some((meta) => meta.running || meta.waiting || now - (meta.updatedAt || 0) < ACTIVE_WINDOW_MS);
   },
 
   readPiThreads() {
@@ -131,7 +139,7 @@ const methods = {
   // active: reading it makes PI WEB load the session into memory.
   async pollPi(forceId = null) {
     if (this._piPolling || this.stopping || !this.config.accountKey) return;
-    this._piPolling = true;
+    this._piPolling = true; this._piPolledAt = Date.now();
     try {
       const state = typeof this.pi.probe === 'function' ? await this.pi.probe() : ((await this.pi.alive()) ? 'up' : 'down');
       if (state !== 'up') {

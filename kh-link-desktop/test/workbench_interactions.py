@@ -806,6 +806,8 @@ with sync_playwright() as pw:
         p.wait_for_function("!!window.workbenchListeners?.size")
         assert p.locator('#wb-composer-input').input_value() == '给 Hermes 的未发送草稿'
         assert p.locator('[data-action=toggle-target][data-target=hermes]').evaluate("el=>el.classList.contains('is-selected')")
+        # Pages are only kept for a known account.
+        p.evaluate("window.khWorkbenchOwner=()=>'qa-workstation'")
         p.evaluate("""window.groupEntries=Array.from({length:60},(_,n)=>({kind:'agent',id:'r'+n,
           at:n+1,order:n,role:'成员',backend:'codex',threadId:'codex',text:'第'+n+'条验收回复'})); void KhWorkbench.reload()""")
         p.wait_for_function("document.querySelector('#wb-stream')?.innerText.includes('第59条验收回复')")

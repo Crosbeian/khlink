@@ -39,7 +39,7 @@ function wrap(target, name, label = (args) => describe(name, args)) {
   const wrapped = function probed(...args) {
     const started = performance.now();
     try { return original.apply(this, args); }
-    finally { note(label(args), performance.now() - started); }
+    finally { note(label(args, this), performance.now() - started); }
   };
   // realpathSync.native is a public Node API and is required for Windows
   // extended-length paths. Preserve it when wrapping the parent function.
@@ -52,6 +52,11 @@ function wrap(target, name, label = (args) => describe(name, args)) {
   }
   wrapped.__probed = true;
   target[name] = wrapped;
+}
+
+// The first table a statement reads, so that a slow one can be found.
+function queryTable(statement) {
+  try { return /\b(?:from|into|update|pragma)\s+["'`]?([\w.]+)/i.exec(statement.sourceSQL)?.[1] || ''; } catch { return ''; }
 }
 
 let installed = false;
@@ -75,7 +80,7 @@ function installSyncProbe() {
   }
   try {
     const { StatementSync } = require('node:sqlite');
-    for (const name of ['get', 'all', 'run', 'iterate']) wrap(StatementSync.prototype, name, () => `sqlite ${name}`);
+    for (const name of ['get', 'all', 'run', 'iterate']) wrap(StatementSync.prototype, name, (args, statement) => `sqlite ${name} ${queryTable(statement)}`.trim());
   } catch { /* no node:sqlite */ }
 }
 

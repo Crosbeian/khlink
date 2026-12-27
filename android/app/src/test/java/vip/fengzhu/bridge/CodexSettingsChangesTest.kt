@@ -16,6 +16,16 @@ class CodexSettingsChangesTest {
         assertTrue(codexSettingsChanges(current, "gpt-6-astra", "medium", "fast", "manual", "default").isEmpty())
     }
 
+    @Test fun tappingTheShownPermissionAgainSendsIt() {
+        val delta = codexSettingsChanges(current, "gpt-6-astra", "medium", "fast", "manual", "default", permissionPicked = true)
+        assertEquals(CodexSettingsChanges(permissionMode = "manual"), delta)
+    }
+
+    @Test fun approvalPolicyIsShownInChinese() {
+        assertEquals("操作前先询问", codexApprovalPolicyLabel("untrusted"))
+        assertEquals(null, codexApprovalPolicyLabel(null))
+    }
+
     @Test fun speedResetAndIndependentModelChangeArePreserved() {
         val delta = codexSettingsChanges(current, "gpt-6.1-sol", "high", null, "yolo", "default")
         assertEquals(CodexSettingsChanges(model = "gpt-6.1-sol", effort = "high", clearTier = true, permissionMode = "yolo"), delta)

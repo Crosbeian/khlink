@@ -75,9 +75,16 @@ with sync_playwright() as playwright:
             assert rows.locator(".m-process-icon,.m-process-status").count() == 0
         else:
             assert rows.first.locator(".m-process-icon").is_visible()
-            assert rows.first.locator(".m-process-status").inner_text() == "运行完成"
+            assert rows.first.locator(".m-process-status").text_content() == "运行完成"
+            box = rows.first.bounding_box()
+            bubble = page.locator(".wb-msg.is-agent .wb-msg-bubble").first.bounding_box()
+            assert box["height"] <= 34, box
+            assert box["width"] <= 370 * .72, box
+            assert abs(box["x"] - bubble["x"]) <= 6, (box, bubble)
+            assert rows.first.locator(":scope > summary .wb-steps-text").is_hidden()
         assert rows.locator(":scope[open]").count() == 0
         rows.first.locator(":scope > summary").click()
+        assert rows.first.locator(":scope > summary .wb-steps-text").is_visible()
         commands = rows.first.locator(".wb-step-card")
         assert commands.count() == 18
         commands.first.locator("summary").click()

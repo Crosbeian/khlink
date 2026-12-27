@@ -603,6 +603,18 @@ fun withDesktopPins(items: List<ThreadSummary>, pinsByConnector: Map<String, Lis
     }
 }
 
+/**
+ * Rows from the phone's own store keep the pin they had when last downloaded,
+ * and may not name their computer. The last pin list each computer sent wins,
+ * so a pin removed since does not flash at the top until the phone connects.
+ */
+fun withSavedDesktopPins(items: List<ThreadSummary>, savedPins: Map<String, List<List<String>>>): List<ThreadSummary> =
+    items.map { thread ->
+        val lists = savedPins[backendTab(thread.backend)] ?: return@map thread
+        val rank = if (thread.archived) -1 else lists.maxOf { it.indexOf(thread.id) }
+        thread.copy(pinned = rank >= 0, pinOrder = rank)
+    }
+
 fun isRunningThreadStatus(status: String): Boolean =
     status.contains("running", true) || status.contains("progress", true) ||
         status.contains("compact", true) || status.equals("active", true)
@@ -1711,6 +1723,14 @@ fun isInternalContextMessage(text: String): Boolean = isWholeTagBlock(text) || t
 fun isLegacyMisclassifiedRolloutError(type: String, order: Long): Boolean =
     type == "error" && order > 1_000_000_000_000L
 
+/**
+ * A stored row keeps the status it had when the computer last uploaded it, often
+ * from the middle of a turn. When this phone has seen a turn end after that row's
+ * newest activity, the row is finished; a turn that really runs is said live.
+ */
+internal fun storedThreadStatus(status: String, activityAt: Long, completedAt: Long): String =
+    if (isRunningThreadStatus(status) && completedAt > 0L && completedAt >= activityAt) "completed" else status
+
 fun isTurnBusyStatus(status: String) =
     status.contains("running", true) ||
         status.contains("progress", true) ||
@@ -1892,11 +1912,18 @@ fun reasoningEffortLabel(value: String): String = when (value.lowercase()) {
     "xhigh", "extra-high", "very-high" -> "极高"
     "max" -> "最大"
     "ultra" -> "超高"
+    "persistent" -> "持续"
     else -> value
 }
 
+/** Claude's own English line under its default model, said in the words of the sheet. */
+internal fun claudeDefaultModelNote(detail: String): String =
+    Regex("""^Use the default model(?: \(currently (.+)\))?$""").find(detail.trim())?.let { match ->
+        match.groupValues[1].takeIf { it.isNotBlank() }?.let { "跟随 Claude 的默认模型，当前是 $it" } ?: "跟随 Claude 的默认模型"
+    } ?: detail
+
 fun orderedReasoningEfforts(values: Iterable<String>): List<String> {
-    val order = listOf("minimal", "low", "medium", "high", "xhigh", "max", "ultra")
+    val order = listOf("minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent")
     return values.filter { it.isNotBlank() && it != "null" }.distinct().sortedWith(
         compareBy<String> { value -> order.indexOf(value.lowercase()).takeIf { it >= 0 } ?: Int.MAX_VALUE }
             .thenBy(String::lowercase),

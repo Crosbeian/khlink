@@ -34,6 +34,42 @@ test('Store discovery compares numeric versions across channels and skips blocke
   } finally { fs.rmSync(root, { recursive:true, force:true }); }
 });
 
+test('a busy computer never swaps the Store Codex for an old local copy', { skip: process.platform !== 'win32' }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-busy-'));
+  try {
+    const make = (...parts) => {
+      const file = path.join(root, ...parts, 'codex.exe');
+      fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, '');
+      return file;
+    };
+    const store = make('Store', 'OpenAI.Codex_26.1218.6710.0_x64__test', 'app', 'resources');
+    const local = make('OpenAI', 'Codex', 'bin', 'f71a721e0e6193a9');
+    fs.mkdirSync(path.join(root, 'WindowsApps'));
+    const script = `
+      const cp=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
+      const dir=path.resolve(process.env.STORE,'../../..'); const aside=[]; const out=[];
+      cp.execFileSync=(file)=>{ if(/powershell/i.test(file)) throw Object.assign(new Error('slow'),{code:'ETIMEDOUT'});
+        return '\\r\\nHKEY_CURRENT_USER\\\\x\\r\\n    PackageRootFolder    REG_SZ    '+dir+'\\r\\n'; };
+      cp.spawnSync=()=>({error:{code:'ETIMEDOUT'},status:null});
+      cp.execFile=(file,args,options,done)=>{ aside.push([file,done]); };
+      const now=Date.now; let shift=0; Date.now=()=>now()+shift;
+      const {findCodexBinary}=require(process.env.CLIENT);
+      const pick=()=>{ const f=findCodexBinary(); out.push(f===process.env.STORE?'store':f===process.env.LOCAL?'local':f); };
+      const answer=(broken)=>{ for(const [file,done] of aside.splice(0)) /powershell/i.test(file)?done(null,''):done(broken?new Error('EBUSY'):null); };
+      pick();
+      shift+=200000; pick(); answer(true); pick();
+      shift+=200000; pick(); answer(false); pick();
+      shift+=200000; pick(); answer(true); shift+=10000; pick(); answer(true); pick();
+      fs.rmSync(dir,{recursive:true}); pick();
+      console.log(JSON.stringify(out));`;
+    const result = JSON.parse(execFileSync(process.execPath, ['-e', script], { encoding: 'utf8', env: { ...process.env,
+      ProgramFiles: root, LOCALAPPDATA: root, USERPROFILE: root, STORE: store, LOCAL: local, CLIENT: require.resolve('../src/codex-client') } }));
+    // Slow start, an empty list, one failed check: all keep the Store build.
+    // Two failures in a row, or a removed package, do not.
+    assert.deepEqual(result, ['store', 'store', 'store', 'store', 'store', 'store', 'store', 'local', 'local']);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 const { Connector } = require('../src/connector');
 
 test('poll coalesces idle rows, retries failed PUTs and notices archive / restore', async () => {

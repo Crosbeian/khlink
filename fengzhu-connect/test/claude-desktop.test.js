@@ -1796,9 +1796,10 @@ test('a turn end read before a reload is saved with the offset, not after the up
   connector.setClaudeThreadFields(id, { transcriptFile: fixture.transcript, transcriptOffset: 0, transcriptLines: 0, transcriptSchema: 11,
     transcriptTerminalStatus: null, transcriptLastEvent: 'user', transcriptLastEventAt: now - 5000, transcriptWatched: true });
   // The connector is replaced while the history upload is in flight.
-  let release; connector.uploadClaudeHistoryItems = () => new Promise((resolve) => { release = resolve; });
+  let release; let uploading; const started = new Promise((resolve) => { uploading = resolve; });
+  connector.uploadClaudeHistoryItems = () => new Promise((resolve) => { release = resolve; uploading(); });
   const reading = connector.syncClaudeTranscript(id);
-  await new Promise((r) => setImmediate(r));
+  await started;
   assert.equal(connector.claudeThreads.get(id).transcriptLastEvent, 'end_turn', 'saved before the upload finishes');
   assert.equal(connector.claudeDesktopBusy(id), false);
   release(); await reading;
@@ -1960,4 +1961,21 @@ test('a transcript is read in chunks, and a first read of a huge one starts at i
   const next = d.readTranscript(file, tail.offset, tail.lineCount, tail, { chunk: 300 });
   assert.deepEqual(next.items.map((item) => item.value?.text || item.text).filter(Boolean).slice(-1), ['最后']);
   assert.equal(next.lineCount, 81);
+});
+
+test('a picture is still found after its transcript was written anew', () => {
+  const { readTranscriptImage } = require('../src/backends/claude-desktop');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-image-moved-'));
+  try {
+    const file = path.join(dir, 'chat.jsonl');
+    const row = (n) => JSON.stringify({ uuid: `00000000-0000-4000-8000-00000000000${n}`, type: 'user', message: { content: [{ type: 'tool_result',
+      content: [{ type: 'image', source: { media_type: 'image/png', data: Buffer.from(`picture ${n}`).toString('base64') } }] }] } });
+    const read = (n) => String(readTranscriptImage(file, `00000000-0000-4000-8000-00000000000${n}/0/0`).bytes);
+    fs.writeFileSync(file, `${row(1)}\n${row(2)}\n`);
+    assert.equal(read(2), 'picture 2');
+    fs.writeFileSync(file, `${row(2)}\n${row(1)}\n${row(3)}\n`);
+    assert.equal(read(2), 'picture 2');
+    fs.writeFileSync(file, `${row(1)}\n${row(3)}\n${row(1)}\n`);
+    assert.throws(() => read(2), /找不到/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

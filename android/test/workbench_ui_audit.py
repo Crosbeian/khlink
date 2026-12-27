@@ -23,35 +23,15 @@ window.KhAndroid = {send(id,method,path,raw) {
 """
 
 
-def assert_fully_visible(item, container):
-    a, b = item.bounding_box(), container.bounding_box()
-    assert a and b and a['x'] >= b['x'] - 1 and a['x'] + a['width'] <= b['x'] + b['width'] + 1, (a, b)
-
-
 def verify(page, skin):
     page.goto(ORIGIN + 'mobile.html')
     page.evaluate('(skin)=>applyWorkbenchTheme({id:skin,tokens:{}})', skin)
     page.locator('[data-action=select-group][data-id=qa]').first.click()
-    # The group mode panel must remain usable in a narrow phone viewport.
-    page.evaluate("document.querySelector('[data-action=toggle-topo]').click()")
-    modes = page.locator('.wb-modes')
-    expect(modes).to_be_visible()
-    active = modes.locator('[aria-selected=true]')
-    expect(active).to_have_attribute('data-mode', 'teamwork')
-    page.wait_for_function("""()=>{const p=document.querySelector('.wb-modes'),a=p?.querySelector('[aria-selected=true]');
-      if(!a)return false;const x=p.getBoundingClientRect(),y=a.getBoundingClientRect();return y.left>=x.left-1 && y.right<=x.right+1}
-    """)
-    assert_fully_visible(active, modes)
-    assert modes.evaluate("e=>e.scrollWidth>e.clientWidth")
-    bounds = modes.locator('button').evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return [r.left,r.right]})")
-    assert all(a[1] <= b[0]+0.5 for a,b in zip(bounds,bounds[1:])), bounds
-    modes.evaluate('e=>e.scrollLeft=0')
-    page.evaluate('KhWorkbench.reload()')
-    page.wait_for_timeout(150)
-    assert modes.evaluate('e=>e.scrollLeft') == 0
-    modes.locator('[data-mode=supervisor]').click()
-    expect(modes.locator('[aria-selected=true]')).to_have_attribute('data-mode','supervisor')
-    assert_fully_visible(modes.locator('[aria-selected=true]'), modes)
+    # The team panel must fit a narrow phone.
+    page.locator('.wb-team-switch').click()
+    panel = page.locator('#wb-g-collab')
+    expect(panel.locator('.wb-topo-node').first).to_be_visible()
+    assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth+1 && e.getBoundingClientRect().right<=innerWidth+1')
 
     page.evaluate('mobileBack()')
     assert page.evaluate("KhMobileWorkbench.openListAction('open-new-group')")
@@ -95,7 +75,7 @@ def verify(page, skin):
     a, b = field.bounding_box(), foot.bounding_box()
     assert a['y'] + a['height'] <= b['y'] + 1, (a, b)
     page.evaluate('mobileBack()')
-    print(skin, 'mode scrolling, agent filters, model label, focus and short viewport PASS', flush=True)
+    print(skin, 'team panel, agent filters, model label, focus and short viewport PASS', flush=True)
 
 
 if __name__ == '__main__':

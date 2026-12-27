@@ -1470,7 +1470,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                                 },
                                 actions = {
                                     if (!CodexLayout) {
-                                        skyEntry(SkyEntryStyle.Toolbar)
+                                        skyEntry(SkyEntryStyle.Compact)
                                         IconButton({ listAction = WorkbenchListAction.Search }, Modifier.size(38.dp)) { Icon(Icons.Default.Search, "搜索会话", Modifier.size(20.dp), tint = Ink) }
                                     }
                                     IconButton({ showWorkbenchCreation = true }, Modifier.size(38.dp)) { Icon(Icons.Default.Add, "新建", Modifier.size(22.dp), tint = Ink) }
@@ -1582,7 +1582,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                         }
                     },
                     actions = {
-                        if (!CodexLayout) skyEntry(SkyEntryStyle.Toolbar)
+                        if (!CodexLayout) skyEntry(SkyEntryStyle.Compact)
                         if (!CodexLayout) IconButton(openChatSearch, Modifier.size(38.dp)) {
                             Icon(Icons.Default.Search, "搜索对话", Modifier.size(20.dp), tint = Ink)
                         }
@@ -1650,6 +1650,12 @@ private fun HomeScreen(vm: BridgeViewModel) {
                         showWorkbench = false
                     }
                 }
+            }
+            // The page ends above the system navigation bar. A floating sheet dims that strip
+            // as well; one that stands on the bottom edge goes on into it.
+            val strip = if (CodexLayout || workbenchOverlay != WorkbenchOverlay.Sheet) workbenchScrim(workbenchOverlay) else SurfaceBase
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().height(pad.calculateBottomPadding()).background(strip))
             }
             return@Scaffold
         }
@@ -2730,6 +2736,13 @@ private fun connectionColor(connection: ConnectionState): Color = when (connecti
     ConnectionState.Offline -> P.danger
 }
 
+private fun workbenchScrim(overlay: WorkbenchOverlay): Color = when {
+    overlay != WorkbenchOverlay.Sheet -> Color.Transparent
+    ChatLayout -> Color.Black.copy(alpha = .4f)
+    CodexLayout -> Color(0x7A0F1420)
+    else -> Color.Black.copy(alpha = 1f / 3)
+}
+
 /** Keep native navigation behind the workbench's modal touch and accessibility boundary. */
 @Composable
 private fun WorkbenchChromeGuard(overlay: WorkbenchOverlay, dismiss: () -> Unit, content: @Composable () -> Unit) {
@@ -2737,13 +2750,7 @@ private fun WorkbenchChromeGuard(overlay: WorkbenchOverlay, dismiss: () -> Unit,
     Box(if (blocked) Modifier.clearAndSetSemantics {} else Modifier) {
         content()
         if (blocked) {
-            val scrim = when {
-                overlay == WorkbenchOverlay.Menu -> Color.Transparent
-                ChatLayout -> Color.Black.copy(alpha = .4f)
-                CodexLayout -> Color(0x7A0F1420)
-                else -> Color.Black.copy(alpha = 1f / 3)
-            }
-            Box(Modifier.matchParentSize().background(scrim)
+            Box(Modifier.matchParentSize().background(workbenchScrim(overlay))
                 .clickable(interactionSource = null, indication = null, onClickLabel = "收起菜单", onClick = dismiss))
         }
     }
@@ -5540,13 +5547,7 @@ private fun ConversationMessageRail(
 
 @Composable
 private fun RunningScanBand() {
-    val transition = rememberInfiniteTransition(label = "task-running")
-    val offset by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Restart),
-        label = "task-running-scan-offset",
-    )
+    val clock = rememberLowRateClock()
     Box(
         Modifier
             .width(26.dp)
@@ -5556,7 +5557,7 @@ private fun RunningScanBand() {
     ) {
         Box(
             Modifier
-                .offset(x = (offset * 17f).dp)
+                .graphicsLayer { translationX = (androidx.compose.animation.core.FastOutSlowInEasing.transform(loopPhase(clock.value, 1100)) * 2f - 1f) * 17.dp.toPx() }
                 .width(9.dp)
                 .fillMaxHeight()
                 .background(P.scrollThumb, RoundedCornerShape(4.dp)),
@@ -7708,9 +7709,8 @@ private fun ClaudeTaskStepRow(step: ClaudeTaskStep, running: Boolean) {
             when (step.status) {
                 "completed" -> Icon(Icons.Default.CheckCircle, null, Modifier.size(15.dp), tint = Accent.copy(alpha = 0.8f))
                 "in_progress" -> if (running) {
-                    val pulse = rememberInfiniteTransition(label = "task-step")
-                    val alpha by pulse.animateFloat(0.35f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "task-step-alpha")
-                    Box(Modifier.size(9.dp).graphicsLayer { this.alpha = alpha }.background(Warm, CircleShape))
+                    val clock = rememberLowRateClock()
+                    Box(Modifier.size(9.dp).graphicsLayer { alpha = 0.35f + 0.65f * breathPhase(clock.value, 800) }.background(Warm, CircleShape))
                 } else Icon(Icons.Default.RadioButtonChecked, null, Modifier.size(15.dp), tint = Warm)
                 "failed" -> Icon(Icons.Default.Error, null, Modifier.size(15.dp), tint = Danger)
                 "skipped" -> Icon(Icons.Default.Close, null, Modifier.size(14.dp), tint = Muted.copy(alpha = 0.55f))
@@ -8309,13 +8309,14 @@ private fun SettingsDialog(
     val currentTier = current.serviceTier?.lowercase()?.takeUnless { it in setOf("", "default", "standard", "auto") }?.let { if (it == "priority") "fast" else it }
     var tier by remember(current.serviceTier) { mutableStateOf(currentTier) }
     var permissionMode by remember(current.permissionMode) { mutableStateOf(current.permissionMode) }
+    var permissionPicked by remember { mutableStateOf(false) }
     var collaborationMode by remember(current.desiredCollaborationMode) { mutableStateOf(current.desiredCollaborationMode) }
     SettingsSheet(
         title = "Codex 设置",
         subtitle = taskSettingsSummary(current, caps),
         close = close,
         saveEnabled = true,
-        save = { save(codexSettingsChanges(current, model, effort, tier, permissionMode, collaborationMode)) },
+        save = { save(codexSettingsChanges(current, model, effort, tier, permissionMode, collaborationMode, permissionPicked)) },
     ) {
         if (caps.rateLimit.isNotBlank()) SheetNote("额度：${caps.rateLimit}")
         val availableEfforts = caps.effortsByModel[model ?: caps.codexDefaultModel()] ?: caps.efforts
@@ -8343,7 +8344,7 @@ private fun SettingsDialog(
             SheetSegments(listOf(SheetOption("", "标准")) + speeds.map { SheetOption(it, serviceTierLabel(it)) }, tier.orEmpty()) { tier = it.ifBlank { null } }
         }
         SheetSection("权限模式") {
-            SheetOptionList(permissionModeOptions("codex").map { SheetOption(it.id, it.label, it.detail, it.risky) }, permissionMode) { permissionMode = it }
+            SheetOptionList(permissionModeOptions("codex").map { SheetOption(it.id, it.label, it.detail, it.risky) }, permissionMode) { permissionMode = it; permissionPicked = true }
         }
         if (permissionMode == "yolo") SheetNote("完全访问只对当前任务生效，异常或重启后恢复为请求批准。", SheetTone.Danger)
         val availableModes = caps.collaborationModes.toSet()
@@ -8358,7 +8359,7 @@ private fun SettingsDialog(
             "pending" -> SheetNote("${if (current.desiredCollaborationMode == "plan") "计划" else "执行"}模式正在等待桌面确认", SheetTone.Waiting)
             "failed" -> SheetNote(current.modeSyncReason ?: "工作模式同步失败，桌面仍保持原模式", SheetTone.Danger)
         }
-        SheetNote("设置与桌面端同步；正在执行的这一轮不变，下一轮生效。" + (current.approvalPolicy?.let { "\n桌面审批策略：$it" } ?: ""))
+        SheetNote("设置与桌面端同步；正在执行的这一轮不变，下一轮生效。" + (codexApprovalPolicyLabel(current.approvalPolicy)?.let { "\n桌面审批策略：$it" } ?: ""))
     }
 }
 
@@ -9616,11 +9617,14 @@ private fun ClaudeSettingsDialog(current: ThreadSettings, claudeModels: List<Cla
             SheetOptionList(modelOptions.map { option ->
                 // "默认 · Use the default model (currently …)" -> title and detail.
                 val title = option.label.substringBefore(" · ")
-                SheetOption(option.id, title, option.label.substringAfter(" · ", ""))
+                SheetOption(option.id, title, claudeDefaultModelNote(option.label.substringAfter(" · ", "")))
             }, shownModel) {
                 model = it; if (effort.isNotBlank() && effort !in claudeEffortsFor(it, claudeModels)) effort = ""
             }
-            if (claudeModels.any { it.source == "desktop-session" }) SheetNote("“桌面会话”表示最近在电脑用过，实际可用性以 Claude 桌面端为准。")
+            if (claudeModels.any { it.source == "desktop-session" }) {
+                Spacer(Modifier.height(8.dp))
+                SheetNote("“桌面会话”表示最近在电脑用过，实际可用性以 Claude 桌面端为准。")
+            }
         }
         val efforts = claudeEffortsFor(model, claudeModels)
         val observedModel = claudeModels.firstOrNull { it.value == model }?.source == "desktop-session"
@@ -9628,7 +9632,10 @@ private fun ClaudeSettingsDialog(current: ThreadSettings, claudeModels: List<Cla
             if (efforts.isEmpty()) SheetNote(if (observedModel) "暂未获取这个模型的思考强度选项" else "这个模型不支持调节思考强度")
             else {
                 SheetSegments(claudeEffortOptions(model, claudeModels).map { SheetOption(it.id, it.label) }, effort) { effort = it }
-                if (observedModel) SheetNote("这里只列出近期桌面会话记录过的强度。")
+                if (observedModel) {
+                    Spacer(Modifier.height(8.dp))
+                    SheetNote("这里只列出近期桌面会话记录过的强度。")
+                }
             }
         }
         // For a session the desktop runs, the connector picks the mode in the desktop's own mode menu.
@@ -9975,12 +9982,10 @@ private fun SendModeChip(label: String, hint: String, selected: Boolean, tint: C
 // Running: a soft pulse instead of a spinner.
 @Composable
 private fun BreathingDot(color: Color, size: androidx.compose.ui.unit.Dp) {
-    val pulse = rememberInfiniteTransition(label = "breathing")
-    val scale by pulse.animateFloat(0.7f, 1.15f, infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "breathing-scale")
-    val alpha by pulse.animateFloat(0.55f, 1f, infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse), label = "breathing-alpha")
+    val clock = rememberLowRateClock()
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(size).graphicsLayer { scaleX = scale * 1.6f; scaleY = scale * 1.6f; this.alpha = (1f - alpha) * 0.6f }.background(color.copy(alpha = 0.35f), CircleShape))
-        Box(Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }.background(color, CircleShape))
+        Box(Modifier.size(size).graphicsLayer { val p = breathPhase(clock.value, 900); scaleX = (0.7f + 0.45f * p) * 1.6f; scaleY = scaleX; alpha = 0.27f * (1f - p) }.background(color.copy(alpha = 0.35f), CircleShape))
+        Box(Modifier.size(size).graphicsLayer { val p = breathPhase(clock.value, 900); scaleX = 0.7f + 0.45f * p; scaleY = scaleX; alpha = 0.55f + 0.45f * p }.background(color, CircleShape))
     }
 }
 

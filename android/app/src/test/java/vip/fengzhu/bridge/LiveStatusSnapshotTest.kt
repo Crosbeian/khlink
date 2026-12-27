@@ -90,4 +90,13 @@ class LiveStatusSnapshotTest {
         assertEquals("completed", uncertain["claude"])
         assertEquals("desktop_running", reconcileLiveStatusSnapshot(uncertain, mapOf("codex" to "desktop_running"))["codex"])
     }
+
+    @Test fun aStoredRunningRowIsFinishedOnceThisPhoneSawTheTurnEnd() {
+        assertEquals("completed", storedThreadStatus("mobile_running", activityAt = 1_000, completedAt = 1_200))
+        // Never seen to end, or started again since.
+        assertEquals("mobile_running", storedThreadStatus("mobile_running", activityAt = 1_000, completedAt = 0))
+        assertEquals("desktop_running", storedThreadStatus("desktop_running", activityAt = 2_000, completedAt = 1_200))
+        // An approval that is still open is not a running turn to close.
+        assertEquals("desktop_waiting_approval", storedThreadStatus("desktop_waiting_approval", 1_000, 1_200))
+    }
 }

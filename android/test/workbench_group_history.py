@@ -330,6 +330,9 @@ def verify_thread_anchor(page, skin):
     page.locator('.wb-rail [data-action=select-thread][data-id=editor]').first.click()
     reader=page.locator('#wb-stream')
     expect(reader).to_contain_text('editor 历史消息 830')
+    if skin!='desktop':
+        # A phone opens on the last rows; the rest of the page follows.
+        page.locator('#wb-stream [data-action=load-more]').wait_for(state='attached')
     reader.evaluate('e=>e.scrollTop=0')
     page.wait_for_timeout(200)
     before=reader.evaluate("""e=>{

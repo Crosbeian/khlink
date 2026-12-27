@@ -14,6 +14,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -110,9 +112,9 @@ internal fun SettingsSheet(
     val dismiss = { shown.targetState = false }
     // Close once the slide-out has finished.
     LaunchedEffect(shown.currentState, shown.targetState) { if (!shown.targetState && !shown.currentState) close() }
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(
-            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = dismiss),
+            Modifier.fillMaxSize().imePadding().clickable(remember { MutableInteractionSource() }, null, onClick = dismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
             AnimatedVisibility(
@@ -130,7 +132,8 @@ internal fun SettingsSheet(
                     color = when (look) { SheetLook.Sand, SheetLook.Chat -> p.paper; else -> p.surface },
                     border = if (look == SheetLook.Codex) BorderStroke(0.5.dp, p.divider) else null,
                 ) {
-                    Column {
+                    // The sheet itself reaches under the navigation bar, its buttons do not.
+                    Column(Modifier.navigationBarsPadding()) {
                         SheetHeader(title, subtitle, dismiss)
                         Column(
                             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())

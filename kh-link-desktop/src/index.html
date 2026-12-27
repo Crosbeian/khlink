@@ -568,6 +568,7 @@
   <div id="claude-add-dialog" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="claude-add-title" aria-describedby="claude-add-hint">
     <form id="claude-add-form" class="name-dialog"><button id="claude-add-close" type="button" class="close-button" aria-label="关闭添加账号">×</button><p class="eyebrow">CLAUDE DESKTOP</p><h2 id="claude-add-title">添加 Claude 账号</h2><p id="claude-add-hint" class="subtle">先创建独立的空账号目录，再由你在官方 Claude 窗口中登录。密码、验证码都只在官方窗口输入。</p><ol class="enrollment-steps"><li>创建账号，填写一个方便辨认的备注。</li><li>保存工作并从托盘正常退出 Claude，点击“打开登录窗口”。Chrome 可保持打开；若有占用，会提示你处理。</li><li>登录后打开 Code 页，再正常退出 Claude，回到这里点击“完成添加”。</li></ol><label for="claude-add-input">账号备注</label><input id="claude-add-input" maxlength="32" required autocomplete="off" placeholder="例如：个人账号、工作账号"><div class="dialog-actions"><button id="claude-add-cancel" type="button" class="secondary">取消</button><button id="claude-add-save" type="submit" class="primary">创建账号</button></div><p id="claude-add-error" class="subtle" role="alert"></p></form>
   </div>
+  <script src="loop-motion.js"></script>
   <script src="features.js"></script>
   <script src="vendor/gsap.min.js"></script>
   <script src="connection.js"></script>

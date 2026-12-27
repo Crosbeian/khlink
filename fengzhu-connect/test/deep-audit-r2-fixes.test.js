@@ -729,8 +729,8 @@ test('[C-16] sweepStaleUploads/closeAllUploads clean open FDs and readFile clamp
   assert.equal(owner.uploads.size, 0);
 });
 
-// [C-17] DirectHistory validates Array in read() and evicts rejected Promise from withItems()
-test('[C-17] DirectHistory sets aside non-array files and evicts rejected Promise entries in withItems', async (t) => {
+// [C-17] DirectHistory validates Array in read() and retries a failed conversation read
+test('[C-17] DirectHistory sets aside a non-array index and reads a conversation again after a failed read', async (t) => {
   const dir = mkTmp(t);
   let damaged = 0;
   const dh = new DirectHistory(dir, { deviceId: 'pc-1', accountKey: TEST_KEY });
@@ -744,20 +744,15 @@ test('[C-17] DirectHistory sets aside non-array files and evicts rejected Promis
   assert.equal(damaged, 1);
   assert.equal(fs.existsSync(badFile), false);
 
-  // Evict rejected promise from this.items so next call retries cleanly
+  // A read that failed once must not break the conversation for good.
+  const stored = dh.rows('thread-retry');
+  const load = stored.load.bind(stored);
   let calls = 0;
-  const origRead = dh.read.bind(dh);
-  dh.read = async (file) => {
-    calls += 1;
-    if (calls === 1) throw new Error('transient EIO');
-    return origRead(file);
-  };
-  const target = dh.itemFile('thread-retry');
-  await assert.rejects(() => dh.withItems(target, (m) => m.size), /transient EIO/);
-  assert.equal(dh.items.has(target), false);
-  const retrySize = await dh.withItems(target, (m) => m.size);
-  assert.equal(retrySize, 0);
+  stored.load = async () => { calls += 1; if (calls === 1) throw new Error('transient EIO'); return load(); };
+  await assert.rejects(() => stored.read((entries) => entries), /transient EIO/);
+  assert.deepEqual(await stored.read((entries) => entries), []);
   assert.equal(calls, 2);
+  await dh.flush();
 });
 
 // [C-18] LightMode.diskIndex LRU eviction
@@ -1127,23 +1122,25 @@ test('[L-1] DirectHub.sendPresence sends slim beat when steady and full payload 
   assert.equal(hub.sendPresence({ sentAt: 10_000 }), true);
   assert.ok(readSent(0).agents);
 
-  // Steady 1s later -> slim (no agents)
+  // Steady: nothing for the next seconds, then slim (no agents)
   assert.equal(hub.sendPresence({ sentAt: 11_000 }), false);
+  assert.equal(sent.length, 1);
+  assert.equal(hub.sendPresence({ sentAt: 15_000 }), false);
   assert.equal(readSent(1).agents, undefined);
   assert.deepEqual(Object.keys(readSent(1)).sort(), ['connectorId', 'deviceName', 'pcLoad', 'sentAt']);
 
   // Signature change (activeThreads changes) -> full immediately
-  active = [{ threadId: 't1', status: 'running', updatedAt: 12_000 }];
-  assert.equal(hub.sendPresence({ sentAt: 12_000 }), true);
+  active = [{ threadId: 't1', status: 'running', updatedAt: 16_000 }];
+  assert.equal(hub.sendPresence({ sentAt: 16_000 }), true);
   assert.ok(readSent(2).agents);
 
   // Same activeThreads with newer updatedAt only -> still slim!
-  active = [{ threadId: 't1', status: 'running', updatedAt: 13_000 }];
-  assert.equal(hub.sendPresence({ sentAt: 13_000 }), false);
+  active = [{ threadId: 't1', status: 'running', updatedAt: 21_000 }];
+  assert.equal(hub.sendPresence({ sentAt: 21_000 }), false);
   assert.equal(readSent(3).agents, undefined);
 
   // After PRESENCE_FULL_MS (60s) -> full again
-  assert.equal(hub.sendPresence({ sentAt: 73_000 }), true);
+  assert.equal(hub.sendPresence({ sentAt: 76_000 }), true);
   assert.ok(readSent(4).agents);
 });
 

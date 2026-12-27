@@ -55,7 +55,7 @@ const { clip, extractInlineImages, hasGeneratedImageMarker, stripLocalImageMarku
 const { sanitizeUploadReferences, publicAttachments, attachmentContextNote } = require('./attachment-privacy');
 const { LightDetailTransfers, LEGACY_DETAIL_JSON_BYTES } = require('./light-detail-transfer');
 const { readConversationActivityAt } = require('./codex-activity');
-const { holdFile, openHeld, closeHeld } = require('./held-files');
+const { holdFile, holdFiles, openHeld, closeHeld } = require('./held-files');
 const { withRequestMarker, requestMarkerId, stripRequestMarker, encodeAnswerTag, answerTag } = require('./request-marker');
 const { ConversationUsageReader, validPeriodStarts } = require('./conversation-usage');
 const { readDshDistribution } = require('./usage-distribution');
@@ -134,6 +134,7 @@ function isAuthFailure(error) {
 
 const LOG_REPEAT_WINDOW_MS = 10 * 60_000;
 const USAGE_HEARTBEAT_MS = 15 * 60_000;
+const CODEX_USAGE_TTL_MS = 2 * 60_000;
 const MAX_INLINE_IMAGE_CHARS = 6_000_000;
 
 function roundUsageReset(value) {
@@ -738,8 +739,8 @@ class Connector {
     this.lifecycle = 'running'; this.writeStatus(this.isConnected());
   }
 
-  // Poll cached account snapshots cheaply; the shared reader refreshes at most
-  // every 30 seconds. The task-owning host must not supply an old login's quota.
+  // Poll cached account snapshots cheaply; the shared reader starts a Codex
+  // process for each refresh, so at most once in CODEX_USAGE_TTL_MS. The task-owning host must not supply an old login's quota.
   startCodexUsageWatch(periodMs = 5_000) {
     if (this.codexUsageTimer) return;
     this.codexUsageTimer = setInterval(() => {
@@ -771,7 +772,7 @@ class Connector {
       const { AccountUsagePoller, readAccount } = require('./codex-account-usage');
       const { findCodexBinary } = require('./codex-client');
       const home = path.dirname(this.desktopStateFile || path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), '.codex-global-state.json'));
-      this.codexAccountUsage = new AccountUsagePoller({ read: () => readAccount(findCodexBinary(this.config.codexBin), { home }) });
+      this.codexAccountUsage = new AccountUsagePoller({ ttlMs: CODEX_USAGE_TTL_MS, read: () => readAccount(findCodexBinary(this.config.codexBin), { home }) });
     }
     return this.codexAccountUsage.get();
   }
@@ -866,7 +867,7 @@ class Connector {
         this.writeStatus(connected);
         if (connected) {
           this.publishPresence();
-          this.republishActiveThreadStatuses();
+          this.repeatActiveThreadStatuses();
         }
       }, 1000);
       this.statusHeartbeat.unref();
@@ -1376,16 +1377,16 @@ class Connector {
       if (chunk.offset === 0) console.log(`[fengzhu-connect] history image ${String(chunk.ref).slice(0, 8)} ${(chunk.bytes / 1048576).toFixed(2)} MB to ${String(sourceDeviceId || '?').slice(0, 8)}`);
       return chunk;
     }
+    // A question the window asked can only be answered there. In background
+    // mode too the window's own panel is used for it, once, as an answer sent
+    // as a message already does (dispatchCodexBackgroundFollowup); refusing
+    // left a button on the phone that never worked (seen 2026-12-22..25).
     if (payload.action === 'codex.question.skip' && threadId && this.threadBackendId(threadId) === 'codex') {
-      if (payload.args.driverMode === 'background') throw desktopQuestionInBackgroundError();
       return this.withCodexDesktopWindowLock(() => this.submitSkippedQuestions(threadId, payload.args.rows));
     }
     // Existing phones use the Claude desktop-answer command for all waiting
     // cards. Route a Codex card to its original Desktop question or approval, not Claude.
     if (payload.action === 'claude.desktop.answer' && threadId && this.threadBackendId(threadId) === 'codex') {
-      const isCodexDesktopApproval = String(payload.args?.requestId || '').startsWith('codex-ap:')
-        || Boolean(this.desktopApprovalPrompts?.has(threadId) && payload.args?.choice && !payload.args?.answers);
-      if (payload.args.driverMode === 'background' && !isCodexDesktopApproval) throw desktopQuestionInBackgroundError();
       return this.answerCodexOnDesktop(threadId, payload.args);
     }
     // Local history details belong to the connector for every backend. These
@@ -2056,7 +2057,7 @@ class Connector {
         '上次回答尚未取得回执，请先查看原对话。'), { delivery: prior.state === 'started' ? 'not_sent' : 'uncertain' });
     }
     const target = () => {
-      const evidence = readRolloutEvidence(file, 16 * 1024 * 1024);
+      const evidence = readQuestionEvidence(file);
       const call = pendingAsyncCall(replies, evidence);
       if (!call?.turnId) throw rejected('这组提问已更新、已有回答，或缺少原始记录。请刷新对话后再选择。');
       return { id: call.turnId, running: evidence.status === 'running', offset: evidence.size };
@@ -2908,7 +2909,7 @@ class Connector {
     const deviceId = sourceDeviceId || item.sourceDeviceId;
     const replies = parseAsyncAnswers(item.displayText || item.text);
     const info = replies && this.codexQuestionThreadInfo(item.threadId);
-    const evidence = info && readRolloutEvidence(info.file, 16 * 1024 * 1024);
+    const evidence = info && readQuestionEvidence(info.file);
     const prepared = prepareAsyncAnswers(replies, evidence);
     let offset = null;
     try { if (info) offset = fs.statSync(info.file).size; } catch { /* fail closed */ }
@@ -2949,7 +2950,7 @@ class Connector {
     }
     if (!observed && result.delivery === 'not_sent') {
       // The turn may have ended while the panel was being searched for.
-      const later = readRolloutEvidence(info.file, 16 * 1024 * 1024);
+      const later = readQuestionEvidence(info.file);
       if (later?.status === 'completed' && prepareAsyncAnswers(replies, later)) {
         const reset = this.followups.update(item.id, { state: 'dispatching', deliveryPhase: null });
         if (!reset) return { accepted: false, missing: true };
@@ -2987,7 +2988,7 @@ class Connector {
       this.asyncQuestionTitles ||= new Map();
       const key = `${file}|${callId}`;
       if (!this.asyncQuestionTitles.has(key)) {
-        const ask = readRolloutEvidence(file, 16 * 1024 * 1024)?.questionEvents?.findLast((event) => event.type === 'ask' && event.callId === callId);
+        const ask = readQuestionEvidence(file)?.questionEvents?.findLast((event) => event.type === 'ask' && event.callId === callId);
         this.rememberAsyncQuestionTitles(file, callId, (ask?.questions || []).map((q, i) => [i, q.question]));
       }
       return this.asyncQuestionTitles.get(key);
@@ -4842,7 +4843,7 @@ class Connector {
     if (receipt?.state === 'started' && receipt.signature === signature) return { skipped };
     if (receipt && receipt.state !== 'failed') throw new Error('此问题已处理或结果待确认，请检查电脑');
     const info = this.codexQuestionThreadInfo(threadId);
-    const prepared = info && prepareAsyncAnswers(replies, readRolloutEvidence(info.file, 16 * 1024 * 1024), true);
+    const prepared = info && prepareAsyncAnswers(replies, readQuestionEvidence(info.file), true);
     if (!prepared) throw new Error('电脑上的问题已变化，请刷新对话');
     const offset = fs.statSync(info.file).size;
     if (!receipt) this.codexQuestionReceipts.begin(key, 'codex-question', { threadId });
@@ -5259,16 +5260,29 @@ class Connector {
     if (!this.stopping && this.isConnected() && this.codex?.ready) {
       try { this.reconcileStartedRolloutChecks(); } catch (error) { this.log(error); }
       if (this.realtimeSyncRunning) {
-        try { this.reconcileLiveStatusesFromRollouts(); } catch (error) { this.log(error); }
+        const release = await this.holdLiveRollouts();
+        try { this.reconcileLiveStatusesFromRollouts(); } catch (error) { this.log(error); } finally { release(); }
       }
     }
     return this.syncDesktopActivity();
+  }
+
+  // The status checks of one poll read the log of every live task, several
+  // times each. Those logs are hundreds of MB and still being written: opened
+  // on this thread, the virus scanner held everything up for up to 13 seconds.
+  holdLiveRollouts(rows = []) {
+    const files = rows.map((row) => this.rolloutFilesByThread?.get(row.id) || row.path);
+    for (const [threadId, status] of this.desktopStatuses || []) {
+      if (isLiveThreadStatus(status) || this.desktopActiveThreads?.has(threadId)) files.push(this.rolloutFilesByThread?.get(threadId));
+    }
+    return holdFiles(files);
   }
 
   async syncDesktopActivity() {
     if (this.stopping || this.realtimeSyncRunning || !this.isConnected() || !this.codex.ready) return;
     this.realtimeSyncRunning = true;
     let indexChanged = false;
+    let release = () => {};
     try {
       const filePins = readDesktopPinState(this.desktopStateFile);
       const fileSig = filePins ? JSON.stringify({ ids: filePins.ids, orderById: filePins.orderById || {} }) : null;
@@ -5301,6 +5315,7 @@ class Connector {
       // retire a later active row while the page is still being processed.
       const activeThreads = new Set(rows.filter(isActiveThread).map((thread) => thread.id).filter(Boolean));
       this.desktopPollingActiveThreads = activeThreads;
+      release = await this.holdLiveRollouts(rows.filter((row) => activeThreads.has(row?.id)));
       const visibleDesktopThreads = [];
       for (let index = 0; index < rows.length; index += 1) {
         if (!rows[index]?.id) continue;
@@ -5338,6 +5353,8 @@ class Connector {
       // This account-scoped recovery runs in the background; a slow relay
       // must not hold up the normal desktop/status poll.
       this.reconcilePrebootStatusHints().catch(() => this.log('preboot status recovery delayed'));
+      // Uploads above can outlast a hold.
+      release(); release = await this.holdLiveRollouts();
       this.sweepStaleDesktopStatuses(new Set(visibleDesktopThreads.map((t) => t.id)));
       // Codex Desktop only queues messages behind a running turn, and shows
       // desktop-owned approval cards (e.g. Computer Use / MCP) while a task is
@@ -5353,6 +5370,7 @@ class Connector {
         await this.syncNativeDesktopQueues(visibleDesktopThreads);
       }
       if (await this.syncArchivedDesktopThreads()) indexChanged = true;
+      release(); release = await this.holdLiveRollouts();
       this.reconcileLiveStatusesFromRollouts();
       if (pinChanged) {
         await this.syncPinnedMetadata(nextPins, previousPinnedIds, previousUnreadIds, rows);
@@ -5366,6 +5384,7 @@ class Connector {
       this.desktopActivitySnapshotHealthy = false;
       throw error;
     } finally {
+      release();
       this.desktopPollingActiveThreads = null;
       this.realtimeSyncRunning = false;
       if (indexChanged) this.emit?.('threads.updated', null, { updatedAt: Date.now() });
@@ -5645,6 +5664,11 @@ class Connector {
       const deadBridgeTurn = status !== 'completed' && owner?.hostPid && hostPid && owner.hostPid !== hostPid &&
         (owner.owner === 'khlink' || owner.source === 'lease' || owner.source === 'mobile_turn');
       if (deadBridgeTurn) {
+        // The log still ends in the middle of that turn. Startup reads it a
+        // second time by its other path (a junction), and without this its old
+        // "running" replaced the interruption for good (2026-12-27).
+        (this.rolloutTerminalWatermarks ||= new Map()).set(threadId, { file, turnId: evidence.turnStartTurnId || null,
+          marker: { ...(evidence.turnStartMarker || { at: activityAt, ordinal: 0 }) } });
         this.publishThreadStatus(threadId, 'cancelled');
         this.emit('codex.error', threadId, { threadId, error: '电脑上的 khLink 重启过，这一轮已中断，可以重新发送。', terminal: true, updatedAt: Date.now() });
         this.releaseThreadOwner(threadId, 'bridge host restarted');
@@ -6085,7 +6109,7 @@ class Connector {
       }
       // A stale page of a paginated rollout may still be read for history, but
       // it must not publish a status over the newest page's live state.
-      if (sameRolloutFile(this.rolloutFilesByThread.get(threadId), file)) this.publishRolloutStatus(threadId, this.turnStatus(threadId, status), file, authoritative, false, { quiet: this.rolloutInheritedQuiet(threadId, status, authoritative) });
+      if (sameRolloutFile(this.rolloutFilesByThread.get(threadId), file) && !this.abandonedRolloutTurn(threadId, status, authoritative)) this.publishRolloutStatus(threadId, this.turnStatus(threadId, status), file, authoritative, false, { quiet: this.rolloutInheritedQuiet(threadId, status, authoritative) });
     }
     if (items.length) this.emit('history.updated', threadId, { threadId, itemCount: items.length, updatedAt: latestItemAt(items) });
     return trailingCursor !== null ? { partial: true, threadId, offset: trailingCursor } : true;
@@ -6289,7 +6313,7 @@ class Connector {
         if (itemCount) this.emit('history.updated', threadId, { threadId, itemCount, updatedAt: lastTime || Date.now() });
         return trailingCursor !== null ? { partial: true, threadId, offset: trailingCursor } : true;
       }
-      if (sameRolloutFile(this.rolloutFilesByThread.get(threadId), file)) this.publishRolloutStatus(threadId, this.turnStatus(threadId, status), file, authoritative, false, { quiet: this.rolloutInheritedQuiet(threadId, status, authoritative) });
+      if (sameRolloutFile(this.rolloutFilesByThread.get(threadId), file) && !this.abandonedRolloutTurn(threadId, status, authoritative)) this.publishRolloutStatus(threadId, this.turnStatus(threadId, status), file, authoritative, false, { quiet: this.rolloutInheritedQuiet(threadId, status, authoritative) });
     }
     if (itemCount) this.emit('history.updated', threadId, { threadId, itemCount, updatedAt: lastTime || Date.now() });
     return trailingCursor !== null ? { partial: true, threadId, offset: trailingCursor } : true;
@@ -6631,7 +6655,7 @@ class Connector {
       (options.onlyStarted ? item.state === 'started' : ['desktop_queued', 'dispatching', 'pending', 'uncertain', 'started'].includes(item.state)));
     if (!candidates.length) return;
     const start = Math.max(0, Math.min(...candidates.map((item) => Number.isFinite(item.rolloutOffset) ? item.rolloutOffset : 0)));
-    const fd = fs.openSync(file, 'r'); const chunkSize = 1024 * 1024; const decoder = new StringDecoder('utf8'); let position = start; let carry = '';
+    const fd = openHeld(file); const chunkSize = 1024 * 1024; const decoder = new StringDecoder('utf8'); let position = start; let carry = '';
     try {
       const initialSize = Math.max(0, Number(fs.fstatSync(fd).size) || 0);
       if (options.maxTailBytes) position = Math.max(position, initialSize - options.maxTailBytes);
@@ -6670,7 +6694,7 @@ class Connector {
           this.noteMatchedRolloutFollowupStarted(threadId, file, startedAt);
         }
       }
-    } finally { fs.closeSync(fd); }
+    } finally { closeHeld(fd); }
   }
 
   // The phone treats a matched follow-up as running immediately. Register the
@@ -6901,6 +6925,15 @@ class Connector {
   // options.quiet: the completion was inferred from a silent rollout (no end
   // event for the turn), not read from one. It clears the badge; the phone
   // does not announce it as the turn's end.
+  /** A turn cut off by a restart leaves a log that ends in the middle of it.
+   * Opening that conversation later reads the log again: silent this long, and
+   * not known to be running, it is over (the rule startup's scan follows). */
+  abandonedRolloutTurn(threadId, status, evidence) {
+    return isLiveThreadStatus(status) && !isLiveThreadStatus(this.desktopStatuses?.get(threadId)) &&
+      !this.desktopActiveThreads?.has(threadId) &&
+      evidence?.activityAt > 0 && Date.now() - evidence.activityAt >= STALE_ORPHAN_ROLLOUT_MS;
+  }
+
   publishRolloutStatus(threadId, status, file, evidence = null, force = false, options = null) {
     if (!threadId || !status) return false;
     if (isLiveThreadStatus(status) && this.retirePrebootCodexStatus(threadId, file, evidence)) return false;
@@ -7017,6 +7050,15 @@ class Connector {
     }
   }
 
+  // From the one-second ticks. A status change has its own frame at once; this
+  // only mends one that got lost, and with several turns running a repeat every
+  // second was most of what woke the phone.
+  repeatActiveThreadStatuses(now = Date.now()) {
+    if (!presenceBeatDue(this.statusRepeatAt, now)) return;
+    this.statusRepeatAt = now;
+    this.republishActiveThreadStatuses();
+  }
+
   startAgentAvailabilityWatch(periodMs = AGENT_PRESENCE_POLL_MS) {
     if (this.desktopAgentPresenceTimer) return;
     const poll = () => this.refreshAgentAvailability().catch((error) => this.log(error));
@@ -7072,9 +7114,11 @@ class Connector {
 
   // The whole presence (about 17 KB with every thread's owner) went out every
   // second, ~1 MB a minute to each phone. Now it goes out only when it changed,
-  // when a phone asks (capabilities) and every PRESENCE_FULL_MS; the other
-  // seconds carry a beat of who and when plus the PC load (the phone drops a
-  // load reading after 20 s). The phone skips any field a beat leaves out.
+  // when a phone asks (capabilities) and every PRESENCE_FULL_MS; in between, a
+  // beat of who and when plus the PC load. The phone skips any field a beat
+  // leaves out. A beat every second woke each phone every second, in a pocket
+  // too (0.02-0.19 of a core, 2026-12-26); the phone drops a load reading after
+  // 20 s and calls the computer offline after 30 s, so every 5 s is plenty.
   publishPresence({ full = false, sentAt = Date.now() } = {}) {
     const payload = this.presencePayload(sentAt);
     const signature = presenceSignature(payload);
@@ -7082,8 +7126,10 @@ class Connector {
       || !(sentAt - (this.presenceFullAt || 0) < PRESENCE_FULL_MS);
     if (due) {
       this.presenceFullDue = false; this.presenceSignature = signature; this.presenceFullAt = sentAt;
+      this.presenceBeatAt = sentAt;
       this.emit('connector.presence', null, payload);
-    } else {
+    } else if (presenceBeatDue(this.presenceBeatAt, sentAt)) {
+      this.presenceBeatAt = sentAt;
       this.emit('connector.presence', null, { deviceName: payload.deviceName, connectorId: payload.connectorId, sentAt, pcLoad: payload.pcLoad });
     }
     return due;
@@ -8402,10 +8448,6 @@ function assertCodexOrClaudeFallback(action, backend) {
   }
 }
 
-function desktopQuestionInBackgroundError() {
-  return Object.assign(new Error('当前为后台模式。此操作需要原窗口的提问控件，请在原窗口操作。'), { delivery: 'not_sent' });
-}
-
 function isThreadNotFoundError(error) {
   return /thread not found/i.test(String(error?.message || error || ''));
 }
@@ -9181,12 +9223,20 @@ function taggedAnswerReply(raw, visible, questionTitles = null) {
 // conversation record yet.  The marker fields are a monotonic watermark for
 // status publication; unlike a watcher range they describe the record that
 // actually caused the state.
-function readRolloutEvidence(file, maxStatusBytes = 4 * 1024 * 1024) {
+// An answer needs the whole turn: its task_started and every question since.
+// The status scan stops at the newest user record, which is not the start of
+// the turn: compaction writes the user's messages again in the middle of it,
+// and even the first one can be in another chunk than task_started (phone
+// answers refused as "already updated", 2026-12-22 to 12-26). One compaction
+// record is about 8 MB, so a long turn needs more than the usual 16 MB.
+function readQuestionEvidence(file) { return readRolloutEvidence(file, 64 * 1024 * 1024, true); }
+
+function readRolloutEvidence(file, maxStatusBytes = 4 * 1024 * 1024, wholeTurn = false) {
   if (!file) return null;
   try {
     const stat = fs.statSync(file);
     const activityAt = Number(readConversationActivityAt(file)) || 0;
-    const evidence = latestRolloutStatusEvidence(file, stat.size, maxStatusBytes);
+    const evidence = latestRolloutStatusEvidence(file, stat.size, maxStatusBytes, wholeTurn);
     return {
       stat,
       size: stat.size,
@@ -9557,11 +9607,43 @@ async function* readRolloutLines(file, start, end, options = {}) {
 
 function shouldDiscardPartialRolloutLine(firstRead, offset) { return firstRead && offset > 0; }
 
-function latestRolloutStatusEvidence(file, size, maxBytes = 16 * 1024 * 1024) {
+// A running conversation is asked for its status several times a second, and
+// its last turn can start megabytes back. A log only grows, so what an earlier
+// scan found is kept and only the part added since is read.
+const rolloutScans = new Map();
+const MAX_ROLLOUT_SCANS = 64;
+const MAX_ROLLOUT_EVENTS = 400;
+
+function latestRolloutStatusEvidence(file, size, maxBytes = 16 * 1024 * 1024, wholeTurn = false) {
   if (!size || maxBytes <= 0) return null;
   const fd = openHeld(file);
-  try { return scanRolloutStatusEvidence(fd, size, maxBytes); }
-  finally { closeHeld(fd); }
+  try {
+    const { ino, birthtimeMs } = fs.fstatSync(fd);
+    const key = `${wholeTurn ? 1 : 0}:${file}`;
+    const known = rolloutScans.get(key);
+    const usable = known && known.ino === ino && known.birthtimeMs === birthtimeMs && size >= known.size &&
+      (known.complete || known.maxBytes >= maxBytes) && size - known.upTo <= maxBytes;
+    if (usable && size === known.size) return rolloutEvidenceResult(known);
+    let scan = scanRolloutStatusEvidence(fd, size, maxBytes, wholeTurn, usable ? known.upTo : 0);
+    if (usable) {
+      const statusEvidence = scan.statusEvidence || known.statusEvidence;
+      const turnStartEvidence = scan.turnStartEvidence || known.turnStartEvidence;
+      // A last line without its newline yet was read by both scans.
+      const added = new Set(scan.questionEvents.map((event) => JSON.stringify(event)));
+      const questionEvents = [...known.questionEvents.filter((event) => !added.has(JSON.stringify(event))), ...scan.questionEvents].slice(-MAX_ROLLOUT_EVENTS);
+      scan = { statusEvidence, turnStartEvidence, questionEvents, upTo: scan.upTo,
+        sawProgress: scan.sawProgress || known.sawProgress,
+        complete: rolloutScanComplete(statusEvidence, turnStartEvidence, questionEvents, wholeTurn) };
+    }
+    rolloutScans.delete(key);
+    rolloutScans.set(key, { ...scan, ino, birthtimeMs, size, maxBytes: usable ? Math.max(maxBytes, known.maxBytes) : maxBytes });
+    if (rolloutScans.size > MAX_ROLLOUT_SCANS) rolloutScans.delete(rolloutScans.keys().next().value);
+    return rolloutEvidenceResult(scan);
+  } finally { closeHeld(fd); }
+}
+
+function rolloutScanComplete(statusEvidence, turnStartEvidence, questionEvents, wholeTurn) {
+  return Boolean(statusEvidence && turnStartEvidence && (!wholeTurn || questionEvents.some((event) => event.type === 'start')));
 }
 
 // Only a matching, scheduled Codex turn may opt out. Never match on the
@@ -9590,18 +9672,27 @@ function isRolloutEnvironmentOnly(record) {
     /^\s*<environment_context>[\s\S]*?<\/environment_context>\s*$/.test(content[0].text);
 }
 
-function scanRolloutStatusEvidence(fd, size, maxBytes) {
-  const chunkSize = 512 * 1024; let end = size; let suffix = ''; let scanned = 0;
-  let sawProgress = false;
+// What the log says from `floor` (the start of a line) to `size`, newest first.
+// `upTo` is where the last complete line ends: a line still being written is
+// read again with the next scan.
+function scanRolloutStatusEvidence(fd, size, maxBytes, wholeTurn, floor = 0) {
+  const chunkSize = 512 * 1024; let end = size; let suffix = Buffer.alloc(0); let scanned = 0;
+  let sawProgress = false; let upTo = null; let complete = false;
   let statusEvidence = null;
   let turnStartEvidence = null;
   const questionEvents = [];
-  while (end > 0 && scanned < maxBytes) {
-    const length = Math.min(chunkSize, end, maxBytes - scanned); const start = end - length;
+  while (end > floor && scanned < maxBytes) {
+    const length = Math.min(chunkSize, end - floor, maxBytes - scanned); const start = end - length;
     const buffer = Buffer.alloc(length);
     fs.readSync(fd, buffer, 0, length, start);
-    const lines = `${buffer.toString('utf8')}${suffix}`.split(/\r?\n/);
-    suffix = start > 0 ? (lines.shift() || '') : '';
+    end = start; scanned += length;
+    // Joined as bytes: a chunk can begin in the middle of a character.
+    const bytes = Buffer.concat([buffer, suffix]);
+    if (upTo === null) { const last = bytes.lastIndexOf(10); if (last >= 0) upTo = start + last + 1; }
+    const lineEnd = start > floor ? bytes.indexOf(10) : -1;
+    if (start > floor && lineEnd < 0) { suffix = bytes; continue; }
+    suffix = bytes.subarray(0, lineEnd + 1);
+    const lines = bytes.toString('utf8', lineEnd + 1).split(/\r?\n/);
     for (let index = lines.length - 1; index >= 0; index -= 1) {
       const line = lines[index];
       if (!/task_(started|complete)|turn_(aborted|cancelled|interrupted)|"type"\s*:\s*"(error|failed|user_message|function_call_output|custom_tool_call_output)"|"role"\s*:\s*"user"|request_user_input/i.test(line)) continue;
@@ -9611,7 +9702,7 @@ function scanRolloutStatusEvidence(fd, size, maxBytes) {
         if (question) questionEvents.push(question);
         const marker = rolloutMarker(record);
         if (!turnStartEvidence && isRolloutTurnStartRecord(record) && !isRolloutEnvironmentOnly(record)) {
-          turnStartEvidence = { ...marker, record };
+          turnStartEvidence = { ...marker, record: rolloutMarkerRecord(record) };
         }
         const status = rolloutStatus(record);
         if (!status || statusEvidence) continue;
@@ -9622,17 +9713,29 @@ function scanRolloutStatusEvidence(fd, size, maxBytes) {
           sawProgress = true;
           continue;
         }
-        statusEvidence = { ...marker, status, record };
+        statusEvidence = { ...marker, status, record: rolloutMarkerRecord(record) };
       } catch {}
     }
     // Both markers are monotonic and the first ones found while walking
     // backwards are the newest. Once both are known, older chunks cannot
     // change the answer and need not be read.
-    if (statusEvidence && turnStartEvidence) break;
-    end = start; scanned += length;
+    complete = rolloutScanComplete(statusEvidence, turnStartEvidence, questionEvents, wholeTurn);
+    if (complete) break;
   }
-  if (!statusEvidence && sawProgress) return { status: 'running', statusMarker: null, turnStartMarker: turnStartEvidence, questionEvents: questionEvents.reverse() };
-  if (!statusEvidence) return questionEvents.length ? { status: null, questionEvents: questionEvents.reverse() } : null;
+  return { statusEvidence, turnStartEvidence, sawProgress, questionEvents: questionEvents.reverse(), upTo: upTo ?? floor, complete };
+}
+
+// Kept between scans: only what decides about a heartbeat, not the pictures
+// of a message.
+function rolloutMarkerRecord(record) {
+  const payload = record.payload || {};
+  return { payload: { type: payload.type, turn_attribution: payload.turn_attribution, last_agent_message: payload.last_agent_message } };
+}
+
+function rolloutEvidenceResult({ statusEvidence, turnStartEvidence, sawProgress, questionEvents: found }) {
+  const questionEvents = [...found];
+  if (!statusEvidence && sawProgress) return { status: 'running', statusMarker: null, turnStartMarker: turnStartEvidence, questionEvents };
+  if (!statusEvidence) return questionEvents.length ? { status: null, questionEvents } : null;
   return {
     status: statusEvidence.status,
     statusMarker: { at: statusEvidence.at, ordinal: statusEvidence.ordinal },
@@ -9641,7 +9744,7 @@ function scanRolloutStatusEvidence(fd, size, maxBytes) {
     turnStartTurnId: turnStartEvidence?.turnId || null,
     ...(isScheduledHeartbeat(turnStartEvidence) ? { scheduledHeartbeat: true } : {}),
     ...(isSilentHeartbeat(turnStartEvidence, statusEvidence) ? { silentHeartbeat: true } : {}),
-    questionEvents: questionEvents.reverse(),
+    questionEvents,
   };
 }
 
@@ -9650,6 +9753,7 @@ function latestRolloutStatus(file, size, maxBytes = 16 * 1024 * 1024) {
 }
 
 function rolloutHasTurnStartMarker(file, size, maxBytes = 4 * 1024 * 1024) {
+  if (latestRolloutStatusEvidence(file, size, maxBytes)?.turnStartMarker) return true;
   const chunkSize = 512 * 1024; let end = size; let suffix = ''; let scanned = 0;
   while (end > 0 && scanned < maxBytes) {
     const length = Math.min(chunkSize, end, maxBytes - scanned); const start = end - length;
@@ -9759,7 +9863,7 @@ function rolloutCheckpointHash(file, offset) {
   if (!Number.isSafeInteger(offset) || offset <= 0) return null;
   let fd;
   try {
-    fd = fs.openSync(file, 'r');
+    fd = openHeld(file);
     if (fs.fstatSync(fd).size < offset) return null;
     const length = Math.min(4096, offset);
     const first = Buffer.alloc(length); const last = Buffer.alloc(length);
@@ -9767,7 +9871,7 @@ function rolloutCheckpointHash(file, offset) {
         fs.readSync(fd, last, 0, length, offset - length) !== length) return null;
     return crypto.createHash('sha256').update(String(offset)).update('\0').update(first).update(last).digest('hex');
   } catch { return null; }
-  finally { if (fd !== undefined) fs.closeSync(fd); }
+  finally { if (fd !== undefined) closeHeld(fd); }
 }
 
 function isNewerRolloutFile(candidate, current) {
@@ -10203,6 +10307,7 @@ function extractRolloutText(payload) {
 }
 
 const PRESENCE_FULL_MS = 60_000;
+const { presenceBeatDue } = require('./presence-beat');
 
 // What a presence says, without what changes every second on its own: the
 // time, the PC load, and each live thread's observation time (a running Claude

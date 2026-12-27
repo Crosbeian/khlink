@@ -67,7 +67,8 @@ const ROLE_PRESETS = Object.freeze([
 ]);
 
 const AGENT_NAMES = Object.freeze({ codex: 'Codex', claude: 'Claude Code', antigravity: '反重力', pi: 'Pi', hermes: 'Hermes', dsh: 'DeepSeek' });
-const EFFORT_LABELS = Object.freeze({ none: '关闭', off: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高', ultra: '极致' });
+// The same words as the phone's reasoningEffortLabel: one name, one level.
+const EFFORT_LABELS = Object.freeze({ none: '关闭', off: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最大', ultra: '超高', persistent: '持续' });
 const CLAUDE_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
 // Permission modes as the connector's settings.set takes them for each agent
 // (T3 Code keeps the same idea: one mode per thread, applied from the next turn).
@@ -555,6 +556,14 @@ function groupActivityItem(item, backend) {
     ...(item.type === 'fileChange' && item.files?.length ? { fileCount: item.files.length } : {}) };
 }
 
+// A Codex row is saved in the middle of a turn too, and nothing rewrites it when
+// the turn ends. A turn still running after a restart is announced from its
+// rollout, so a saved "running" alone only says it ran back then.
+function savedThreadStatus(backend, status) {
+  const saved = String(status || 'idle');
+  return backend === 'codex' && /running|active|progress|waiting|streaming/i.test(saved) ? 'idle' : saved;
+}
+
 class WorkbenchApi {
   constructor(connector, { configDir = null, generateGroupPlan } = {}) {
     this.connector = connector;
@@ -591,7 +600,7 @@ class WorkbenchApi {
     this.liveStatuses = new Map();  // threadId -> { status, backend, updatedAt }
     this._lastWaitingKeys = new Map(); // threadId -> serialized waiting key
     this._turnLists = new Map();
-    this._taskBoundaries = new WeakMap(); // immutable encrypted row -> user, list or unrelated
+    this._taskBoundaries = new WeakMap(); // stored row entry -> user, list or unrelated
     this._nextStepBoundaries = new WeakMap();
     this._nextStepReplies = new Map();
     // Foreground drivers move real windows: run them one at a time, across
@@ -883,7 +892,7 @@ class WorkbenchApi {
               ? Boolean(this.connector?.antigravityAcpOnlyThread?.(this.connector.antigravityThreads.get(id)))
               : Boolean(val.acpManaged)) ? { acpManaged: true } : {}),
           createdAt: Number(val.createdAt || row.createdAt || 0),
-            status: live?.status || String(val.status || 'idle'),
+            status: live?.status || savedThreadStatus(backend, val.status),
             hasApproval: [...this.liveApprovals.values()].some((a) => a.threadId === id),
             hasQuestion: Boolean(this.waitingForThread(id)),
           });
@@ -963,12 +972,15 @@ class WorkbenchApi {
     const key = this.connector?.config?.accountKey;
     if (!history || !key || !threadId) return { items: [], hasMore: false, oldestOrder: null, latestOrder: null, taskList: null, nextSteps: [], followups: threadId ? this.queueItemsForThread(threadId) : [] };
     await history.ready;
-    const file = history.itemFile(threadId);
-    const rows = await history.withItems(file, (values) => [...values.values()]);
-    rows.sort((a, b) => b.itemOrder - a.itemOrder);
-    const filtered = before === null ? rows : rows.filter(r => r.itemOrder < before);
+    return history.rows(threadId).view((entries, load) => this.localItemsPage(threadId, key, entries, load, { limit, before }));
+  }
+
+  // `rows` are the entries of the stored rows (history-rows.js), without content.
+  async localItemsPage(threadId, key, rows, load, { limit, before }) {
+    rows.sort((a, b) => b.order - a.order);
+    const filtered = before === null ? rows : rows.filter(r => r.order < before);
     const slice = filtered.slice(0, Math.max(1, Math.min(300, Number(limit) || 120))).reverse();
-    const readItem = (row) => {
+    const readItem = (row, entry) => {
       try {
         const decrypted = decryptJson(key, { ...row, kind: 'history.item', threadId });
         if (!decrypted || typeof decrypted !== 'object') return null;
@@ -992,31 +1004,38 @@ class WorkbenchApi {
           nextStep: val.type === 'claudeWrapUp' ? claudeNextStep({ nextStep: val.nextStep }) : null,
           raw: val,
         };
-        this._taskBoundaries.set(row, item.type === 'userMessage' ? 'user' : isTaskListItem(item) ? item : null);
-        this._nextStepBoundaries.set(row, item.type === 'claudeWrapUp' ? item : NEXT_STEP_CLOSING.has(item.type) ? 'closing' : 'stop');
+        this._taskBoundaries.set(entry, item.type === 'userMessage' ? 'user' : isTaskListItem(item) ? item : null);
+        this._nextStepBoundaries.set(entry, item.type === 'claudeWrapUp' ? item : NEXT_STEP_CLOSING.has(item.type) ? 'closing' : 'stop');
         return item;
       } catch { return null; }
     };
-    const items = slice.map(readItem).filter(Boolean);
+    const items = (await load(slice)).map((row, index) => readItem(row, slice[index])).filter(Boolean);
+    // Walks from the newest row back; rows not seen before are read a few at a time.
+    const walk = async (known, step) => {
+      for (let at = 0; at < rows.length; at += 1) {
+        if (!known.has(rows[at])) {
+          const next = rows.slice(at, at + 16).filter((entry) => !known.has(entry));
+          (await load(next)).forEach((row, index) => readItem(row, next[index]));
+        }
+        if (step(known.get(rows[at])) === false) return;
+      }
+    };
     // The latest turn can extend past a small page. Stop at its user message
     // or list; cache negative results too. Group polls share this index.
     let cached = this._turnLists.get(threadId);
     if (!cached || cached.count !== rows.length || cached.head !== rows[0]?.id || cached.savedAt !== rows[0]?.savedAt) {
       let taskList = null;
-      for (const row of rows) {
-        if (!this._taskBoundaries.has(row)) readItem(row);
-        const boundary = this._taskBoundaries.get(row);
-        if (!boundary) continue;
+      await walk(this._taskBoundaries, (boundary) => {
+        if (!boundary) return true;
         if (boundary !== 'user') taskList = boundary;
-        break;
-      }
+        return false;
+      });
       const nextSteps = [];
-      for (const row of rows) {
-        if (!this._nextStepBoundaries.has(row)) readItem(row);
-        const boundary = this._nextStepBoundaries.get(row);
-        if (!boundary || boundary === 'stop') break;
+      await walk(this._nextStepBoundaries, (boundary) => {
+        if (!boundary || boundary === 'stop') return false;
         if (boundary !== 'closing' && actionableClaudeNextStep(boundary)) nextSteps.push(boundary);
-      }
+        return true;
+      });
       nextSteps.reverse();
       cached = { count: rows.length, head: rows[0]?.id, savedAt: rows[0]?.savedAt, taskList, nextSteps };
       this._turnLists.set(threadId, cached);
@@ -1027,8 +1046,8 @@ class WorkbenchApi {
       taskList: cached.taskList,
       nextSteps: cached.nextSteps,
       hasMore: filtered.length > slice.length,
-      oldestOrder: slice.length ? slice[0].itemOrder : null,
-      latestOrder: slice.length ? slice[slice.length - 1].itemOrder : null,
+      oldestOrder: slice.length ? slice[0].order : null,
+      latestOrder: slice.length ? slice[slice.length - 1].order : null,
       stream: this.streams.get(threadId) || null,
       approvals: [...this.liveApprovals.values()].filter((a) => a.threadId === threadId),
       question: this.waitingForThread(threadId),

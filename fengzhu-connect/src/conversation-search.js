@@ -6,6 +6,7 @@ const { Worker, workerData, parentPort } = require('node:worker_threads');
 const { ready, encryptJson, decryptJson } = require('./crypto');
 const { writeFileAtomic } = require('./atomic-file');
 const { isInternalContextText } = require('./history');
+const { legacyFile, readLines, readLegacyRows, parseHead } = require('./history-rows');
 
 const runners = new WeakMap();
 async function searchConversations(connector, args, device) {
@@ -108,43 +109,47 @@ class SearchRunner {
   }
 }
 
-// DirectHistory writes an array of flat, sealed rows. Stream row boundaries
-// (a quote inside a JSON string is escaped) even for 500 MB+ conversations.
+// Stream the stored rows (history-rows.js) even for 500 MB+ conversations. A
+// conversation not used since that format came in is still one JSON array.
 async function readMessages(file, id, key, cancel) {
-  const stream = fs.createReadStream(file, { encoding: 'utf8', highWaterMark: 256 * 1024 });
-  let tail = '', size = 256, partial = false, started = false;
-  const messages = [];
-  function take(record) {
+  let size = 256, partial = false;
+  const messages = new Map(), orders = new Map();
+  const drop = (rowId) => {
+    const old = messages.get(rowId);
+    if (old) { size -= 128 + old.text.length * 2; messages.delete(rowId); }
+  };
+  function take(row) {
+    const order = row.itemOrder ?? row.order, other = orders.get(order);
+    if (other !== undefined && other !== row.id) drop(other);
+    drop(row.id); orders.set(order, row.id);
     try {
-      const row = JSON.parse(record);
       const item = decryptJson(key, { ...row, kind: 'history.item', threadId: id });
       if (!['agentMessage', 'userMessage'].includes(item.type) || typeof item.text !== 'string' ||
           !item.text.trim() || isInternalContextText(item.text)) return;
-      messages.push({ text: item.text, user: item.type === 'userMessage', order: row.itemOrder ?? row.order });
+      messages.set(row.id, { text: item.text, user: item.type === 'userMessage', order });
       size += 128 + item.text.length * 2;
     } catch { partial = true; }
   }
-  for await (const chunk of stream) {
-    if (Atomics.load(cancel, 0)) return null;
-    tail += chunk;
-    if (!started) {
-      if (!tail.trimStart().startsWith('[')) throw Error('invalid history');
-      tail = tail.trimStart().slice(1);
-      started = true;
+  if (file.endsWith('.json')) {
+    for await (const row of readLegacyRows(file)) {
+      if (Atomics.load(cancel, 0)) return null;
+      take(row);
     }
-    const split = /}\s*,\s*(?=\{\s*")/g;
-    let from = 0, boundary;
-    while ((boundary = split.exec(tail))) {
-      take(tail.slice(from, boundary.index + 1));
-      from = split.lastIndex;
-    }
-    tail = tail.slice(from);
-    if (tail.length > 24 * 1024 * 1024) throw Error('oversized history row');
+  } else {
+    const handle = await fs.promises.open(file, 'r');
+    try {
+      for await (const line of readLines(handle)) {
+        if (Atomics.load(cancel, 0)) return null;
+        // The last line may still be being written: it belongs to a newer version.
+        if (line.open || !line.bytes.length) continue;
+        let row, head;
+        try { head = parseHead(line.bytes); row = head.from === undefined ? null : JSON.parse(line.bytes.toString('utf8', head.from)); }
+        catch { partial = true; continue; }
+        if (row) take(row); else drop(head.id);
+      }
+    } finally { await handle.close(); }
   }
-  if (!tail.trimEnd().endsWith(']')) throw Error('incomplete history');
-  const last = tail.trimEnd().slice(0, -1);
-  if (last.trim()) take(last);
-  return { messages, size, partial };
+  return { messages: [...messages.values()], size, partial };
 }
 
 function findText(messages, query) {
@@ -172,7 +177,7 @@ if (workerData?.search && parentPort) {
   // key, and authenticate its source file signature as associated data.
   async function indexed(file, id, stamp, cancel) {
     const dir = path.join(path.dirname(file), 'search-v1');
-    const target = path.join(dir, path.basename(file));
+    const target = path.join(dir, path.basename(file).replace(/\.rows$/, '.json'));
     const identity = { kind: 'history.search', threadId: id, id: stamp };
     try {
       const { nonce, ciphertext } = JSON.parse(await fs.promises.readFile(target, 'utf8'));
@@ -201,10 +206,11 @@ if (workerData?.search && parentPort) {
   async function scan({ seq, files, query, cancel }) {
     await ready();
     const hits = [], missing = [];
-    for (const { file, id } of files) {
+    for (const { file: stored, id } of files) {
       if (Atomics.load(cancel, 0)) break;
       try {
-        const s = await fs.promises.stat(file, { bigint: true });
+        let file = stored;
+        const s = await fs.promises.stat(file, { bigint: true }).catch(() => fs.promises.stat(file = legacyFile(stored), { bigint: true }));
         const stamp = s.ino + ':' + s.mtimeNs + ':' + s.size;
         let entry = cache.get(id);
         if (entry) { bytes -= entry.size; cache.delete(id); }

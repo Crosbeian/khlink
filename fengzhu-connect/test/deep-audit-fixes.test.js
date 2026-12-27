@@ -10,7 +10,7 @@ const { Connector } = require('../src/connector');
 const { DirectHistory } = require('../src/direct-history');
 const { DshClient, isNotSent } = require('../src/backends/dsh-api');
 const { Operations, leases } = require('../src/account-operations');
-const { encryptJson } = require('../src/crypto');
+const { ready, encryptJson } = require('../src/crypto');
 const { isCodexHostProcess } = require('../src/codex-host');
 
 function makeKey(seed) {
@@ -18,6 +18,7 @@ function makeKey(seed) {
 }
 
 test('replayEvents queues concurrent live WS frames and never skips missed sequences', async () => {
+  await ready();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kh-replay-race-'));
   const key = makeKey(0x21);
   const handled = [];

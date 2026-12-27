@@ -145,3 +145,32 @@ test('Antigravity re-reads skip rows already uploaded unchanged, even without st
   await connector.uploadAntigravityItems('ag-th', [items[0], { ...items[1], value: { type: 'agentMessage', text: '好了' } }]);
   assert.deepEqual(puts, [['ag-1', 'ag-2'], ['ag-2']]);
 });
+
+test('one more row of a long conversation is noted without writing its whole record again', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'khlink-digests-log-'));
+  const key = Buffer.alloc(32, 7).toString('base64'); let now = 1_000_000;
+  const open = () => new UploadDigests(dir, key, { now: () => now });
+  const upload = (digests, id, text) => {
+    const row = { id, order: 1, createdAt: 1, nonce: `${id}:${text}:${Math.random()}` };
+    digests.noteFrame(row, 't', id, { type: 'agentMessage', text });
+    const { send, skipped } = digests.filter('t', [row]);
+    digests.remember('t', send);
+    return skipped.length === 1;
+  };
+  let digests = open();
+  for (let i = 0; i < 500; i += 1) upload(digests, `i${i}`, '旧');
+  digests.flush();
+  const file = digests.file('t'); const before = fs.readFileSync(file, 'utf8');
+  upload(digests, 'i500', '新'); upload(digests, 'i0', '改'); digests.flush();
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  assert.ok(fs.statSync(digests.logFile('t')).size < 500);
+  // The connector was stopped in the middle of a line.
+  fs.appendFileSync(digests.logFile('t'), '[1,"i1","x');
+  // Its last use counts, not the time of the big file.
+  now += 29 * 24 * 3_600_000; digests = open();
+  assert.ok(upload(digests, 'i500', '新')); assert.ok(upload(digests, 'i0', '改')); assert.ok(upload(digests, 'i1', '旧'));
+  digests.flush(); now += 29 * 24 * 3_600_000; digests = open();
+  assert.ok(upload(digests, 'i500', '新'));
+  digests.forget('t');
+  assert.deepEqual(fs.readdirSync(dir), []);
+});

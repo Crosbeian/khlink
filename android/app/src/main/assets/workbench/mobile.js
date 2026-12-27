@@ -5,9 +5,19 @@ window.applyWorkbenchTheme = ({ id, tokens }) => {
   const changed = root.dataset.skin !== id;
   root.dataset.skin = id;
   for (const [key, value] of Object.entries(tokens)) root.style.setProperty(key, value);
+  try { localStorage.setItem('khlink.theme', JSON.stringify({ id, tokens })); } catch { /* applied again on the next start */ }
   // The chat theme draws different markup (avatars, bubbles), not just colors.
   if (changed) { window.KhWorkbench?.restyle?.(); renderMobileHead(); }
 };
+
+// The saved list paints before the app hands over the theme: start with the last one.
+try {
+  const last = JSON.parse(localStorage.getItem('khlink.theme') || 'null');
+  if (last?.id && !document.documentElement.dataset.skin) {
+    document.documentElement.dataset.skin = last.id;
+    for (const [key, value] of Object.entries(last.tokens || {})) document.documentElement.style.setProperty(key, value);
+  }
+} catch { /* the app applies its theme once the page has loaded */ }
 
 const requests = new Map();
 let nextId = 0, sequence = 0, listening, started = false, pollGeneration = 0, tip;
@@ -384,6 +394,9 @@ function closeSheet() {
   finish?.();
   return true;
 }
+
+document.addEventListener('pointerdown', () => { document.documentElement.dataset.touch = ''; }, true);
+document.addEventListener('keydown', ev => { if (/^(Tab|Arrow)/.test(ev.key)) delete document.documentElement.dataset.touch; }, true);
 
 function showChoices(title, options, choose, {danger = false, active = -1, restoreFocus = null} = {}) {
   closeSheet();

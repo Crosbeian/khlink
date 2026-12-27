@@ -145,10 +145,7 @@ internal suspend fun <T> readStreamWithTimeout(
 
 internal fun shouldRetryPairingPoll(statusCode: Int?): Boolean = statusCode == null || statusCode >= 500
 
-private val workbenchTimelinePreviewRoute = Regex("""/workbench/groups/[^/?#]+/timeline\?limit=40(?:&detail=1)?""")
-
-internal fun cacheableWorkbenchRead(route: String) =
-    route == "/workbench/bootstrap" || workbenchTimelinePreviewRoute.matches(route)
+internal fun cacheableWorkbenchRead(route: String) = workbenchHeadKey(route) != null
 
 /** The computer did not answer a command in time; the action may still finish there. */
 internal class CommandTimeoutException(timeoutMs: Long) :
@@ -1448,7 +1445,7 @@ class BridgeRepository(private val context: Context) {
             }
             sessionSnapshotGuard.publish(sessionTicket) {
                 if (decoded.isNotEmpty() && _threads.value.isEmpty()) {
-                    _threads.value = sortThreadSummaries(withDesktopPinSnapshots(decoded))
+                    _threads.value = sortThreadSummaries(withDesktopPinSnapshots(withSavedDesktopPins(decoded, savedDesktopPins())))
                     decoded.mapNotNull { it.codexQuestions }.forEach { applyCodexQuestionState(it, notify = false) }
                 }
                 if (decoded.isNotEmpty() || (cachedRows.isEmpty() && configured())) {
@@ -4244,7 +4241,7 @@ class BridgeRepository(private val context: Context) {
         return response.optJSONObject("result") ?: response
     }
 
-    private val workbenchReads = object : android.util.LruCache<String, String>(6 * 1024 * 1024) {
+    private val workbenchReads = object : android.util.LruCache<String, String>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: String) = key.length * 2 + value.length * 2
     }
     private val workbenchHistory = WorkbenchHistoryPages(File(context.cacheDir, "workbench-history"), crypto,
@@ -4265,14 +4262,40 @@ class BridgeRepository(private val context: Context) {
     }
 
     fun peekWorkbenchRead(connector: String?, route: String): String? {
-        if (!cacheableWorkbenchRead(route) || _connection.value != ConnectionState.Online) return null
+        val head = workbenchHeadKey(route) ?: return null
         val scope = workbenchScope(connector).takeIf { it.isNotEmpty() } ?: return null
-        return workbenchReads.get("$scope|$route")
+        val key = "$scope|$head"
+        return workbenchReads.get(key) ?: workbenchHistory.readHead(scope, head)?.also { saved ->
+            // A fresh page may have arrived while this one was being decrypted.
+            synchronized(workbenchReads) { if (workbenchReads.get(key) == null) workbenchReads.put(key, saved) }
+        }
+    }
+
+    // A running conversation refreshes many times a minute; keep one copy of the latest.
+    private val workbenchHeadSaves = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private fun keepWorkbenchHead(connector: String?, scopeId: String, head: String, value: String) {
+        val key = "$scopeId|$head"
+        workbenchReads.put(key, value)
+        if (!workbenchHeadSaves.add(key)) return
+        scope.launch {
+            delay(3_000)
+            workbenchHeadSaves.remove(key)
+            // Signing out or changing access clears the memory copy first.
+            val latest = workbenchReads.get(key) ?: return@launch
+            if (workbenchScope(connector) != scopeId) return@launch
+            runCatching { workbenchHistory.saveHead(scopeId, head, latest) }
+                .onFailure { Log.w(LOG_TAG, "Unable to keep the workbench page", it) }
+        }
     }
 
     /** Bound to the computer selected when the workbench opened, including every transfer chunk. */
     suspend fun mobileWorkbench(connector: String?, method: String, route: String, body: JSONObject): String = withContext(Dispatchers.IO) {
         require(!connector.isNullOrBlank()) { "请先选择工作台所在的电脑" }
+        // Opened while the app is still starting: wait for the connection instead of reporting it as lost.
+        if (method == "GET" && cacheableWorkbenchRead(route)) withTimeoutOrNull(8_000) {
+            if (usingV2()) _account.first { it != null }
+            _connection.first { it == ConnectionState.Online }
+        }
         if (usingV2() && _account.value?.canWrite != true) error(readOnlyReason())
         val historical = (method == "GET" || method == "CACHE") && workbenchHistoryFields(route) != null
         val historyScope = if (historical) workbenchScope(connector) else ""
@@ -4307,7 +4330,7 @@ class BridgeRepository(private val context: Context) {
                 }
             }
             if (readScope.isNotEmpty() && value.length <= 1_500_000 && workbenchScope(connector) == readScope) {
-                workbenchReads.put("$readScope|$route", value)
+                keepWorkbenchHead(connector, readScope, workbenchHeadKey(route)!!, value)
             }
             if (historyScope.isNotEmpty() && workbenchScope(connector) == historyScope) {
                 check(historyKeys == workbenchHistory.pageKeys(connector, route)) { "对话历史已更新，请重新加载" }
@@ -6690,7 +6713,14 @@ class BridgeRepository(private val context: Context) {
             readSnapshot.readAt(id),
             activityAt, codexQuestions = parseCodexQuestionState(id, value.optJSONObject("codexQuestions")),
             desktopId = value.optString("desktopId").takeIf { it != "null" }.orEmpty())
+            .let { if (isRunningThreadStatus(it.status)) it.copy(status = storedThreadStatus(it.status, it.updatedAt, lastSeenCompletion(it))) else it }
     }.getOrNull()
+
+    /** Rows stored on the phone carry no computer: those were seen on the selected one. */
+    private fun lastSeenCompletion(thread: ThreadSummary): Long {
+        val connector = thread.connectorId.ifBlank { _selectedConnectorId.value.orEmpty() }
+        return historyCachePrefs.getLong("completion-sort:${usageCacheKey(thread.id, connector)}", 0L)
+    }
 
     private fun parseDesktopWaiting(value: JSONObject?): DesktopWaiting? = value?.let { w ->
         fun JSONObject.text(key: String) = optString(key).takeIf { it != "null" }.orEmpty()
@@ -6896,6 +6926,12 @@ class BridgeRepository(private val context: Context) {
             pendingTab == backend && (pendingConn.isNullOrBlank() || pendingConn == connectorId)
         }
 
+    private fun savedDesktopPins(): Map<String, List<List<String>>> =
+        historyCachePrefs.all.entries.filter { it.key.startsWith(SAVED_PINS_PREFIX) }
+            .groupBy({ it.key.removePrefix(SAVED_PINS_PREFIX).substringBefore(':') }) { entry ->
+                runCatching { JSONArray(entry.value as String).let { list -> (0 until list.length()).map(list::getString) } }.getOrDefault(emptyList())
+            }
+
     private fun reconcileDesktopPins(
         payload: JSONObject,
         key: String,
@@ -6924,6 +6960,7 @@ class BridgeRepository(private val context: Context) {
             }
         }
         val previous = pins.put(connectorId, next)
+        if (previous != next) historyCachePrefs.edit().putString("$SAVED_PINS_PREFIX$backend:$connectorId", JSONArray(next).toString()).apply()
         val knownPinnedIds = _threads.value
             .filter { it.connectorId == connectorId && backendTab(it.backend) == backend && it.pinned }
             .map { it.id }
@@ -7219,6 +7256,7 @@ class BridgeRepository(private val context: Context) {
         // requests instead of looping forever.
         const val FULL_THREAD_SYNC_MAX_PAGES = 50
         const val FULL_THREAD_SYNC_DONE_KEY = "fullThreadSyncDone"
+        const val SAVED_PINS_PREFIX = "desktopPins:"
         // Keep the Room cursor well below Android's per-window limit. Large
         // assistant/tool records remain available through the online history
         // API and are deliberately not used as startup cache rows.

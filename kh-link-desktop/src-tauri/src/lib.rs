@@ -2126,6 +2126,7 @@ fn open_external(url: String) -> Result<(), String> {
 }
 
 static NOTIFIED_TRAY_MINIMIZE: AtomicBool = AtomicBool::new(false);
+static WEBVIEW_VISIBLE: AtomicBool = AtomicBool::new(true);
 static TRAY_RECOVERY_LOCK: Mutex<()> = Mutex::new(());
 static LAST_TRAY_REBUILD: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
@@ -2230,16 +2231,38 @@ fn ensure_main_tray_alive(
     false
 }
 
+/// WebView2 is never told that its window went to the tray or was minimized: it
+/// keeps `document.hidden` false and repaints every animation at the display's
+/// refresh rate. Pass the window's real state on whenever it changes.
+pub(crate) fn sync_webview_visibility(window: &tauri::WebviewWindow) {
+    let target = window.clone();
+    // One thread, so that a hide and a show close together cannot cross.
+    let _ = window.run_on_main_thread(move || {
+        let visible =
+            target.is_visible().unwrap_or(true) && !target.is_minimized().unwrap_or(false);
+        if WEBVIEW_VISIBLE.swap(visible, Ordering::SeqCst) == visible {
+            return;
+        }
+        let webview: &tauri::Webview = target.as_ref();
+        let changed = if visible { webview.show() } else { webview.hide() };
+        if changed.is_err() {
+            WEBVIEW_VISIBLE.store(!visible, Ordering::SeqCst);
+        }
+    });
+}
+
 pub(crate) fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
+        sync_webview_visibility(&window);
         let _ = window.set_focus();
     }
 }
 
 pub(crate) fn hide_main_window_to_tray(window: &tauri::WebviewWindow) -> Result<(), String> {
     window.hide().map_err(|e| e.to_string())?;
+    sync_webview_visibility(window);
     let app = window.app_handle().clone();
     let first_hide = !NOTIFIED_TRAY_MINIMIZE.swap(true, Ordering::SeqCst);
     thread::spawn(move || {
@@ -2475,12 +2498,18 @@ pub fn run() {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
+                sync_webview_visibility(&window);
                 let hidden = window.clone();
-                window.on_window_event(move |event| {
-                    if let WindowEvent::CloseRequested { api, .. } = event {
+                window.on_window_event(move |event| match event {
+                    WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         let _ = hide_main_window_to_tray(&hidden);
                     }
+                    // Minimizing and restoring arrive as a resize.
+                    WindowEvent::Resized(_) | WindowEvent::Focused(_) => {
+                        sync_webview_visibility(&hidden)
+                    }
+                    _ => {}
                 });
             }
             Ok(())

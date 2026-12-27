@@ -1,5 +1,6 @@
 'use strict';
 const fs = require('node:fs');
+const { openHeld, closeHeld } = require('../held-files');
 const TOOL = 'mcp__ccd_turn__wrap_up';
 // A side session Claude proposes on its own: the desktop shows it as a
 // "New session" card with Do it here / Start (Claude Desktop 3.x).
@@ -55,16 +56,17 @@ function needsWrapUpHistoryRebuild(file, oldSchema) {
     // 10: desktop events (side sessions, cross-session messages, scheduled
     // tasks) that earlier connectors showed as the user's messages.
     ...(oldSchema < 10 ? ['<side-sessions-event>', '<cross-session-message ', '<scheduled-task ', '<ci-monitor-event>'] : [])];
-  const fd = fs.openSync(file, 'r');
+  const fd = openHeld(file);
   try {
-    const buffer = Buffer.alloc(1024 * 1024); let carry = '';
+    const buffer = Buffer.alloc(1024 * 1024); let carry = ''; let position = 0;
     for (;;) {
-      const n = fs.readSync(fd, buffer, 0, buffer.length, null);
+      const n = fs.readSync(fd, buffer, 0, buffer.length, position);
       if (!n) return false;
+      position += n;
       const text = carry + buffer.toString('utf8', 0, n);
       if (markers.some(marker => text.includes(marker))) return true;
       carry = text.slice(-128);
     }
-  } finally { fs.closeSync(fd); }
+  } finally { closeHeld(fd); }
 }
 module.exports = { TOOL, START_SESSION_TOOL, wrapUpItem, needsWrapUpHistoryRebuild };

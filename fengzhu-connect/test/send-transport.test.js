@@ -269,3 +269,12 @@ test('an old parser upgrades only after actual loaded host tasks are confirmed i
     }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('task lists always cover every model provider, not only the one in use now', async () => {
+  const self = client(); const sent = [];
+  self.host.send = (request) => { sent.push(request.params); self.onMessage({ id: request.id, result: { data: [] } }); };
+  await self.request('thread/list', { limit: 30 });
+  await self.request('thread/list', { modelProviders: ['openai'] });
+  await self.request('thread/read', { threadId: 'a' });
+  assert.deepEqual(sent, [{ limit: 30, modelProviders: [] }, { modelProviders: ['openai'] }, { threadId: 'a' }]);
+});

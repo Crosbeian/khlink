@@ -37,7 +37,8 @@ function readConversationActivityAt(file) {
     let end = stat.size; let suffix = ''; let scanned = 0; let at = null;
     try {
       while (end > 0 && scanned < 16 * 1024 * 1024 && at === null) {
-        const length = Math.min(512 * 1024, end);
+        // Almost always one of the last few lines.
+        const length = Math.min(scanned ? 512 * 1024 : 64 * 1024, end);
         const start = end - length;
         const buffer = Buffer.alloc(length);
         fs.readSync(fd, buffer, 0, length, start);

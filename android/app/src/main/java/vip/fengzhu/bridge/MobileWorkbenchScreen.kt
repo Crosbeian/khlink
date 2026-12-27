@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,6 +103,28 @@ private fun WorkbenchUsageFooters(vm: BridgeViewModel, web: WebView?, computer: 
     }
 }
 
+/** The finished, not yet seen conversations of the app's own lists, for the page; [viewed] ones become seen. */
+@Composable
+private fun WorkbenchFinishedThreads(vm: BridgeViewModel, web: WebView?, viewed: Set<String>) {
+    val threads by vm.threads.collectAsState()
+    val statuses by vm.liveStatuses.collectAsState()
+    val muted by vm.mutedThreadIds.collectAsState()
+    val finished = remember(threads, statuses, muted) {
+        val now = System.currentTimeMillis()
+        threads.filter { isFinishedHighlight(it, statuses[it.id] ?: it.status, now, muted = it.id in muted) }.mapTo(sortedSetOf()) { it.id }.toList()
+    }
+    LaunchedEffect(web, finished) {
+        web?.evaluateJavascript("window.KhWorkbench?.setFinishedThreads?.(${org.json.JSONArray(finished)})", null)
+    }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(owner, viewed, finished) {
+        val seen = finished.filter { it in viewed }
+        if (seen.isNotEmpty()) owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+            seen.forEach(vm.repository::markThreadRead)
+        }
+    }
+}
+
 private fun Color.cssHex(): String = "#" + (toArgb() and 0xffffff).toString(16).padStart(6, '0')
 
 private fun KhLinkSkin.workbenchTheme(): String = JSONObject().apply {
@@ -167,6 +190,7 @@ private class MobileWorkbenchBridge(
     private val openComputerFile: (String, String) -> Unit,
     private val openThreadSettings: (String, String?) -> Unit,
     private val setThreadMutedAction: (String, Boolean) -> Unit,
+    private val viewedChanged: (Set<String>) -> Unit,
 ) {
     @JavascriptInterface fun send(id: Int, method: String, route: String, json: String) = request(id, method, route, json)
     @JavascriptInterface fun workbenchScope(): String = storageScope()
@@ -193,6 +217,9 @@ private class MobileWorkbenchBridge(
         openThreadSettings(threadId, mode.takeIf { it == "foreground" || it == "background" })
     @JavascriptInterface fun setThreadMuted(threadId: String, muted: Boolean) =
         setThreadMutedAction(threadId, muted)
+    @JavascriptInterface fun setViewedThreads(json: String) {
+        runCatching { org.json.JSONArray(json).let { ids -> List(ids.length(), ids::getString).toSet() } }.getOrNull()?.let(viewedChanged)
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -218,6 +245,8 @@ internal fun MobileWorkbenchScreen(
     var usageContext by remember { mutableStateOf<WorkbenchUsageContext?>(null) }
     var settingsTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
     if (detail) usageContext?.let { WorkbenchUsageFooters(vm, web, computer, it) }
+    var viewedThreads by remember { mutableStateOf(emptySet<String>()) }
+    if (pageReady) WorkbenchFinishedThreads(vm, web, if (detail) viewedThreads else emptySet())
     var pendingFile by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         pendingFile?.onReceiveValue(uris.takeIf { it.isNotEmpty() }?.toTypedArray())
@@ -447,6 +476,7 @@ internal fun MobileWorkbenchScreen(
                         scope.launch { if (threadId.isNotBlank()) vm.setThreadMuted(threadId, muted) }
                         Unit
                     },
+                    viewedChanged = { ids -> scope.launch { viewedThreads = ids }; Unit },
                 ), "KhAndroid")
                 loadUrl(ASSETS + "mobile.html")
             }

@@ -62,7 +62,7 @@ def verify(page, skin):
     expect(run).to_be_visible()
     expect(run).to_have_css('background-color',expected)
     expect(wait).to_have_css('background-color','rgb(229, 137, 26)')
-    expect(done).to_have_css('background-color','rgb(24, 169, 108)')
+    expect(done).to_have_css('background-color','rgb(34, 211, 94)' if mobile else 'rgb(24, 169, 108)')
     expect(done).to_have_css('animation-name','none')
     samples = run.evaluate(HALOS)
     assert samples[0]['shadow'] != samples[1]['shadow'], samples
@@ -83,7 +83,8 @@ def verify(page, skin):
     rail.locator('[data-action=select-group][data-id=colors]').click()
     if skin == 'wechat':
         expect(page.locator('#mobile-head-dot')).to_have_css('background-color',expected)
-    page.locator('.wb-team-switch').click()
+    if mobile:  # on the desktop the team is always open in the list
+        page.locator('.wb-team-switch').click()
     halo = page.locator('.wb-topo-node.is-busy .wb-topo-halo')
     expect(halo).to_be_visible()
     assert halo.evaluate("""(e,expected)=>{

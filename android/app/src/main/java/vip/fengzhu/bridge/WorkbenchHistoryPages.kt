@@ -20,6 +20,27 @@ internal fun workbenchHistoryFields(route: String): List<String>? = when {
 private val threadPage = Regex("""/workbench/threads/[^/?#]+/items\?limit=([1-9]\d?|[12]\d{2}|300)&before=(-?\d+)""")
 private val groupPage = Regex("""/workbench/groups/[^/?#]+/timeline\?limit=([2-9]\d|[12]\d{2}|300)&detail=1&before=%7B[^&#]+%7D""", RegexOption.IGNORE_CASE)
 
+private val threadHead = Regex("""(/workbench/threads/[^/?#]+/items\?limit=120)(?:&sync=1)?""")
+private val groupHead = Regex("""/workbench/groups/[^/?#]+/timeline\?limit=40(?:&detail=1)?""")
+
+/** First pages that may be shown while the computer sends the current one. One key per reader:
+ * asking the computer to sync first does not make it a different page. */
+internal fun workbenchHeadKey(route: String): String? = when {
+    route == "/workbench/bootstrap" || groupHead.matches(route) -> route
+    else -> threadHead.matchEntire(route)?.groupValues?.get(1)
+}
+
+/** What may be kept on disk: never a pending question, permission, queue or half-written reply. */
+internal fun workbenchHeadSnapshot(response: String): JSONObject? {
+    val root = runCatching { JSONObject(response) }.getOrNull() ?: return null
+    val value = root.optJSONObject("value") ?: return null
+    val live = listOf("stream", "approvals", "question", "questions", "followups")
+    for (key in live) value.remove(key)
+    val members = value.optJSONArray("members")
+    for (i in 0 until (members?.length() ?: 0)) members?.optJSONObject(i)?.let { member -> for (key in live) member.remove(key) }
+    return root
+}
+
 private fun memberPageKey(base: String, id: String, before: Long) = base + "|" + JSONArray().put(id).put(before)
 
 /** A busy member can move its boundary without invalidating every other member's page. */
@@ -184,6 +205,30 @@ internal class WorkbenchHistoryPages(
         }
     }
 
+    /** The last seen first page of a reader, so it opens at once after Android restarts the app. */
+    fun readHead(scope: String, key: String): String? {
+        if (scope.isEmpty()) return null
+        val file = file(scope, "head|$key")
+        if (!file.isFile || System.currentTimeMillis() - file.lastModified() !in 0..maxAge) return null
+        return try {
+            val encoded = AtomicFile(file).openRead().bufferedReader().use { it.readText() }
+            val separator = encoded.indexOf('\n')
+            require(separator > 0)
+            crypto.decrypt("workbench.history", scope, file.name, encoded.substring(0, separator), encoded.substring(separator + 1)).toString()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun saveHead(scope: String, key: String, response: String) {
+        if (scope.isEmpty()) return
+        val value = workbenchHeadSnapshot(response) ?: return
+        if (!directory.isDirectory && !directory.mkdirs()) return
+        encryptTo(scope, file(scope, "head|$key"), value)
+        trim()
+    }
+
     @Synchronized
     fun save(scope: String, route: String, response: String, keys: Map<String, String>) {
         val fields = workbenchHistoryFields(route) ?: return
@@ -212,6 +257,10 @@ internal class WorkbenchHistoryPages(
                 for (key in fields) if (value.has(key)) put(key, value.get(key))
             })
         }
+        trim()
+    }
+
+    private fun trim() {
         val now = System.currentTimeMillis()
         var bytes = 0L
         for (entry in directory.listFiles().orEmpty().sortedByDescending { it.lastModified() }) {
@@ -223,6 +272,10 @@ internal class WorkbenchHistoryPages(
     private fun writePage(scope: String, key: String, page: JSONObject) {
         val file = file(scope, key)
         recent.put("$scope|$key", SavedPage(page.toString(), System.currentTimeMillis()))
+        encryptTo(scope, file, page)
+    }
+
+    private fun encryptTo(scope: String, file: File, page: JSONObject) {
         val (nonce, ciphertext) = crypto.encrypt("workbench.history", scope, file.name, page)
         val atomic = AtomicFile(file)
         val output = atomic.startWrite()

@@ -39,6 +39,36 @@ test('one pass over a log opens it once, off the main thread', async (t) => {
   (await holdFile(path.join(path.dirname(file), 'missing')))();
 });
 
+test('a newer hold on the same log never closes a descriptor the older one still owns', async (t) => {
+  const { holdFile, openHeld, closeHeld } = require('../src/held-files');
+  const file = path.join(temp(t), 'log.jsonl'); fs.writeFileSync(file, 'one\n');
+  const now = Date.now; let shift = 0; Date.now = () => now() + shift; t.after(() => { Date.now = now; });
+  const first = await holdFile(file); const fd = openHeld(file);
+  shift = 60_000;
+  const second = await holdFile(file);
+  closeHeld(fd);
+  assert.equal(fs.fstatSync(fd).size, 4, 'still open for its owner');
+  assert.notEqual(openHeld(file), fd);
+  first(); second();
+});
+
+test('the status checks of a poll never open a live Codex log on the main thread', async (t) => {
+  const { Connector } = require('../src/connector');
+  const file = path.join(temp(t), 'rollout-2026-12-25T10-00-00-01a00000-0000-7000-8000-000000000001.jsonl');
+  fs.writeFileSync(file, `${JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'task_started', turn_id: 'x' } })}\n`);
+  const connector = Object.create(Connector.prototype); const id = '01a00000-0000-7000-8000-000000000001';
+  Object.assign(connector, { desktopStatuses: new Map([[id, 'desktop_running']]), rolloutFilesByThread: new Map([[id, file]]), desktopActiveThreads: new Set([id]),
+    publishRolloutStatus() {}, turnStatus: (_, status) => status, retirePrebootCodexStatus: () => false, log() {} });
+  const real = fs.openSync; const opened = [];
+  fs.openSync = (target, ...rest) => { opened.push(target); return real(target, ...rest); };
+  t.after(() => { fs.openSync = real; });
+  const release = await connector.holdLiveRollouts();
+  connector.reconcileLiveStatusesFromRollouts(); connector.sweepStaleDesktopStatuses(new Set());
+  assert.equal(connector.rolloutStatusScans.size, 1, 'the log was read');
+  assert.deepEqual(opened.filter((target) => target === file), []);
+  release();
+});
+
 test('an expired Codex lookup answers at once and refreshes aside', { skip: process.platform !== 'win32' }, (t) => {
   const root = temp(t);
   const make = (name) => {
@@ -131,4 +161,13 @@ test('stall reports add up the long tail of small reads', () => {
   const rows = JSON.parse(execFileSync(process.execPath, ['-e', probe], { encoding: 'utf8', env: { ...process.env, PROBE: require.resolve('../src/sync-probe') } }));
   assert.equal(rows.length, 6);
   assert.equal(rows[5], '995 other files 19.9s (995 calls)');
+});
+
+test('the blocking-work report names the table a slow query reads', () => {
+  const out = execFileSync(process.execPath, ['--no-warnings', '-e', `
+    const { installSyncProbe, takeSyncTally } = require(process.env.PROBE); installSyncProbe();
+    const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(':memory:');
+    db.prepare('with recursive slow(n) as (select 1 union all select n + 1 from slow where n < 200000) select count(*) c from slow').all();
+    console.log(JSON.stringify(takeSyncTally()));`], { encoding: 'utf8', env: { ...process.env, PROBE: require.resolve('../src/sync-probe') } });
+  assert.match(out, /sqlite all slow /);
 });

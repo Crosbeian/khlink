@@ -250,6 +250,7 @@
     lastDoneAt: new Map(),     // threadId -> completedAt (for topology elapsed age after dot clears)
     readThreads: new Map(),    // threadId -> lastViewedAt (clears just-finished badge once opened)
     doneAcknowledged: new Set(), // threadId whose current completed state has already been viewed/cleared
+    finishedThreads: null,     // phone only: Set of finished, not yet seen threads, as the app's own lists show them
     mutedThreads: new Set(),   // threadId with update reminders muted ("不再提醒更新")
     hideGroupedThreads: (() => { try { return localStorage.getItem('khlink.workbench.hideGroupedThreads') === '1'; } catch { return false; } })(),
     modal: null,            // { type, ... }
@@ -697,7 +698,7 @@
     };
   }
   function effortLabel(id) {
-    return ({ none: '关闭', off: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '最高', ultra: '极致' })[id] || id || '';
+    return ({ none: '关闭', off: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最大', ultra: '超高', persistent: '持续' })[id] || id || '';
   }
 
   // Draft previews are ready before the local connector finishes saving the file.
@@ -1569,9 +1570,14 @@
     if (recentTimelines.size > 5) recentTimelines.delete(recentTimelines.keys().next().value);
   }
   const timelineRoute = (id, limit = 40) => `/workbench/groups/${encodeURIComponent(id)}/timeline?limit=${limit}&detail=1`;
-  function previewGroupList() {
+  function previewGroupList(tries = 0) {
     const mobile = root.KhMobileWorkbench;
     if (state.loaded) return;
+    // Just started: the app has not read its account yet, so it cannot say whose list this is.
+    if (mobile && !historyScope() && tries < 60) {
+      setTimeout(() => { if (state.active) previewGroupList(tries + 1); }, 100);
+      return;
+    }
     restoreMobileRailPrefs();
     const cache = mobile?.peekRead('/workbench/bootstrap');
     if (cache) {
@@ -1668,6 +1674,7 @@
         if (indexOnly && document.getElementById('wb-rail-scroll')) renderRail();
         else renderAll();
         root.KhMobileWorkbench.prefetchTimeline(state.groups);
+        scheduleHeadWarming();
         ensureEventStream();
         return;
       }
@@ -2012,7 +2019,11 @@
   let reconnectWake = null;
 
   function peekThreadSnapshot(threadId) {
-    if (isMobileWorkbench() || !threadId) return null;
+    if (!threadId) return null;
+    if (isMobileWorkbench()) {
+      const page = root.KhMobileWorkbench?.peekRead?.(threadItemsRoute(threadId, headLimit, null));
+      return Array.isArray(page?.items) && page.items.length ? threadPreview(page) : null;
+    }
     const saved = recentThreadSnapshots.get(threadId);
     if (!saved) return null;
     const scope = historyScope();
@@ -2023,19 +2034,87 @@
     // Touch LRU order.
     recentThreadSnapshots.delete(threadId);
     recentThreadSnapshots.set(threadId, saved);
+    return threadPreview(saved);
+  }
+  function threadPreview(saved) {
     return {
+      preview: true,
       items: saved.items.slice(),
       expandedHistory: false,
-      hasMore: saved.hasMore,
+      hasMore: Boolean(saved.hasMore),
       // Never flash stale interactive stream/approval/question controls from cache;
       // the immediate background refresh restores live interactive state.
       stream: null,
       taskList: saved.taskList,
-      nextSteps: saved.nextSteps,
+      nextSteps: Array.isArray(saved.nextSteps) ? saved.nextSteps : undefined,
       approvals: [],
       question: null,
       followups: [],
     };
+  }
+
+  // The phone keeps the first page of each conversation it has read. Fetch the
+  // ones in view ahead of a tap, one at a time and only when they have changed.
+  const headLimit = 120;
+  const headWarmGap = 60_000;
+  const warmedHeads = new Map();
+  let warmScope = '', warmTimer = null, warming = null;
+  function restoreWarmedHeads() {
+    const scope = historyScope();
+    if (scope === warmScope) return;
+    warmScope = scope;
+    warmedHeads.clear();
+    try {
+      for (const [id, revision] of JSON.parse(root.KhMobileWorkbench?.getLocal('warm-heads') || '[]')) warmedHeads.set(id, { revision, at: 0 });
+    } catch { /* fetched again below */ }
+  }
+  function noteWarmHead(key, revision) {
+    warmedHeads.delete(key);
+    warmedHeads.set(key, { revision, at: Date.now() });
+    while (warmedHeads.size > 80) warmedHeads.delete(warmedHeads.keys().next().value);
+    root.KhMobileWorkbench?.putLocal('warm-heads', JSON.stringify(Array.from(warmedHeads, ([id, v]) => [id, v.revision])));
+  }
+  function headRevision(kind, id) {
+    if (kind === 'thread') return Number(state.threads.find(t => t.id === id)?.updatedAt) || 0;
+    const ids = new Set((state.groups.find(g => g.id === id)?.members || []).map(m => m.threadId));
+    return Math.max(ids.size, ...state.threads.filter(t => ids.has(t.id)).map(t => Number(t.updatedAt) || 0));
+  }
+  function nextColdHead() {
+    const list = document.getElementById('wb-rail-scroll');
+    if (!list) return null;
+    const view = list.getBoundingClientRect();
+    let seen = 0;
+    for (const row of list.querySelectorAll('[data-action="select-thread"][data-id],[data-action="select-group"][data-id]')) {
+      const box = row.getBoundingClientRect();
+      if (!box.height || box.bottom <= view.top) continue;
+      if (box.top >= view.bottom || ++seen > 10) return null;
+      const kind = row.dataset.action === 'select-thread' ? 'thread' : 'group', id = row.dataset.id;
+      if (!id || state.createdThreads.has(id)) continue;
+      const key = kind + ':' + id, revision = headRevision(kind, id), known = warmedHeads.get(key);
+      if (known && (known.revision === revision || Date.now() - known.at < headWarmGap)) continue;
+      // A running reply changes constantly. Its last page is enough to open at once.
+      if (known && kind === 'thread' && isBusyStatus(state.threads.find(t => t.id === id)?.status)) continue;
+      return { kind, id, key, revision };
+    }
+    return null;
+  }
+  function scheduleHeadWarming(wait = 500) {
+    if (!isMobileWorkbench() || typeof root.KhAndroid?.peekRead !== 'function') return;
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(async () => {
+      if (warming || mobileRailHidden() || !state.loaded) return;
+      restoreWarmedHeads();
+      const next = nextColdHead();
+      if (!next || !warmScope) return;
+      const scope = warmScope;
+      noteWarmHead(next.key, next.revision);
+      const route = next.kind === 'thread' ? threadItemsRoute(next.id, headLimit, null) : timelineRoute(next.id);
+      const read = wbApi('GET', route);
+      warming = { ...next, read };
+      try { await read; }
+      catch { if (scope === historyScope()) warmedHeads.set(next.key, { revision: -1, at: Date.now() }); }
+      finally { warming = null; scheduleHeadWarming(120); }
+    }, wait);
   }
 
   function rememberThreadSnapshot(threadId, data) {
@@ -2064,6 +2143,67 @@
     }
   }
 
+  // Laying out a whole page of history takes a phone longer than a frame. Open
+  // on the rows that fill the screen and add the earlier ones right after.
+  const openingSteps = [18, 40, 80];
+  let openingStep = -1, openingTimer = null;
+  function beginOpening() {
+    clearTimeout(openingTimer);
+    openingTimer = null;
+    openingStep = isMobileWorkbench() ? 0 : -1;
+  }
+  function endOpening() {
+    if (openingStep < 0) return;
+    clearTimeout(openingTimer);
+    openingTimer = null;
+    openingStep = -1;
+    renderStageBody();
+  }
+  function openingRows(rows) {
+    const limit = openingSteps[openingStep];
+    if (!limit || rows.length <= limit) return rows;
+    if (!openingTimer) {
+      const view = threadViewGeneration;
+      openingTimer = setTimeout(() => requestAnimationFrame(() => setTimeout(() => {
+        if (view !== threadViewGeneration || openingStep < 0) return;
+        openingTimer = null;
+        if (++openingStep >= openingSteps.length) openingStep = -1;
+        renderStageBody();
+        pinStreamIfStuck();
+      })), 40);
+    }
+    return rows.slice(-limit);
+  }
+
+  // The thin line under the title, as in a single conversation, says the page
+  // on screen is still being checked against the computer.
+  let syncLineView = 0;
+  async function withSyncLine(read) {
+    if (!isMobileWorkbench()) return read;
+    const view = ++syncLineView;
+    document.body.classList.remove('is-syncing');
+    // Choices on a saved page may already have been answered elsewhere.
+    document.body.classList.add('is-checking');
+    const timer = setTimeout(() => { if (view === syncLineView) document.body.classList.add('is-syncing'); }, 400);
+    try { return await read; }
+    finally {
+      clearTimeout(timer);
+      if (view === syncLineView) document.body.classList.remove('is-syncing', 'is-checking');
+    }
+  }
+
+  // The row was already being fetched when it was tapped.
+  function showWarmingThread(threadId) {
+    if (warming?.kind !== 'thread' || warming.id !== threadId) return;
+    const view = threadViewGeneration;
+    warming.read.then(page => {
+      if (view !== threadViewGeneration || state.selectedId !== threadId || !state.threadData.loading || !page?.items?.length) return;
+      state.threadData = threadPreview(page);
+      renderStageBody();
+      pinStreamIfStuck();
+    }).catch(() => {});
+  }
+
   async function selectThread(threadId, { skipRenderRail = false } = {}) {
     root.KhDesktopTranscript?.prune();
     if (!skipRenderRail) root.KhMobileWorkbench?.showDetail();
@@ -2081,6 +2221,7 @@
       state.threadHistoryLoading = false;
       state.threadHistoryAutoLoading = false;
       state.threadHistoryPrepending = false;
+      beginOpening();
       const cached = peekThreadSnapshot(threadId);
       if (cached) {
         state.threadData = { ...cached, loading: false };
@@ -2088,6 +2229,7 @@
         hydratedFromCache = true;
       } else {
         state.threadData = { items: [], loading: true };
+        showWarmingThread(threadId);
       }
     }
     state.groupData = null;
@@ -2109,13 +2251,13 @@
         renderStageHeaderOnly();
       }
     }
-    await loadThreadItems(threadId, { keepScroll: hydratedFromCache, initial: true });
+    await withSyncLine(loadThreadItems(threadId, { keepScroll: hydratedFromCache, initial: true }));
     if (state.selectedKind !== 'thread' || state.selectedId !== threadId) return;
     if (!skipRenderRail) renderRail();
     renderStage();
     pinStreamIfStuck();
     loadThreadSettings(threadId);
-    prepareNextHistory();
+    void fillShortPage();
   }
 
   async function selectGroup(groupId, { skipRenderRail = false } = {}) {
@@ -2126,7 +2268,7 @@
     ensureWorkbenchVisible();
     saveCurrentDraft();
     const changed = state.selectedKind !== 'group' || state.selectedId !== groupId;
-    if (changed) { resetMemberActivity(); resetTransferLights(); state.groupData = null; state.groupHistory = null; state.mobilePageId = null; state.groupEnteredMemberId = null; }
+    if (changed) { beginOpening(); resetMemberActivity(); resetTransferLights(); state.groupData = null; state.groupHistory = null; state.mobilePageId = null; state.groupEnteredMemberId = null; }
     state.selectedKind = 'group';
     state.selectedId = groupId;
     const grp = state.groups.find((g) => g.id === groupId);
@@ -2159,12 +2301,12 @@
       }
       renderStage();
     }
-    await loadGroupTimeline(groupId, { keepScroll: false });
+    await withSyncLine(loadGroupTimeline(groupId, { keepScroll: false }));
     if (threadViewGeneration !== view || state.selectedKind !== 'group' || state.selectedId !== groupId) return;
     if (!skipRenderRail) renderRail();
     renderStage();
     pinStreamIfStuck();
-    prepareNextHistory();
+    void fillShortPage();
   }
 
   function localConnectionInterrupted(error) {
@@ -2490,7 +2632,7 @@
     return `/workbench/threads/${encodeURIComponent(threadId)}/items?${query}`;
   }
 
-  async function loadThreadItems(threadId, { limit = 120, before = null, keepScroll = false, initial = false, sync = false, historyBudget } = {}) {
+  async function loadThreadItems(threadId, { limit = headLimit, before = null, keepScroll = false, initial = false, sync = false, historyBudget } = {}) {
     const view = threadViewGeneration;
     const sequence = before === null ? ++latestThreadRefresh : latestThreadRefresh;
     const current = () => view === threadViewGeneration && state.selectedKind === 'thread' && state.selectedId === threadId &&
@@ -2581,6 +2723,7 @@
           question: res.question || null,
           followups: Array.isArray(res.followups) ? res.followups : [],
         };
+        if (isMobileWorkbench()) { restoreWarmedHeads(); noteWarmHead('thread:' + threadId, headRevision('thread', threadId)); }
         rememberThreadSnapshot(threadId, { ...state.threadData, items: incoming, hasMore: res.hasMore });
         restoreCachedThreadHistory(threadId);
       }
@@ -2641,6 +2784,7 @@
     try {
       const res = await readLiveHead(timelineRoute(groupId, 40), 'group', new Set((currentGroup()?.members || []).map(m => m.threadId)));
       if (!res || !current()) return;
+      if (isMobileWorkbench()) { restoreWarmedHeads(); noteWarmHead('group:' + groupId, headRevision('group', groupId)); }
       rememberTimeline(groupId, { ...res, members: (res.members || []).map(member => ({ ...member })), entries: [...(res.entries || [])] });
       for (const member of res.members || []) reconcileQueue(member.threadId, member.followups);
       reconcileGroupOutbox(groupId, res.entries || [], res.members || []);
@@ -2803,6 +2947,26 @@
     if (routes?.length) mobile.prepareHistory(routes, () => readHistoryPages(routes));
   }
 
+  // A page that is nearly all tool calls folds to a line or two. Opened on a
+  // phone it continues with earlier messages until the screen is filled.
+  async function fillShortPage() {
+    const view = threadViewGeneration, kind = state.selectedKind, id = state.selectedId;
+    for (let page = 0; isMobileWorkbench() && page < 2; page++) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (view !== threadViewGeneration || state.selectedId !== id || document.hidden || !document.body.classList.contains('detail')) return;
+      endOpening();
+      const reader = kind === 'group' ? root.KhMobileWorkbench?.groupReader?.() : document.getElementById('wb-stream');
+      if (!reader?.clientHeight || reader.scrollHeight > reader.clientHeight + 8 || isStreamHeld()) break;
+      const member = pageMember()?.threadId || '';
+      if (kind === 'group' ? !Object.keys(groupHistoryCursors(state.groupHistory, member)).length
+        : !state.threadData.hasMore || state.threadData.error) break;
+      await (kind === 'group' ? loadGroupHistory(member) : loadThreadHistory());
+      if (view !== threadViewGeneration) return;
+      pinStreamIfStuck();
+    }
+    if (view === threadViewGeneration) prepareNextHistory();
+  }
+
   // Tool calls fold into activity rows. Continue through sparse pages so one
   // pull can reach conversation messages even during long-running work.
   function sparseHistoryPage(rows) {
@@ -2816,6 +2980,7 @@
   }
 
   async function loadGroupHistory(threadId = '', autoTargets = null) {
+    endOpening();
     const groupId = state.selectedId, history = state.groupHistory;
     if (state.selectedKind !== 'group' || !groupId || !history || history.groupId !== groupId || history.loading) return;
     const olderCursors = () => {
@@ -2914,6 +3079,7 @@
   }
 
   async function loadThreadHistory(automatic = false) {
+    endOpening();
     const view = threadViewGeneration;
     const threadId = state.selectedId, owner = historyScope();
     let before = state.threadData.items?.[0]?.order;
@@ -3167,6 +3333,24 @@
     }
   }
 
+  // The composer and the header settle after a conversation is drawn, and a
+  // shorter reader fires no scroll event. One that was at its end stays there.
+  const readerHeights = new WeakMap();
+  const readerSize = typeof ResizeObserver === 'function' ? new ResizeObserver(entries => {
+    for (const { target: reader } of entries) {
+      const lost = (readerHeights.get(reader) || 0) - reader.clientHeight;
+      readerHeights.set(reader, reader.clientHeight);
+      if (lost <= 0 || !reader.clientHeight || isStreamHeld() || unpinnedReaders.has(reader)) continue;
+      if (reader.id === 'wb-stream' && !state.streamStickBottom) continue;
+      if (reader.scrollHeight - reader.scrollTop - reader.clientHeight <= lost + 4) reader.scrollTop = reader.scrollHeight;
+    }
+  }) : null;
+  function watchReaderSize(reader) {
+    if (!readerSize || !reader || readerHeights.has(reader)) return;
+    readerHeights.set(reader, reader.clientHeight);
+    readerSize.observe(reader);
+  }
+
   let anchorFrame = 0;
   function scheduleLatestAnchors() {
     if (!anchorFrame) anchorFrame = requestAnimationFrame(updateLatestAnchors);
@@ -3199,6 +3383,7 @@
     }
     for (const button of document.querySelectorAll('#wb-body-slot .wb-latest-anchor')) {
       const reader = button.parentElement.previousElementSibling;
+      watchReaderSize(reader);
       const memberId = reader?.dataset.reader;
       const question = memberId ? questions.find(card => card.dataset.threadId === memberId) : questions[0];
       const subject = memberId ? members.find(m => m.threadId === memberId) : single || active;
@@ -3298,14 +3483,16 @@
 
   // ---- Filtering & Attention Helpers ----
   const RECENT_DONE_WINDOW_MS = 15 * 60 * 1000;
+  const WECHAT_NEW_MS = 3 * 60 * 60 * 1000; // the red dot of the app's chat-style list (RED_DOT_MS)
   const statusLabels = { waiting: '待处理', running: '运行中', error: '运行失败', done: '已完成' };
 
   function desktopStatus(thread, now = Date.now()) {
     const id = thread.threadId || thread.id;
     if (isThreadMuted(id)) return '';
-    if (thread.hasApproval || thread.hasQuestion || thread.approvals?.length || thread.question || isWaitingStatus(thread.status)) return 'waiting';
+    if (thread.hasApproval || thread.hasQuestion || openApprovals(id, thread.approvals).length || thread.question || isWaitingStatus(thread.status)) return 'waiting';
     if (state.sending.has('thread:' + id) || isBusyStatus(thread.status)) return 'running';
     if (isErrorStatus(thread.status)) return 'error';
+    if (state.finishedThreads) return state.finishedThreads.has(id) ? 'done' : '';
     const seenAt = state.readThreads.get(id) || 0;
     const recentAt = state.recentDone.get(id) || 0;
     if (recentAt > seenAt && (now - recentAt <= RECENT_DONE_WINDOW_MS) && (isDoneStatus(thread.status) || isIdleStatus(thread.status))) return 'done';
@@ -3316,6 +3503,22 @@
     return '';
   }
 
+  // The phone app keeps one record of what is finished and unseen. Its lists and
+  // this page read the same record, and what is opened here counts as seen there.
+  function setFinishedThreads(ids) {
+    if (!isMobileWorkbench() || !Array.isArray(ids)) return;
+    state.finishedThreads = new Set(ids);
+    renderRail();
+    renderGroupStatusControls();
+  }
+  let viewedThreads = '';
+  function reportViewedThreads(ids) {
+    const next = JSON.stringify(ids.filter(Boolean));
+    if (next === viewedThreads) return;
+    viewedThreads = next;
+    root.KhAndroid?.setViewedThreads?.(next);
+  }
+
   function statusDotHtml(phase, pane = false) {
     const label = statusLabels[phase];
     return label ? `<span${pane ? ' data-pane-status' : ''} class="wb-pulse-dot ${phase}" role="img" aria-label="${label}" title="${label}"></span>` : '';
@@ -3324,6 +3527,7 @@
   function isRecentlyCompleted(t, now = Date.now()) {
     if (!t || isThreadMuted(t.id) || t.hasApproval || t.hasQuestion || isBusyStatus(t.status) || isWaitingStatus(t.status) || isErrorStatus(t.status)) return false;
     if (state.selectedKind === 'thread' && state.selectedId === t.id) return false;
+    if (state.finishedThreads) return state.finishedThreads.has(t.id);
     if (!isMobileWorkbench() && desktopStatus(t) !== 'done') return false;
     const seenAt = state.readThreads.get(t.id) || 0;
     const explicitAt = state.recentDone.get(t.id) || 0;
@@ -3575,6 +3779,7 @@
   function renderRail() {
     if (isMobileWorkbench() && document.body.classList.contains('detail')) return;
     if (railPointerDown || desktopRailDragging) { railRenderPending = true; return; }
+    scheduleHeadWarming();
     const tabsEl = document.getElementById('wb-filter-tabs');
     const scrollEl = document.getElementById('wb-rail-scroll');
     if (!tabsEl || !scrollEl) return;
@@ -3905,8 +4110,8 @@
     if (isWechat()) {
       // A chat-list row: photo, title and time, then a gray line; pinned rows are shaded.
       return (
-        `<div ${railAttrs('thread', t, section)} class="wb-thread-row wx-row ${rowPinned(t) ? 'is-pinned' : ''} ${selected ? 'is-selected' : ''} ${muted ? 'is-muted' : ''}" role="button" tabindex="0" data-action="select-thread" data-id="${esc(t.id)}">` +
-          `<span class="wx-row-av">${sessionAvatar(t.id)}${wait ? '<span class="wx-badge">1</span>' : ''}</span>` +
+        `<div ${railAttrs('thread', t, section)} class="wb-thread-row wx-row ${rowPinned(t) && !dotCls ? 'is-pinned' : ''} ${selected ? 'is-selected' : ''} ${muted ? 'is-muted' : ''}" role="button" tabindex="0" data-action="select-thread" data-id="${esc(t.id)}">` +
+          `<span class="wx-row-av">${sessionAvatar(t.id)}${wait ? '<span class="wx-badge">1</span>' : done && now - (Number(t.updatedAt) || 0) < WECHAT_NEW_MS ? '<span class="wx-new"></span>' : ''}</span>` +
           `<span class="wx-row-main">` +
             `<span class="wx-row-line"><span class="wb-row-title">${esc(title)}</span><span class="wx-row-time">${sending ? '发送中' : esc(wxListTime(t.updatedAt))}</span></span>` +
             `<span class="wx-row-line wx-row-sub">${dot}<span class="wx-row-text">${esc(info.short)} · ${esc(Md.projectLabel(t.cwd))}</span>${mutedBadge}</span>` +
@@ -4207,7 +4412,7 @@
     } else {
       const title = counts.has('error') ? '运行错误' : counts.has('reasoning') || counts.has('plan') ? '思考与操作' : `执行了 ${entries.length} 项操作`;
       const badgeIcon = status === 'completed' ? icon('check') : ['failed', 'partial'].includes(status) ? icon('alert') : '';
-      const badge = status ? `<span class="m-process-status" data-status="${status}">${badgeIcon}${activityStatuses[status]}</span>` : '';
+      const badge = status ? `<span class="m-process-status" data-status="${status}" title="${activityStatuses[status]}">${badgeIcon}<span>${activityStatuses[status]}</span></span>` : '';
       heading = `${chev}<span class="m-process-icon">${WRENCH}</span><span class="m-process-lines"><strong>${title}</strong><span class="wb-steps-text">${summary}</span></span>${badge}`;
     }
     const key = JSON.stringify([t.id, run[0].id]);
@@ -4679,15 +4884,21 @@
     return replies.length ? replies.map(row => '回答：' + row.answer.trim()).join('\n') : text;
   }
 
+  // An answer reaches the transcript a moment after its card closes. Until then
+  // the record shows what was just sent instead of claiming nobody answered.
+  const sentAnswers = new Map();
+
   /** The phone's record of a Codex question, as CodexQuestionCard keeps it. A question still open shows in the tray. */
   function questionRecord(item, t) {
     const waiting = state.threadData.question;
     const open = !waiting || waiting.cleared ? [] : waiting.prompt?.questions || waiting.questions || [];
     // Connectors before 0.4.37 send only the wording, one question a line.
+    // A saved page cannot tell an unanswered question from one still open on the computer.
+    const saved = state.threadData.preview;
     const asked = item.questions || item.raw?.questions || String(item.text || '').split('\n').map(line => ({ question: line.trim() }));
     const rows = asked.filter(q => q?.question && !open.some(o => q.id ? o.id === q.id : o.question === q.question));
     if (!rows.length) return '';
-    const answers = new Map();
+    const answers = new Map(asked.filter(q => q?.id && sentAnswers.has(q.id)).map(q => [q.id, sentAnswers.get(q.id)]));
     const preview = threadHistoryPreview?.threadId === t.id ? threadHistoryPreview.items : [];
     for (const entry of [...preview, ...(state.threadData.items || [])]) {
       if (entry.type === 'userMessage') for (const row of questionReplies(entry.text)) {
@@ -4695,6 +4906,7 @@
         if (entry.order > item.order) answers.set('text:' + row.question, row.answer.trim());
       }
     }
+    if (saved && !rows.every(q => answers.has(q.id || 'text:' + q.question))) return '';
     return `<div class="wb-interact-card is-question is-record">${questionCardHead('Codex 在问你', '不影响任务继续执行')}` +
       rows.map(q => {
         const answer = answers.get(q.id || 'text:' + q.question);
@@ -4829,7 +5041,7 @@
 
   async function sendQuestion(card, target, action, args) {
     const form = questionForm(card);
-    if (form.sending || form.submitted) return;
+    if (form.sending || form.submitted) return true;
     const key = card.dataset.formKey;
     const paint = () => {
       for (const el of document.querySelectorAll('[data-q-card]')) {
@@ -4864,6 +5076,7 @@
       form.sending = false;
       paint();
     }
+    return Boolean(form.submitted);
   }
 
   function renderQuestionCardHtml({ threadId, who, title, summary, requestId, rpcId = '', questions = [], canSkip = false, answerable = true, asyncQuestion = false, skipScope = 'desktop' }) {
@@ -4936,11 +5149,29 @@
     );
   }
 
+  // A decided request leaves the screen at once. The computer lists it until
+  // the next read, and a button that stays looks as if the tap was missed. A
+  // request ID can come back after Codex restarts, so this only lasts briefly.
+  const decidedApprovals = new Map(); // conversation and request -> until when
+  const decidedApprovalMs = 15_000;
+  const approvalKey = (threadId, rpcId) => JSON.stringify([threadId, String(rpcId)]);
+  function openApprovals(threadId, approvals) {
+    if (!decidedApprovals.size) return approvals || [];
+    return (approvals || []).filter(ap => !(decidedApprovals.get(approvalKey(threadId, ap.rpcId || ap.requestId || '')) > Date.now()));
+  }
+  function markApprovalDecided(threadId, rpcId, until) {
+    const key = approvalKey(threadId, rpcId);
+    if (until) decidedApprovals.set(key, until);
+    else decidedApprovals.delete(key);
+    renderStageBody();
+    if (state.selectedKind === 'group') renderGroupStatusControls();
+  }
+
   /** Approval and question cards for one conversation; `who` names the member in a group. */
   function interactCards(threadId, approvals, question, who = '') {
     const parts = [];
     const tid = esc(threadId);
-    for (const ap of approvals || []) {
+    for (const ap of openApprovals(threadId, approvals)) {
       const rpcId = ap.rpcId || ap.requestId || '';
       if ((ap.request?.kind === 'user_input' || ap.request?.type === 'question') && Array.isArray(ap.request?.questions) && ap.request.questions.length) {
         parts.push(renderQuestionCardHtml({
@@ -4955,7 +5186,7 @@
         continue;
       }
       const title = ap.request?.title || '权限审批请求';
-      const summary = ap.request?.detail || ap.request?.summary || ap.request?.command || ap.params?.command || ap.method || '等待你确认执行权限';
+      const summary = ap.request?.detail || ap.request?.summary || ap.request?.command || ap.params?.command || '等待你确认执行权限';
       const acceptLabel = ap.request?.acceptLabel || '允许一次';
       const showSession = ap.request?.allowSession === true || (ap.request?.allowSession !== false && !ap.request?.acceptLabel);
       const sessionLabel = ap.request?.sessionLabel || '本会话允许';
@@ -4964,7 +5195,7 @@
       const declineLabel = ap.request?.declineLabel || '拒绝';
       parts.push(
         `<div class="wb-interact-card">` +
-          `<div class="wb-interact-title"><span>${icon('alert')}${who ? `${esc(who)} · ` : ''}${esc(title)}</span><span>${esc(ap.method || '')}</span></div>` +
+          `<div class="wb-interact-title"><span>${icon('alert')}${who ? `${esc(who)} · ` : ''}${esc(title)}</span></div>` +
           `<div class="wb-interact-detail">${esc(typeof summary === 'string' ? summary : JSON.stringify(summary, null, 2))}</div>` +
           `<div class="wb-interact-actions">` +
             `<button type="button" class="wb-btn-mini primary" data-action="approval-decide" data-thread-id="${tid}" data-rpc-id="${esc(rpcId)}" data-decision="accept">${esc(acceptLabel)}</button>` +
@@ -5423,7 +5654,10 @@
       syncTaskDockMarkup(dock, taskDockContent([t], tasks.docked));
     }
     const stream = state.threadData.stream;
-    if (isMobileWorkbench()) syncMobileUsage([{ ...t, stream }], items, false);
+    if (isMobileWorkbench()) {
+      syncMobileUsage([{ ...t, stream }], items, false);
+      reportViewedThreads([t.id]);
+    }
     const info = agentInfo(t.backend);
     const streamHtml = stream && (stream.text || stream.reasoning)
       ? isMobileWorkbench() && t.backend === 'claude'
@@ -5436,10 +5670,12 @@
       : '';
     const pending = (state.outbox.get('thread:' + t.id) || []).filter(m => !m.queueOnly);
     const rows = [];
-    if (state.threadData.hasMore && !state.threadHistoryAutoLoading) rows.push(['previous', '<button type="button" class="wb-load-more" data-action="load-more">加载更早消息</button>']);
+    const past = visibleItems.length ? historyRows(history, t).filter(([, html]) => html) : [];
+    const shown = openingRows(past);
+    if (state.threadData.hasMore && !state.threadHistoryAutoLoading && shown === past) rows.push(['previous', '<button type="button" class="wb-load-more" data-action="load-more">加载更早消息</button>']);
     if (state.threadData.reconnecting) rows.push(['reconnecting', '<div class="wb-status-note" role="status">正在重新连接电脑…</div>']);
     else if (state.threadData.error) rows.push(['error', `<div class="wb-status-note" role="alert">无法读取此对话：${esc(state.threadData.error)} <button type="button" class="wb-btn-mini" data-action="retry-thread">重试</button></div>`]);
-    if (visibleItems.length) rows.push(...historyRows(history, t));
+    if (visibleItems.length) rows.push(...shown);
     else if (state.threadData.loading && !state.threadData.reconnecting) rows.push(['loading', '<div class="wb-status-note" role="status">正在读取对话…</div>']);
     else if (!streamHtml && !state.threadData.error && !state.threadData.reconnecting && !pending.length) rows.push(['empty', '<div class="wb-status-note wb-empty-history">还没有消息记录，直接在下方发送指令即可开始。</div>']);
     for (const message of pending) rows.push(['pending:' + message.id, outgoingMessageHtml('thread:' + t.id, message)]);
@@ -5490,7 +5726,7 @@
 
   function phoneEffortLabel(id, fallback) {
     return ({ minimal:'最低', none:'最低', low:'低', medium:'中', high:'高', xhigh:'极高',
-      'extra-high':'极高', 'very-high':'极高', max:'最大', ultra:'超高' })[id] || fallback;
+      'extra-high':'极高', 'very-high':'极高', max:'最大', ultra:'超高', persistent:'持续' })[id] || fallback;
   }
 
   async function chooseThreadPermission() {
@@ -6858,7 +7094,7 @@
                 `<span class="wb-member-role">${esc(memberLabel(m))}</span>` +
                 (isSup ? `<span class="wb-member-tag">主管</span>` : '') +
                 `<span class="wb-meta">${m.name && m.role !== m.name ? esc(m.role) + ' · ' : ''}${esc(info.short)}<span data-wb-member-settings="${esc(m.threadId)}" data-wb-member-settings-kind="model">${selectedSettings.model ? ` · ${esc(selectedSettings.model)}` : ''}</span>${drv}</span>` +
-                (isMobileWorkbench() ? statusDotHtml(busy ? 'running' : '') : statusDotHtml(desktopStatus(m))) +
+                statusDotHtml(isMobileWorkbench() && busy ? 'running' : desktopStatus(m)) +
               `</button>` +
               `<button type="button" class="wb-icon-btn" data-action="rename-member" data-thread-id="${esc(m.threadId)}" data-group-id="${esc(g.id)}" title="重命名${esc(memberLabel(m))}" aria-label="重命名${esc(memberLabel(m))}">${icon('pencil')}</button>` +
               `<button type="button" class="wb-icon-btn" data-action="open-member-settings" data-thread-id="${esc(m.threadId)}" data-group-id="${esc(g.id)}" title="模型、思考强度、权限、驱动方式和职责">${icon('sliders')}</button>` +
@@ -7471,7 +7707,8 @@
 
     if (state.groupViewMode === 'split') {
       const renderCol = (member, index) => {
-        const colEntries = groupActivityRows(entries.filter(e => e.threadId === member.threadId && ['user', 'agent', 'taskList', 'activity', 'nextStep', 'turnTiming'].includes(e.kind)));
+        const allEntries = groupActivityRows(entries.filter(e => e.threadId === member.threadId && ['user', 'agent', 'taskList', 'activity', 'nextStep', 'turnTiming'].includes(e.kind)));
+        const colEntries = openingRows(allEntries);
         const hasLive = member.stream && (member.stream.text || member.stream.reasoning);
         const liveHtml = hasLive && mobile ? liveMessage(member, false) : hasLive
           ? `<article class="wb-msg is-agent is-streaming${member.stream.text ? '' : ' hidden'}" data-live-stream="${esc(member.threadId)}">` +
@@ -7485,10 +7722,10 @@
             `<div class="wb-split-col" data-source-thread="${esc(member.threadId)}" data-source-cwd="${esc(member.cwd || '')}">` +
               memberEdge(members[index - 1], 'prev') + memberEdge(members[index + 1], 'next') +
               `<div class="wb-split-col-stream" data-reader="${esc(member.threadId)}">` +
-                groupHistoryButton(member.threadId) +
+                (colEntries === allEntries ? groupHistoryButton(member.threadId) : '') +
                 (colEntries.length
                   ? colEntries.map(e => withGroupEntryKey(message(e, mark, false), e.id)).join('')
-                  : `<div class="m-empty">等待 ${esc(memberLabel(member))} 输出…</div>`) +
+                  : `<div class="m-empty">${state.groupData ? `等待 ${esc(memberLabel(member))} 输出…` : '正在读取对话…'}</div>`) +
                 outboxHtml(memberDraftKey(g.id, member.threadId)) + liveHtml +
               `</div>` + latestAnchorHtml() + taskDock([member], docked) +
             `</div>`
@@ -7600,7 +7837,7 @@
     const wx = isWechat();
     const mark = wx ? wxTimeMarks() : null;
     let previousAuthor = '';
-    const timelineRows = groupActivityRows(entries);
+    const allRows = groupActivityRows(entries), timelineRows = openingRows(allRows);
     const html = timelineRows.map((e) => {
       if (e.kind === 'turnTiming') return turnTiming(e.item, e.threadId);
       if (e.kind === 'activity') {
@@ -7666,8 +7903,8 @@
 
     return (
       `<div id="wb-stream" class="wb-stream">` +
-        groupHistoryButton() +
-        (html || `<div class="wb-status-note" style="max-width:560px;margin:20px auto;text-align:center;">在下方选择 @某位成员 或 @全员广播，即可在同一个群里调度跨 Agent 协作。</div>`) +
+        (timelineRows === allRows ? groupHistoryButton() : '') +
+        (html || (!state.groupData ? '<div class="wb-status-note" role="status">正在读取对话…</div>' : '') || `<div class="wb-status-note" style="max-width:560px;margin:20px auto;text-align:center;">在下方选择 @某位成员 或 @全员广播，即可在同一个群里调度跨 Agent 协作。</div>`) +
         groupOutboxHtml(g.id) + liveCards +
       `</div>` + latestAnchorHtml() + taskDock(members, docked, true)
     );
@@ -7962,7 +8199,12 @@
   }
 
   function renderGroupBodyInto(slot, group) {
-    if (isMobileWorkbench()) syncMobileUsage(state.groupData?.members || group.members || [], state.groupData?.entries || [], true);
+    if (isMobileWorkbench()) {
+      const members = state.groupData?.members || group.members || [];
+      const page = pageMember(group);
+      syncMobileUsage(members, state.groupData?.entries || [], true);
+      reportViewedThreads(page ? [page.threadId] : members.map(m => m.threadId));
+    }
     const markup = buildGroupBody(group);
     if (slot.groupBodyMarkup === markup) { if (state.groupHistory) state.groupHistory.pendingPrepend = false; return; }
     if (holdSelectedText(slot)) return;
@@ -8059,6 +8301,7 @@
     const focused = composer === document.activeElement;
     saveCurrentDraft();
     state.mobilePageId = id;
+    if (isMobileWorkbench()) reportViewedThreads([id]);
     const head = document.getElementById('wb-g-head');
     setInnerIfChanged(head, buildGroupHeader(g));
     updateQueueStrip();
@@ -10929,14 +11172,17 @@
       if (action === 'approval-decide') {
         const t = state.threads.find((x) => x.id === btn.dataset.threadId) || currentThread();
         if (!t) return;
+        const rpcId = btn.dataset.rpcId;
+        markApprovalDecided(t.id, rpcId, Infinity);
         wbApi('POST', '/workbench/command', {
           action: 'approval.resolve',
           threadId: t.id,
-          args: { threadId: t.id, backend: t.backend, rpcId: btn.dataset.rpcId, requestId: btn.dataset.rpcId, decision: btn.dataset.decision },
+          args: { threadId: t.id, backend: t.backend, rpcId, requestId: rpcId, decision: btn.dataset.decision },
         }).then((response) => {
           if (response?.result === false || response?.result?.resolved === false) throw new Error('审批请求已结束，请刷新对话');
+          markApprovalDecided(t.id, rpcId, Date.now() + decidedApprovalMs);
           toast('已提交审批结果'); scheduleDetailRefresh(true);
-        }).catch((err) => toast(String(err)));
+        }).catch((err) => { markApprovalDecided(t.id, rpcId, 0); toast(String(err)); });
         return;
       }
       if (action === 'write-question-answer') {
@@ -10992,7 +11238,8 @@
             question: blocks[idx].querySelector('.wb-q-text').textContent,
             answer: [...a.labels, ...(a.other ? [a.other] : [])].join('、') }));
           const text = '<send_user_message_question_reply>\n' + JSON.stringify(rows) + '\n</send_user_message_question_reply>';
-          await sendQuestion(card, t, 'turn.steer', { text, title: t.title });
+          for (const row of rows) sentAnswers.set(row.questionItemId, row.answer);
+          if (!await sendQuestion(card, t, 'turn.steer', { text, title: t.title })) for (const row of rows) sentAnswers.delete(row.questionItemId);
         } else {
           await sendQuestion(card, t, 'claude.desktop.answer', { ...(requestId ? { requestId } : {}),
             answers: answers.map(({ labels, other }) => ({ labels, other })) });
@@ -11744,6 +11991,7 @@
     scheduleLatestAnchors();
     if (railRefreshDeferred && !mobileRailHidden()) { railRefreshDeferred = false; scheduleRailRefresh(); }
   }
+  document.addEventListener('scroll', e => { if (e.target.id === 'wb-rail-scroll') scheduleHeadWarming(); }, { capture: true, passive: true });
   function resumeDesktopReader() {
     if (state.active && state.loaded && state.selectedId && !document.hidden && !isMobileWorkbench()) {
       scheduleDetailRefresh(true, true); scheduleRailRefresh();
@@ -11827,6 +12075,7 @@
     isThreadMuted,
     setThreadMuted,
     toggleThreadMute,
+    setFinishedThreads,
     setMutedThreads: (ids) => {
       applyMutedThreadsSnapshot(ids, { persist: true, notifyNative: false });
       renderRail();

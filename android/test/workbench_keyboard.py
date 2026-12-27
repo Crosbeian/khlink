@@ -36,7 +36,7 @@ def verify(page, skin):
         page.set_viewport_size({'width':375,'height':height})
         # Match the CSS height set by AndroidView after the IME changes its bounds.
         page.evaluate("h=>document.documentElement.style.height=h+'px'",height)
-        assert page.locator('.m-group-bar').is_visible()==(skin!='wechat' and height==770)
+        assert page.locator('.m-group-bar').is_visible()==(height==770), (skin, height)
         expect(page.locator('#wb-g-collab')).to_be_hidden()
         for control in (composer,send):
             expect(control).to_be_visible()

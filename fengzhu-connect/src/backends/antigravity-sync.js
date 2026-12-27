@@ -48,15 +48,26 @@ function conversationFileStat(file, stats = null) {
 }
 
 // Every file of a folder with its size and time, read on the thread pool.
-async function statFolder(dir) {
+// `known` is an earlier answer: a file unchanged for an hour keeps its entry.
+// `skip` leaves out files of conversations another folder already supplied.
+// (1,300 conversations are some 10,000 files in all, asked every 4 s.)
+async function statFolder(dir, { known = null, skip = null } = {}) {
   const names = await fs.promises.readdir(dir);
+  const settled = Date.now() - SETTLED_FILE_MS;
   const rows = await Promise.all(names.map(async (name) => {
+    if (skip?.has(name.slice(0, 36))) return null;
+    const before = known?.get(name);
+    if (before && before.mtimeMs < settled) return [name, before];
     try { return [name, await fs.promises.stat(path.join(dir, name))]; } catch { return null; }
   }));
   return new Map(rows.filter(Boolean));
 }
 
 const POLL_MS = 4_000;
+// Conversations quiet for this long are looked at every fourth poll only. One
+// that is resumed gets a new write-ahead file, which is noticed at once.
+const SETTLED_FILE_MS = 60 * 60_000;
+const SETTLED_EVERY = 4;
 const INDEX_VERSION = 7;
 const ITEMS_VERSION = 3; // Aggregate update_steps into live per-turn task list cards.
 // The conversation file is written as the agent works; quiet this long = idle.
@@ -82,6 +93,10 @@ const USAGE_STALE_MS = 30 * 60_000;
 // say nothing to the phone.
 const USAGE_AUTO_REFRESH_MS = 15 * 60_000;
 const USAGE_AUTO_ACP_REFRESH_MS = 2 * 60_000;
+// `agy usage` opens every stored conversation and can take 25 s on a busy PC.
+// From the second run that finds nothing new, or fails, each doubles the wait
+// up to this; a changed figure or a finished turn brings back the 2 minutes.
+const USAGE_AUTO_ACP_MAX_MS = 10 * 60_000;
 const USAGE_POST_TURN_MIN_GAP_MS = 20_000;
 // Keep an authenticated `agy acp` daemon warm across active multi-turn exchanges
 // (3 minutes) to avoid repeated cold-start authenticate HTTP handshakes, while
@@ -297,6 +312,8 @@ const methods = {
 
   schedulePostTurnAntigravityUsageRefresh() {
     if (!this.canUseAntigravityCliUsage?.()) return;
+    this._antigravityUsageStillRuns = 0;
+    if (this._antigravityTimer) this.scheduleAntigravityUsageAuto(USAGE_AUTO_ACP_REFRESH_MS);
     if (Date.now() - (Number(this.antigravityUsageCache?.observedAt) || 0) < USAGE_POST_TURN_MIN_GAP_MS) return;
     this.refreshAntigravityUsage?.({ quiet: true })?.catch?.(() => {});
   },
@@ -1338,7 +1355,7 @@ const methods = {
     this._antigravityUsageAutoTimer.unref?.();
   },
 
-  /** Reads the quota again on schedule (2 min via silent `agy usage --json` whenever `agy` CLI is available; never steals foreground focus via Desktop UI when absent). */
+  /** Reads the quota again on schedule (2 min, up to 10 while nothing changes, via silent `agy usage --json` whenever `agy` CLI is available; never steals foreground focus via Desktop UI when absent). */
   async autoRefreshAntigravityUsage(now = Date.now()) {
     const useAcp = Boolean(this.canUseAntigravityCliUsage?.());
     if (!useAcp) {
@@ -1346,13 +1363,19 @@ const methods = {
       if (this._antigravityTimer) this.scheduleAntigravityUsageAuto(USAGE_AUTO_REFRESH_MS);
       return USAGE_AUTO_REFRESH_MS;
     }
-    const interval = USAGE_AUTO_ACP_REFRESH_MS;
+    const wait = () => Math.min(USAGE_AUTO_ACP_MAX_MS, USAGE_AUTO_ACP_REFRESH_MS * 2 ** Math.min(8, Math.max(0, (this._antigravityUsageStillRuns || 0) - 1)));
+    const figures = () => JSON.stringify((this.antigravityUsageCache?.groups || []).map((g) => [g.id, g.fiveHour?.remainingPercent, g.sevenDay?.remainingPercent]));
     const last = Number(this.antigravityUsageCache?.observedAt) || 0;
-    const due = last + interval - now;
+    const due = last + wait() - now;
     let next = due;
     if (due <= 5_000) {
+      const before = figures();
+      const runs = this._antigravityUsageStillRuns || 0;
       const state = await this.refreshAntigravityUsage({ idleSeconds: 0, quiet: true });
-      next = state ? interval : (this._antigravityUsageQuietReason === 'user_active' ? USAGE_AUTO_RETRY_MS : interval);
+      // A turn that finished during the read already set the count to 0.
+      if (state && figures() !== before) this._antigravityUsageStillRuns = 0;
+      else if ((this._antigravityUsageStillRuns || 0) === runs) this._antigravityUsageStillRuns = runs + 1;
+      next = wait();
     }
     if (this._antigravityTimer) this.scheduleAntigravityUsageAuto(next);
     return next;
@@ -1848,6 +1871,14 @@ const methods = {
         homes.push({ homeDir: this.antigravityAcpHomeDir, acpManaged: true });
       }
       const seenIds = new Set();
+      this._antigravityPolls = (this._antigravityPolls || 0) + 1;
+      const folders = this._antigravityFolders ||= new Map();
+      const statOf = async (folder) => {
+        const known = this._antigravityPolls % SETTLED_EVERY === 1 ? null : folders.get(folder);
+        const stats = await statFolder(folder, { known, skip: seenIds });
+        folders.set(folder, stats);
+        return stats;
+      };
       const hiddenSubagents = new Set();
 
       for (const source of homes) {
@@ -1859,9 +1890,9 @@ const methods = {
         // The same goes for the three files behind each conversation: a
         // thousand synchronous checks per round held it for up to 25 s
         // (2026-12-24 22:49).
-        const stats = await statFolder(dir);
+        const stats = await statOf(dir);
         source.stats = stats;
-        source.annotations = await statFolder(path.join(source.homeDir, 'annotations')).catch(() => new Map());
+        source.annotations = await statOf(path.join(source.homeDir, 'annotations')).catch(() => new Map());
         const names = [...stats].sort((a, b) => b[1].mtimeMs - a[1].mtimeMs).map(([name]) => name);
         for (const name of names) {
           const match = name.match(/^([0-9a-f-]{36})\.db$/i); if (!match) continue;
@@ -2218,10 +2249,16 @@ const methods = {
     );
     const rebuilt = meta.itemsVersion !== ITEMS_VERSION;
     const fileChanged = rebuilt || meta.mtimeMs !== stat.mtimeMs || meta.size !== stat.size;
+    // A helper's conversation is never shown, so nothing else notes that this
+    // version was read; it was read in full again on every poll (2026-12-27).
+    const helperFiles = this._antigravityHelperFiles ||= new Map();
+    const version = `${stat.mtimeMs}:${stat.size}`;
+    if (helperFiles.get(dbFile) === version) return false;
     const conversation = fileChanged
       ? ag.readConversation(dbFile, rebuilt ? -1 : meta.lastIdx, rebuilt ? null : meta.openIdx)
       : null;
     if (conversation?.isSubagent) {
+      helperFiles.set(dbFile, version);
       if (this.antigravityThreads.has(id)) meta.hiddenSubagent = true;
       return false;
     }

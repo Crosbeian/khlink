@@ -25,6 +25,24 @@ class WorkbenchReadCacheTest {
         assertFalse(cacheableWorkbenchRead("/workbench/groups/grp-1/extra/timeline?limit=40"))
     }
 
+    @Test fun openingAConversationSharesOneFirstPage() {
+        val head = "/workbench/threads/a%2Fb/items?limit=120"
+        assertEquals(head, workbenchHeadKey("$head&sync=1"))
+        assertEquals(head, workbenchHeadKey(head))
+        assertNull(workbenchHeadKey("$head&before=9"))
+        assertNull(workbenchHeadKey("/workbench/threads/a/items?limit=60"))
+        assertNull(workbenchHeadKey("/workbench/threads"))
+    }
+
+    @Test fun savedFirstPagesHoldNothingThatCouldBeAnswered() {
+        val saved = workbenchHeadSnapshot("""{"value":{"items":[{"id":"a"}],"hasMore":true,"question":{"id":"q"},
+            "approvals":[1],"followups":[1],"stream":{"text":"x"},"members":[{"threadId":"t","question":{},"title":"T"}]}}""")!!
+            .getJSONObject("value")
+        assertEquals(setOf("items", "hasMore", "members"), saved.keys().asSequence().toSet())
+        assertEquals(setOf("threadId", "title"), saved.getJSONArray("members").getJSONObject(0).keys().asSequence().toSet())
+        assertNull(workbenchHeadSnapshot("not json"))
+    }
+
     @Test fun olderPageSnapshotsContainOnlyHistoryFields() {
         val group = "$timeline?limit=40&detail=1&before=%7B%22thread%22%3A99%7D"
         assertEquals(listOf("historyPage", "members", "entries", "limitPerMember", "hasMore"), workbenchHistoryFields(group))

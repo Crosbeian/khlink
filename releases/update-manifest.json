@@ -2,12 +2,20 @@
   "schemaVersion": 1,
   "channel": "stable",
   "android": {
-    "versionName": "0.4.35",
-    "versionCode": 505,
-    "url": "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-codex-0.4.35.apk",
-    "sha256": "eecf69f8ba0c4d96192a15c9f0e671bfd2bb547473bfe05e09a3daf33ccbc711",
-    "notes": "协作页的对话排版和单独对话看齐：正文字号、行距、列表缩进、文件链接、标题栏和输入框都一致。聊天软件主题下，点标题展开连接状态和模型设置。\n任务清单默认收起，点一下再展开。单独打开的对话里，全部完成的清单收进对话，不再占着输入框上方。\n对话列表里同一分钟更新的对话按标题首字排序，协作页里正在运行的对话位置固定，不再来回跳。\n协作页里 Codex 的提问卡改成和单独对话一样：和回复对齐、选项整行排列，回答过的提问留在对话里并写明选了什么。标题很长时不再盖住返回和更多按钮。",
+    "versionName": "0.4.37",
+    "versionCode": 507,
+    "url": "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-codex-0.4.37.apk",
+    "sha256": "fdcbf66b6a05ec362e50dbb8a10f9aa28658830955dc44961d6ad16399ac6f65",
+    "notes": "更省电：列表、对话和协作页里的运行动画不再占满刷新率，停在这些页面时的处理器占用降到原来的三分之一左右。\n在协作页看过的对话，其他列表里也不再标为未读；协作页能看到同样的绿点。\n协作页里点了“允许”或“拒绝”，审批卡会立即收起；没有送达时会放回来，可以重新选择。\nCodex 对话的权限可以重新点选当前这一项来恢复；审批卡标题不再混入英文协议名。\n重新打开应用时，已经回复完的对话不再先显示“运行中”。\n打开正在运行的对话，最后一行不再偶尔被输入框挡住。\n推理强度的叫法和电脑端一致，新增的“持续”档显示中文。\n协作群组里弹出键盘时，协作栏会收起，给对话多留一些位置。\n极简主题的标题不再被图标挤掉，几处按钮和菜单的显示细节也修好了。\n包含 0.4.36 的协作页点开即显示。\n重新打开应用时，已取消的 Codex 置顶不再先冒出来又消失。\n协作页里回答 Codex 的提问后，卡片马上显示你选的答案，不再先闪一下“没有回答”。",
     "history": [
+      {
+        "version": "0.4.37",
+        "notes": "更省电：列表、对话和协作页里的运行动画不再占满刷新率，停在这些页面时的处理器占用降到原来的三分之一左右。\n在协作页看过的对话，其他列表里也不再标为未读；协作页能看到同样的绿点。\n协作页里点了“允许”或“拒绝”，审批卡会立即收起；没有送达时会放回来，可以重新选择。\nCodex 对话的权限可以重新点选当前这一项来恢复；审批卡标题不再混入英文协议名。\n重新打开应用时，已经回复完的对话不再先显示“运行中”。\n打开正在运行的对话，最后一行不再偶尔被输入框挡住。\n推理强度的叫法和电脑端一致，新增的“持续”档显示中文。\n协作群组里弹出键盘时，协作栏会收起，给对话多留一些位置。\n极简主题的标题不再被图标挤掉，几处按钮和菜单的显示细节也修好了。\n包含 0.4.36 的协作页点开即显示。\n重新打开应用时，已取消的 Codex 置顶不再先冒出来又消失。\n协作页里回答 Codex 的提问后，卡片马上显示你选的答案，不再先闪一下“没有回答”。"
+      },
+      {
+        "version": "0.4.36",
+        "notes": "协作页点开对话马上就能看到内容，不用再等加载；重启应用后也一样。内容先显示手机里存的，再在后台更新，更新时标题下有一条细线。\n协作页的「执行了 N 项操作」缩成一行小框，比消息气泡窄；点开才显示命令数和明细。\n对话最近的记录几乎都是操作时，会自动接着显示更早的消息，不再空着大半屏。\n协作页列表的行高和切换效果与单独对话一致，返回后刚看过的那行不再一直灰着。"
+      },
       {
         "version": "0.4.35",
         "notes": "协作页的对话排版和单独对话看齐：正文字号、行距、列表缩进、文件链接、标题栏和输入框都一致。聊天软件主题下，点标题展开连接状态和模型设置。\n任务清单默认收起，点一下再展开。单独打开的对话里，全部完成的清单收进对话，不再占着输入框上方。\n对话列表里同一分钟更新的对话按标题首字排序，协作页里正在运行的对话位置固定，不再来回跳。\n协作页里 Codex 的提问卡改成和单独对话一样：和回复对齐、选项整行排列，回答过的提问留在对话里并写明选了什么。标题很长时不再盖住返回和更多按钮。"
@@ -646,19 +654,23 @@
       }
     ],
     "urls": [
-      "https://gcore.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-android-0.4.35.apk",
-      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.25.5/khLink-android-0.4.35.apk",
-      "https://fastly.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-android-0.4.35.apk",
-      "https://cdn.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-android-0.4.35.apk",
-      "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-codex-0.4.35.apk"
+      "https://gcore.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-android-0.4.37.apk",
+      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.27/khLink-android-0.4.37.apk",
+      "https://fastly.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-android-0.4.37.apk",
+      "https://cdn.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-android-0.4.37.apk",
+      "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-codex-0.4.37.apk"
     ]
   },
   "windowsConnector": {
-    "version": "0.4.37",
-    "url": "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-connect-0.4.37.tgz",
-    "sha256": "44878c64c2d64af02e08ee07714136bd7dcdc6cdd668e8e2729666eeaaa19334",
-    "notes": "修复标题较长（约 60 个字以上）的 Codex 对话里，手机上点选项回答总是提示“暂时无法安全识别”、送不到电脑的问题。\n如果有另一个对话在电脑上显示的标题完全一样，会先确认打开的是正确的那个，分不清时不会代答。",
+    "version": "0.4.38",
+    "url": "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-connect-0.4.38.tgz",
+    "sha256": "53ba81767e28c9605d2896a474725d00877b119bd2bb1d533aeed9335af9cdeb",
+    "notes": "Codex 对话选了“请求批准”或“帮我批准”后，后面的消息不再一直发送失败。\n对话记录很大、电脑又忙时，连接器不再因为反复打开记录文件而卡住几秒到十几秒。\n电脑忙时不再误用旧版 Codex，也少了随之而来的重启和“Codex 暂时不可用”。\n后台模式下，手机上的“跳过”和回答 Codex 窗口提问可以正常使用。\n手机打开已移动或删除的文件时，会直接说明电脑上找不到。\n手机在后台时更省电：电脑状态没有变化时，不再每秒通知一次手机。\n反重力额度没有变化时减少查询次数，用过之后仍会及时更新。\nCodex 换过登录方式或接口通道后，手机仍能看到以前的置顶和最近对话的状态，不再整组消失。\nCodex 整理过上下文或任务运行较久时，手机上选择的回答也能送达，不再提示“这组提问已更新”。\n长对话运行时，连接器占用的 CPU、内存和硬盘写入明显减少；对话记录超过 500 MB 也能继续保存。旧记录会在第一次用到时自动转换。\nkhLink 重启后，被中断的 Codex 对话不再一直显示“运行中”。\nSkydive 开麦助手空闲时几乎不再占用 CPU。更新后请在电脑上重新授权一次助手。\n重启后，已经结束的 Codex 对话不再在协作页列表里显示为“运行中”。",
     "history": [
+      {
+        "version": "0.4.38",
+        "notes": "Codex 对话选了“请求批准”或“帮我批准”后，后面的消息不再一直发送失败。\n对话记录很大、电脑又忙时，连接器不再因为反复打开记录文件而卡住几秒到十几秒。\n电脑忙时不再误用旧版 Codex，也少了随之而来的重启和“Codex 暂时不可用”。\n后台模式下，手机上的“跳过”和回答 Codex 窗口提问可以正常使用。\n手机打开已移动或删除的文件时，会直接说明电脑上找不到。\n手机在后台时更省电：电脑状态没有变化时，不再每秒通知一次手机。\n反重力额度没有变化时减少查询次数，用过之后仍会及时更新。\nCodex 换过登录方式或接口通道后，手机仍能看到以前的置顶和最近对话的状态，不再整组消失。\nCodex 整理过上下文或任务运行较久时，手机上选择的回答也能送达，不再提示“这组提问已更新”。\n长对话运行时，连接器占用的 CPU、内存和硬盘写入明显减少；对话记录超过 500 MB 也能继续保存。旧记录会在第一次用到时自动转换。\nkhLink 重启后，被中断的 Codex 对话不再一直显示“运行中”。\nSkydive 开麦助手空闲时几乎不再占用 CPU。更新后请在电脑上重新授权一次助手。\n重启后，已经结束的 Codex 对话不再在协作页列表里显示为“运行中”。"
+      },
       {
         "version": "0.4.37",
         "notes": "修复标题较长（约 60 个字以上）的 Codex 对话里，手机上点选项回答总是提示“暂时无法安全识别”、送不到电脑的问题。\n如果有另一个对话在电脑上显示的标题完全一样，会先确认打开的是正确的那个，分不清时不会代答。"
@@ -774,27 +786,31 @@
       {
         "version": "0.4.8",
         "notes": "后台模式下，Codex 在电脑窗口里运行的任务向你提问时，手机上的回答不再一直排队等这一轮结束：连接器会直接在电脑 Codex 窗口的问题面板里替你选好并提交，只动这一下。没装窗口助手的电脑会提示你等它结束或在电脑上回答。"
-      },
-      {
-        "version": "0.4.7",
-        "notes": "修复反重力会话在空闲时也被反复上传：查询反重力额度时会碰到会话文件，连接器误以为有新内容，每两分钟把几十个会话重传一遍。现在只在真有新内容时上传，流量和服务器写入大幅减少。"
       }
     ],
     "urls": [
-      "https://gcore.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-connector-0.4.37.tgz",
-      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.25.5/khLink-connector-0.4.37.tgz",
-      "https://fastly.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-connector-0.4.37.tgz",
-      "https://cdn.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.25.5-dist/khLink-connector-0.4.37.tgz",
-      "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-connect-0.4.37.tgz"
+      "https://gcore.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-connector-0.4.38.tgz",
+      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.27/khLink-connector-0.4.38.tgz",
+      "https://fastly.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-connector-0.4.38.tgz",
+      "https://cdn.jsdelivr.net/gh/khscience/khlink-releases@v2026.12.27-dist/khLink-connector-0.4.38.tgz",
+      "https://khsci.vip/fengzhu-bridge/downloads/fengzhu-connect-0.4.38.tgz"
     ]
   },
   "windowsDesktop": {
-    "version": "0.4.26",
-    "url": "https://khsci.vip/fengzhu-bridge/downloads/khLink_0.4.26_x64-setup.exe",
-    "sha256": "8db600d40ae180fad9244996cb342bf3e87d0c9fdf83c0f2a7222f5831c5ca2d",
-    "sizeBytes": 44594129,
-    "notes": "内置连接器 0.4.37：修复标题较长的 Codex 对话里，手机上点选项回答送不到电脑的问题。",
+    "version": "0.4.28",
+    "url": "https://khsci.vip/fengzhu-bridge/downloads/khLink_0.4.28_x64-setup.exe",
+    "sha256": "7e943579775ac329f83a27dc1b0001dbdddd39ee8e5fe6b81a5df8936f13a83d",
+    "sizeBytes": 44612672,
+    "notes": "点了“允许”或“拒绝”，审批卡会立即收起；没有送达时会放回来，可以重新选择。\n首次打开协作群组时，加载期间不再误显示空群组的提示。\n内置连接器 0.4.38，减少长对话造成的卡顿；包含 0.4.27 的降低 CPU 占用。\n打开正在运行的对话，最后一行不再偶尔被输入框挡住。\n推理强度的叫法和手机一致。\n手机回答 Codex 提问更可靠，换过接口通道后置顶和最近对话不再消失。\n窗口开着但没在用时，画面刷新更少；用量统计平时只检查近期有变化的对话，占用更低。",
     "history": [
+      {
+        "version": "0.4.28",
+        "notes": "点了“允许”或“拒绝”，审批卡会立即收起；没有送达时会放回来，可以重新选择。\n首次打开协作群组时，加载期间不再误显示空群组的提示。\n内置连接器 0.4.38，减少长对话造成的卡顿；包含 0.4.27 的降低 CPU 占用。\n打开正在运行的对话，最后一行不再偶尔被输入框挡住。\n推理强度的叫法和手机一致。\n手机回答 Codex 提问更可靠，换过接口通道后置顶和最近对话不再消失。\n窗口开着但没在用时，画面刷新更少；用量统计平时只检查近期有变化的对话，占用更低。"
+      },
+      {
+        "version": "0.4.27",
+        "notes": "桌面端大幅降低 CPU 占用：收进托盘或最小化后界面停止重画；有对话在运行时，状态圆点等动画不再按屏幕刷新率反复重画整个窗口。"
+      },
       {
         "version": "0.4.26",
         "notes": "内置连接器 0.4.37：修复标题较长的 Codex 对话里，手机上点选项回答送不到电脑的问题。"
@@ -906,19 +922,11 @@
       {
         "version": "0.3.6",
         "notes": "修复 Token 用量页统计精度：修正 Codex 缓存重复计入新输入、Claude 流式消息漏计最终输出 Token，按比例折算昨天同时刻，合并 Codex 实时 5h/周额度\n精修 Token 用量页排版与交互：修复额度环零值红点与文案截断，英雄区新增分智能体占比条与手动刷新按钮，河流图新增 Y 轴刻度、点击图例筛选与跟随悬浮提示，热力图补齐月份刻度，构成改为互斥四项并显示具体数值"
-      },
-      {
-        "version": "0.3.5",
-        "notes": "新增「Token 用量」页（左侧导航），一屏看完：今日 / 7 天 / 30 天 / 全部的 Token 总数按亿、万标单位；正在运行的智能体有粒子流向总数，实时显示每分钟用量。\n剩余额度一张卡：Claude、GPT（Codex）、反重力各模型组用同心双环（外环 5 小时、内环每周），DeepSeek 显示余额。Claude 额度取自电脑连接器的实时读数（需连接器 0.3.24）。\n统计 Codex、Claude Code、反重力、Pi、Hermes 的用量：平滑曲线的分层用量图、项目排行、模型排行、Token 构成（含缓存命中率），以及一年热力日历和使用统计。\n首页的用量卡片改为「今日 Token + 实时速度」，点一下进入用量页。只读本机记录里的用量、模型和目录，不读消息内容、不上传。"
-      },
-      {
-        "version": "0.3.4",
-        "notes": "新增「账号 → 手机命令行」：开启后，你允许的手机可以在这台电脑上运行回复里的命令。在这里开关、允许或移除手机、设置单条命令最长运行时间、查看运行记录，也可以一键关闭并停止所有命令。\n内置后台连接器 0.3.14。"
       }
     ],
     "urls": [
-      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.25.5/khLink-windows-0.4.26-x64-setup.exe",
-      "https://khsci.vip/fengzhu-bridge/downloads/khLink_0.4.26_x64-setup.exe"
+      "https://github.com/khscience/khlink-releases/releases/download/v2026.12.27/khLink-windows-0.4.28-x64-setup.exe",
+      "https://khsci.vip/fengzhu-bridge/downloads/khLink_0.4.28_x64-setup.exe"
     ]
   },
   "minimumProtocolVersion": 1,

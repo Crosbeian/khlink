@@ -11,6 +11,8 @@ const fs = require('node:fs');
 // a log that was replaced in the meantime is never read through an old handle.
 const HOLD_MS = 15_000;
 const held = new Map(); // file -> { handle, users, until }
+// Every descriptor a hold still owns, also one that a newer hold replaced.
+const owned = new Set();
 
 async function holdFile(file) {
   let entry = held.get(file);
@@ -19,6 +21,7 @@ async function holdFile(file) {
     try { handle = await fs.promises.open(file, 'r'); } catch { return () => {}; }
     entry = { handle, users: 0, until: Date.now() + HOLD_MS };
     held.set(file, entry);
+    owned.add(handle.fd);
   }
   entry.users += 1;
   let released = false;
@@ -28,8 +31,15 @@ async function holdFile(file) {
     entry.users -= 1;
     if (entry.users) return;
     if (held.get(file) === entry) held.delete(file);
+    owned.delete(entry.handle.fd);
     entry.handle.close().catch(() => {});
   };
+}
+
+/** holdFile() for several files; one release for all of them. */
+async function holdFiles(files) {
+  const releases = await Promise.all([...new Set(files)].filter(Boolean).map(holdFile));
+  return () => { for (const release of releases) release(); };
 }
 
 /** A descriptor for synchronous reads. Always pass it to closeHeld() afterwards. */
@@ -39,8 +49,7 @@ function openHeld(file) {
 }
 
 function closeHeld(fd) {
-  for (const entry of held.values()) if (entry.handle.fd === fd) return;
-  fs.closeSync(fd);
+  if (!owned.has(fd)) fs.closeSync(fd);
 }
 
-module.exports = { holdFile, openHeld, closeHeld };
+module.exports = { holdFile, holdFiles, openHeld, closeHeld };

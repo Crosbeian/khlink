@@ -14,6 +14,7 @@ const { DirectTunnel } = require('./direct-tunnel');
 const RESUME_OFFER_MS = 60_000;
 const RESUME_AGE_MS = 120_000;
 const PRESENCE_FULL_MS = 60_000;
+const { presenceBeatDue } = require('./presence-beat');
 const UUID = /^[a-f0-9-]{36}$/i;
 
 function directPresenceSignature(payload) {
@@ -80,7 +81,7 @@ class DirectHub {
       }
       if (this.connected) {
         this.sendPresence();
-        if (this.connector.ws?.readyState !== 1) this.connector.republishActiveThreadStatuses();
+        if (this.connector.ws?.readyState !== 1) this.connector.repeatActiveThreadStatuses?.();
       }
       this.connector.writeStatus(this.connector.isConnected());
       // An unused tunnel (QR expired or cancelled, nothing paired) is closed.
@@ -374,9 +375,10 @@ class DirectHub {
       || !(sentAt - (session.presenceFullAt || 0) < PRESENCE_FULL_MS);
     if (due) {
       session.presenceSignature = signature;
-      session.presenceFullAt = sentAt;
+      session.presenceFullAt = session.presenceBeatAt = sentAt;
       this.send('connector.presence', null, payload);
-    } else {
+    } else if (presenceBeatDue(session.presenceBeatAt, sentAt)) {
+      session.presenceBeatAt = sentAt;
       this.send('connector.presence', null, {
         deviceName: payload.deviceName,
         connectorId: payload.connectorId,

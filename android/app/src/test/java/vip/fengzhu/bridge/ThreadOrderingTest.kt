@@ -70,6 +70,20 @@ class ThreadOrderingTest {
     }
 
     @Test
+    fun storedRowsFollowTheLastPinListAComputerSent() {
+        val rows = listOf(
+            thread("unpinned-since", 30, pinned = true, pinOrder = 0),
+            thread("kept", 20, pinned = true, pinOrder = 5),
+            thread("newly-pinned", 10),
+        ).map { it.copy(connectorId = "") }
+        val shown = withSavedDesktopPins(rows, mapOf("codex" to listOf(listOf("newly-pinned", "kept"), emptyList())))
+        assertEquals(listOf(-1, 1, 0), shown.map { it.pinOrder })
+        assertEquals(listOf(false, true, true), shown.map { it.pinned })
+        assertEquals(rows, withSavedDesktopPins(rows, emptyMap()))
+        assertEquals(rows, withSavedDesktopPins(rows, mapOf("claude" to listOf(listOf("kept")))))
+    }
+
+    @Test
     fun codexPinnedSectionKeepsDesktopMembershipAcrossActivityChanges() {
         val rows = listOf(
             thread("running-pin", 30, pinned = true, pinOrder = 1, status = "desktop_running"),

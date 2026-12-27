@@ -77,7 +77,8 @@ def verify(scope):
 
 
 def verify_setting(page):
-    expect(page.locator('#wb-stage .wb-stage-actions button')).to_have_count(0)
+    # Only the conversation's own menu (mute, rename) sits here; settings do not.
+    expect(page.locator('#wb-stage .wb-stage-actions button:not([data-action=thread-more-menu])')).to_have_count(0)
     expect(page.locator('.wb-driver-prefs')).to_have_count(0)
     page.get_by_role('button', name='设置', exact=True).click()
     expect(page.get_by_role('heading', name='设置', exact=True)).to_be_visible()

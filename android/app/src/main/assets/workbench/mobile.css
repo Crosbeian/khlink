@@ -134,7 +134,7 @@ body:not(.detail) #mobile-back { display: none; }
   padding: 11px 12px; min-height: 48px; border-radius: 14px;
   background: var(--surface); border: 0.75px solid var(--line); margin-bottom: 8px;
 }
-.mobile-wb .wb :is(.wb-thread-row, .wb-group-card).is-selected {
+.mobile-wb .wb :is(.wb-thread-row, .wb-group-card).is-selected:not(.wx-row) {
   background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   box-shadow: none;
 }
@@ -412,8 +412,8 @@ body:not(.detail) #mobile-back { display: none; }
 }
 .mobile-wb .wb .wb-cpop-pill.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-.mobile-wb .wb-pulse-dot.done {
-  background: #18a96c; box-shadow: 0 0 0 3px rgba(24, 169, 108, 0.22);
+.mobile-wb .wb .wb-pulse-dot.done {
+  background: #22d35e; box-shadow: none; /* the app's own lists: DoneDotGreen */
   animation: none;
 }
 .mobile-wb .wb-pulse-dot.waiting {
@@ -441,6 +441,8 @@ body:not(.detail) #mobile-back { display: none; }
 .mobile-wb .wb .wb-field { min-width: 0; }
 .mobile-wb .wb :is(input, textarea, select) { max-width: 100%; box-sizing: border-box; accent-color: var(--accent); }
 .mobile-wb .wb :is(input, textarea, select, button):focus-visible { outline-color: var(--accent); }
+/* A sheet hands focus back to what opened it; the ring is for keyboards only. */
+[data-touch] .mobile-wb :is(select, button, [role="button"]):focus-visible { outline: none; }
 .mobile-wb .wb :is(.wb-member-settings, .wb-form-grid) { grid-template-columns: minmax(0,1fr); }
 @media (max-width: 400px) {
   .mobile-wb .wb .wb-compare-row { grid-template-columns: minmax(0, 1fr); }
@@ -853,13 +855,15 @@ body:not(.detail) #mobile-back { display: none; }
   content: ""; position: absolute; left: 63px; right: 0; bottom: 0; height: 0.5px; background: var(--line);
 }
 [data-skin="wechat"] .wb .wx-row.is-pinned { background: #f7f7f7; }
-[data-skin="wechat"] .wb .wx-row.is-selected { background: #ececec; border: 0; }
 [data-skin="wechat"] .wb .wx-row:active { background: #e5e5e5; }
 [data-skin="wechat"] .wb .wx-row-av { position: relative; flex-shrink: 0; width: 38px; height: 38px; }
 [data-skin="wechat"] .wb .wx-row-av > .wx-av { width: 38px; height: 38px; border-radius: 4.5px; }
 [data-skin="wechat"] .wb .wx-badge {
   position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box;
   border-radius: 9px; background: #fa5151; color: #fff; font-size: 11px; line-height: 17px; text-align: center;
+}
+[data-skin="wechat"] .wb .wx-new {
+  position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #fa5151;
 }
 [data-skin="wechat"] .wb .wx-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 [data-skin="wechat"] .wb .wx-row-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1241,13 +1245,13 @@ body:not(.detail) #mobile-back { display: none; }
 /* One filter strip is enough below the native brand and agent tabs. The
    scopes can scroll independently when large counts or large type need it. */
 .mobile-wb:not(.detail) .wb .wb-rail-top { padding: 2px 12px; gap: 0; }
-.mobile-wb:not(.detail) .wb .wb-filter-bar { gap: 6px; margin: 0; flex-wrap: nowrap; }
+.mobile-wb:not(.detail) .wb .wb-filter-bar { gap: 2px; margin: 0; flex-wrap: nowrap; }
 .mobile-wb:not(.detail) .wb .wb-tabs {
   min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; padding-block: 3px;
 }
 .mobile-wb:not(.detail) .wb .wb-tabs::-webkit-scrollbar { display: none; }
 .mobile-wb:not(.detail) .wb .wb-tab {
-  flex: none; min-height: 44px; height: auto; padding-inline: 8px; font-size: 13px;
+  flex: none; min-height: 44px; height: auto; padding-inline: 7px; font-size: 13px;
 }
 .mobile-wb:not(.detail) .wb .wb-tab-count { font-size: 11px; }
 .mobile-wb:not(.detail) .wb .wb-groupby { flex: none; max-width: 80px; height: 44px; font-size: 12px; }
@@ -1277,7 +1281,7 @@ body:not(.detail) #mobile-back { display: none; }
 }
 .mobile-wb .wb .wb-rail :is(.wb-thread-row, .wb-group-card):not(.wx-row) {
   display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; grid-template-rows: auto auto;
-  align-content: center; align-items: center; gap: 2px 5px; min-height: 52px;
+  align-content: center; align-items: center; gap: 3px 5px; min-height: 57px;
   margin: 0; padding: 8px 12px 8px 14px; border: 0; border-radius: 0; background: var(--surface);
 }
 .mobile-wb .wb .wb-rail :is(.wb-thread-row, .wb-group-card):not(.wx-row)::after {
@@ -1420,6 +1424,42 @@ body[data-detail-kind="thread"]:is([data-detail-backend="claude"],[data-detail-b
 .mobile-wb .wb .m-process-status[data-status="partial"] { color: var(--mobile-waiting, var(--warm)); background: var(--mobile-waiting-bg, var(--surface-strong)); }
 .mobile-wb .wb .m-process-status[data-status="running"] { color: var(--mobile-running, var(--accent)); background: color-mix(in srgb, currentColor 10%, transparent); }
 
+/* The list is a page of its own here: no row stays marked after going back. */
+.mobile-wb .wb .wb-rail :is(.wb-thread-row, .wb-group-card).is-selected:not(.wx-row, :active) { background: var(--surface); }
+
+/* Folded, the box is one short line, never wider than the replies around it.
+   Opened, it takes the reading width again and names what was run. */
+:is([data-skin="minimal"],[data-skin="wechat"]) .mobile-wb .wb details.m-process:not([open]) {
+  width: fit-content; max-width: min(72%, 260px);
+}
+:is([data-skin="minimal"],[data-skin="wechat"]) .mobile-wb .wb .m-process > summary { min-height: 30px; padding: 0 9px 0 7px; gap: 5px; }
+:is([data-skin="minimal"],[data-skin="wechat"]) .mobile-wb .wb .m-process:not([open]) .m-process-lines .wb-steps-text { display: none; }
+:is([data-skin="minimal"],[data-skin="wechat"]) .mobile-wb .wb .m-process[open] > summary { padding-block: 5px; }
+.mobile-wb .wb .m-process-lines strong { font-weight: 500; }
+.mobile-wb .wb .m-process-lines .wb-steps-text { font-size: 12px; line-height: 17px; }
+.mobile-wb .wb .m-process-icon { margin-inline-end: 0; }
+.mobile-wb .wb .m-process-icon .wb-i { width: 13px; height: 13px; }
+:is([data-skin="minimal"],[data-skin="wechat"]) .mobile-wb .wb .m-process .wb-steps-chev .wb-i { width: 13px; height: 13px; }
+.mobile-wb .wb .m-process-status { padding: 0 6px; }
+.mobile-wb .wb .m-process-status[data-status="completed"] { padding: 0; background: transparent; }
+.mobile-wb .wb .m-process-status[data-status="completed"] > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Opening a conversation and returning to the list fade like the native pages. */
+@keyframes m-page-in { from { opacity: .2; } }
+.mobile-wb.detail #wb-stage, .mobile-wb:not(.detail) .wb-rail { animation: m-page-in .16s ease-out; }
+.mobile-wb.detail.is-syncing .mobile-head { position: relative; }
+.mobile-wb.detail.is-syncing .mobile-head::after {
+  content: ""; position: absolute; left: 0; bottom: 0; width: 34%; height: 2px; border-radius: 1px;
+  background: var(--accent); animation: m-sync-line 1.1s ease-in-out infinite alternate; pointer-events: none;
+}
+.mobile-wb.detail.is-checking .wb-next-actions { pointer-events: none; }
+@keyframes m-sync-line { to { transform: translateX(194%); } }
+@media (prefers-reduced-motion: reduce) {
+  .mobile-wb.detail #wb-stage, .mobile-wb:not(.detail) .wb-rail, .mobile-wb.detail.is-syncing .mobile-head::after { animation: none; }
+}
+
 /* CodexComposer is a 50dp editor above a 42dp action row inside a 20dp card. */
 [data-skin="codex"] .mobile-wb .wb .wb-composer-wrap {
   padding: 8px 10px 6px; border-top: 1px solid var(--line); background: var(--surface);
@@ -1478,6 +1518,10 @@ body[data-detail-kind="thread"]:is([data-detail-backend="claude"],[data-detail-b
 .mobile-wb #mobile-group-layout .wb-layout-switch button { width:34px; height:34px; }
 .mobile-wb .wb #wb-g-head .wb-stage-head.wb-team-bar { display:flex; min-height:0; padding:3px 12px 5px; gap:0; }
 .mobile-wb .wb #wb-g-head .wb-team-switch { flex:0 1 auto; min-height:37px; }
+/* Keyboard open: the rule above outranks the one that gives the room to the messages. */
+@container (max-height: 580px) {
+  .mobile-wb .wb:has(.wb-composer-input:focus) #wb-g-head .wb-stage-head.wb-team-bar { display: none; }
+}
 .mobile-wb .wb #wb-g-collab #wb-topo-slot { padding:4px 2px; }
 .mobile-wb .wb #wb-g-collab .wb-topo-heading button { min-width:36px; height:32px; }
 [data-skin="wechat"] .mobile-wb .wb #wb-g-head .wb-team-switch { border-radius:6px; }

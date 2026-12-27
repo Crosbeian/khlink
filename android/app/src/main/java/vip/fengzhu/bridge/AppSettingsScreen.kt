@@ -191,7 +191,7 @@ internal fun AppSettingsScreen(
                                         Surface(Modifier.weight(1f).heightIn(min = 52.dp).selectable(chosen, role = Role.RadioButton) { unitChanged(option) },
                                             shape = MaterialTheme.shapes.medium,
                                             color = if (chosen) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                                 RadioButton(chosen, onClick = null)
                                                 Column {
                                                     Text(option.label, fontWeight = FontWeight.SemiBold)

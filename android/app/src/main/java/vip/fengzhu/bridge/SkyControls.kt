@@ -57,26 +57,16 @@ private val sea = Color(0xFF67E5CD)
 private val night = Color(0xFF11273B)
 internal val skyPanelShape = RoundedCornerShape(22.dp)
 
-internal enum class SkyEntryStyle { Rail, Chat, Toolbar, Compact }
+internal enum class SkyEntryStyle { Rail, Chat, Compact }
 
 @Composable
 internal fun SkyListEntry(style: SkyEntryStyle, active: Boolean, enabled: Boolean, open: () -> Unit) {
     val palette = KhThemeState.current.palette
     val rail = style == SkyEntryStyle.Rail
-    val toolbar = style == SkyEntryStyle.Toolbar
     val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 350
-    val label = style == SkyEntryStyle.Chat && fontScale <= 1.15f || toolbar && wide && fontScale <= 1.08f
+    val label = style == SkyEntryStyle.Chat && fontScale <= 1.15f
     val tint = if (active) palette.accent else if (rail) palette.muted else palette.ink
-    val width = when {
-        label && toolbar -> 84.dp
-        label -> 96.dp
-        toolbar -> 58.dp
-        else -> 48.dp
-    }
-    Box(Modifier.size(width, if (toolbar) 44.dp else 48.dp)
-        // The adjacent 38 dp IconButtons expand to 48 dp touch targets.
-        .padding(horizontal = if (toolbar) 5.dp else 0.dp)
+    Box(Modifier.size(if (label) 96.dp else 48.dp, 48.dp)
         .clip(RoundedCornerShape(12.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = open)
         .semantics {

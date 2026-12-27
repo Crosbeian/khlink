@@ -307,11 +307,7 @@ fn open_windows_file_action(path: &str, mode: &str, owner: Option<isize>) -> Res
 
 #[tauri::command]
 pub fn workbench_focus_self(app: AppHandle) -> Result<(), String> {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.unminimize();
-        let _ = win.show();
-        let _ = win.set_focus();
-    }
+    crate::show_main_window(&app);
     Ok(())
 }
 

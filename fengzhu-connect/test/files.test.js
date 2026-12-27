@@ -17,7 +17,9 @@ test('file reads fail closed if a real path cannot be resolved', () => {
   const native = fs.realpathSync.native;
   try {
     fs.realpathSync.native = () => { throw Object.assign(new Error('simulated resolution failure'), { code: 'EIO' }); };
-    assert.throws(() => assertReadable(validateLocalPath(file)), /无法确认文件的真实路径/);
+    assert.throws(() => assertReadable(validateLocalPath(file)), /暂时读不到这个文件（EIO）/);
+    fs.realpathSync.native = native;
+    assert.throws(() => assertReadable(validateLocalPath(path.join(root, 'gone.txt'))), /找不到这个文件，可能已移动/);
   } finally {
     fs.realpathSync.native = native;
     fs.rmSync(root, { recursive: true, force: true });

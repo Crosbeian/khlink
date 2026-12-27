@@ -29,7 +29,11 @@ function isSecretPath() {
 
 function assertReadable(resolved) {
   try { return fs.realpathSync.native(resolved); }
-  catch { throw new Error('无法确认文件的真实路径，已拒绝读取'); }
+  catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') throw new Error('电脑上找不到这个文件，可能已移动、改名或删除');
+    if (error?.code === 'EACCES' || error?.code === 'EPERM') throw new Error('电脑不允许读取这个文件');
+    throw new Error(`电脑暂时读不到这个文件（${error?.code || '未知错误'}）`);
+  }
 }
 
 function drives() {

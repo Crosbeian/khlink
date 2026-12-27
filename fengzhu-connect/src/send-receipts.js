@@ -143,7 +143,8 @@ class SendReceipts {
       const text = normalized(row.text);
       const expectedImages = (row.attachments || []).filter(isImageAttachment);
       if (!text && !expectedImages.length) continue;
-      const expectedHashes = imageHashes(expectedImages);
+      // Reads the pictures: only for a message whose text already matches.
+      let hashes; const expectedHashes = () => hashes ??= imageHashes(expectedImages);
       const receipt = items.find((item) => {
         const value = item.value || item;
         const fresh = Number.isFinite(row.historyAfterOrder) ? item.order > row.historyAfterOrder : item.at >= row.createdAt;
@@ -163,10 +164,10 @@ class SendReceipts {
         // than matching text: identical sends may be queued independently.
         if (backend === 'claude' && item.requestId) {
           return fresh && value.type === 'userMessage' && !used.has(item.id) &&
-            item.requestId === row.requestId && textMatches && imagesMatch(expectedHashes, value.images);
+            item.requestId === row.requestId && textMatches && imagesMatch(expectedHashes(), value.images);
         }
         return fresh && value.type === 'userMessage' && !used.has(item.id) && textMatches &&
-          imagesMatch(expectedHashes, value.images);
+          imagesMatch(expectedHashes(), value.images);
       });
       if (!receipt) continue;
       const wasUnconfirmed = row.state !== 'started';

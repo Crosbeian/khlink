@@ -150,6 +150,9 @@ class HistoryGroupingTest {
             orderedReasoningEfforts(listOf("ultra", "high", "low", "max", "minimal", "xhigh", "medium")),
         )
         assertEquals("极高", reasoningEffortLabel("xhigh"))
+        assertEquals("持续", reasoningEffortLabel("persistent"))
+        assertEquals("跟随 Claude 的默认模型，当前是 Opus 5.6", claudeDefaultModelNote("Use the default model (currently Opus 5.6)"))
+        assertEquals("桌面会话", claudeDefaultModelNote("桌面会话"))
     }
 
     @Test
