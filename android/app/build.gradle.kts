@@ -21,8 +21,8 @@ android {
         applicationId = "vip.fengzhu.bridge"
         minSdk = 24
         targetSdk = 36
-        versionCode = 507
-        versionName = "0.4.37"
+        versionCode = 508
+        versionName = "0.4.38"
         // The production phone is arm64-v8a.  WebRTC ships four native
         // architectures in its universal AAR; keeping only the device ABI
         // avoids putting unused x86/32-bit libraries in the release APK.

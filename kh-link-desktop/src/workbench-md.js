@@ -63,8 +63,10 @@
     const lineStart = Number(lines?.[1]) || 0;
     const lineEnd = Number(lines?.[2]) || lineStart;
     if (fileLinksOnly && !isFileTarget(pathPart)) return null;
-    const isWinPath = /^[A-Za-z]:[\\/][^\s<>"'|?*]{2,}$/.test(pathPart);
-    const isPosixPath = /^\/(?:Users|home|opt|etc|var|tmp|mnt)\/[^\s<>"'|?*]+$/.test(pathPart);
+    // A path that names a file may hold spaces ("/Users/me/chart 1.png").
+    const rest = isFileTarget(pathPart) ? /^[^\r\n\t<>"'|?*]+$/ : /^[^\s<>"'|?*]+$/;
+    const isWinPath = /^[A-Za-z]:[\\/]../.test(pathPart) && rest.test(pathPart);
+    const isPosixPath = /^\/(?:Users|Volumes|private|home|root|opt|etc|var|tmp|mnt|srv)\/./.test(pathPart) && rest.test(pathPart);
     const desktopPreview = !fileLinksOnly && DESKTOP_PREVIEW_FILE.test(pathPart) &&
       !/^[\\/]{2}|[:<>"|?*\x00-\x1f]/.test(pathPart.replace(/^[A-Za-z]:[\\/]/, ''));
     const isRelFile = REL_FILE_EXT_RE.test(trimmed) ||
@@ -433,7 +435,7 @@
   function projectLink(url, relativeOnly = false) {
     // markdown-it percent-encodes Windows backslashes. Recognize a local drive
     // before treating a leading name and colon as a URL scheme.
-    if (/^(?:file:\/\/\/|\/?[A-Za-z]:(?:[\\/]|%5c)|\/(?:Users|home|opt|etc|var|tmp|mnt)\/)/i.test(url)) {
+    if (/^(?:file:\/\/\/|\/?[A-Za-z]:(?:[\\/]|%5c)|\/(?:Users|Volumes|private|home|root|opt|etc|var|tmp|mnt|srv)\/)/i.test(url)) {
       return relativeOnly ? null : parseFileLink(url);
     }
     if (/^(?:[a-z][a-z\d+.-]*:|[\\/#?])/i.test(url)) return null;

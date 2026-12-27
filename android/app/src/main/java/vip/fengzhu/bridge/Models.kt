@@ -1976,22 +1976,32 @@ private fun isWholeTagBlock(text: String): Boolean {
 }
 
 /**
- * The computer file a link in a reply points to, as a Windows path, or null
- * for a web link. Handles `I:\a\b.md`, `/I:/a/b.md`, `file:///I:/a/b.md`,
+ * The computer file a link in a reply points to, or null for a web link: a
+ * Windows path, or a `/Users/me/a.md` path when the session runs on a Mac or Linux. Handles `I:\a\b.md`, `/I:/a/b.md`, `file:///I:/a/b.md`,
  * percent-encoding, a trailing `:12` / `:12:3` / `#L12` line marker, and
  * paths relative to the session's folder (`src/a.ts`, `../b.md`).
  */
 fun computerPathFromLink(link: String, cwd: String): String? {
     var value = link.trim()
     if (value.isEmpty() || Regex("^(https?|mailto|tel|data|intent|market):", RegexOption.IGNORE_CASE).containsMatchIn(value)) return null
-    value = value.replaceFirst(Regex("^file:/*", RegexOption.IGNORE_CASE), "")
+    // file:///Users/me/a.md is /Users/me/a.md; a drive path drops the slash below.
+    value = value.replaceFirst(Regex("^file:/*", RegexOption.IGNORE_CASE), "/")
     value = runCatching { java.net.URLDecoder.decode(value.replace("+", "%2B"), "UTF-8") }.getOrDefault(value)
     value = value.replace(Regex("#L\\d+(-L?\\d+)?$"), "").replace(Regex("(?<=\\.[A-Za-z0-9]{1,8}):\\d+(:\\d+)?$"), "")
     if (value.isBlank() || value.startsWith("#")) return null
     val absolute = Regex("^/?([A-Za-z]:[\\\\/].*)$").find(value)?.groupValues?.get(1)
+    if (absolute == null && (cwd.startsWith("/") || cwd.isBlank())) {
+        val home = value.removePrefix("/").takeIf { it.startsWith("~/") }
+        return when {
+            home != null -> home
+            value.startsWith("//") -> null
+            value.startsWith("/") -> normalizeUnixPath(value)
+            cwd.isBlank() -> null
+            else -> normalizeUnixPath("$cwd/$value")
+        }
+    }
     val joined = when {
         absolute != null -> absolute
-        cwd.isBlank() -> return null
         else -> cwd.trimEnd('\\', '/') + "\\" + value
     }
     val parts = ArrayDeque<String>()
@@ -2004,6 +2014,16 @@ fun computerPathFromLink(link: String, cwd: String): String? {
         }
     }
     return if (parts.size < 2) null else parts.joinToString("\\")
+}
+
+private fun normalizeUnixPath(path: String): String? {
+    val parts = ArrayDeque<String>()
+    for (part in path.split('/')) when (part) {
+        "", "." -> Unit
+        ".." -> parts.removeLastOrNull()
+        else -> parts.addLast(part)
+    }
+    return if (parts.isEmpty()) null else "/" + parts.joinToString("/")
 }
 
 /** A computer file the user asked to open: awaiting confirmation, loading, or failed. */
@@ -2138,7 +2158,9 @@ internal fun isChatFileTarget(reference: String): Boolean {
     return suffix !in chatDirectoryBundleSuffixes && chatFileSuffix.matches(suffix) && suffix.any { it.isLetter() }
 }
 
-private val CODE_SPAN_PATH = Regex("(?<![\\[`])`([A-Za-z]:[\\\\/][^`\\n]+)`(?![`\\]])")
+/** Where files live on a Mac or Linux computer; other `/a/b.c` text is usually a web route. */
+private const val UNIX_ROOT = "/(?:Users|Volumes|private|home|root|tmp|var|opt|mnt|etc|srv)/"
+private val CODE_SPAN_PATH = Regex("(?<![\\[`])`((?:[A-Za-z]:[\\\\/]|$UNIX_ROOT)[^`\\n]+)`(?![`\\]])")
 
 /**
  * Agents usually write computer paths as inline code (`I:\a\b.mp4`), which
@@ -2449,10 +2471,19 @@ private fun findInlineLinkEnd(line: String, openBracket: Int): Int {
     return if (parenDepth == 0) i else -1
 }
 
-/** A file:/// URL for a Windows path that the markdown parser keeps whole (no spaces, no backslashes). */
-fun computerFileUrl(path: String): String = "file:///" + path.replace('\\', '/').split('/').joinToString("/") { part ->
-    if (Regex("^[A-Za-z]:$").matches(part)) part
-    else java.net.URLEncoder.encode(part, "UTF-8").replace("+", "%20")
+/**
+ * A link the markdown parser keeps whole (no spaces, no backslashes): file:///
+ * for an absolute path, a plain relative link otherwise, so that it is still
+ * resolved against the session's folder.
+ */
+fun computerFileUrl(path: String): String {
+    val unix = path.startsWith("/")
+    val absolute = unix || path.startsWith("~/") || Regex("^[A-Za-z]:[\\\\/]").containsMatchIn(path)
+    val parts = (if (unix) path.trimStart('/') else path.replace('\\', '/')).split('/')
+    return (if (absolute) "file:///" else "") + parts.joinToString("/") { part ->
+        if (Regex("^[A-Za-z]:$").matches(part)) part
+        else java.net.URLEncoder.encode(part, "UTF-8").replace("+", "%20")
+    }
 }
 
 // [text](<I:\a\b.apk>), [text](I:\a\b.apk) or [text](file:///I:/a/b.apk); not an image.
@@ -2460,6 +2491,7 @@ fun computerFileUrl(path: String): String = "file:///" + path.replace('\\', '/')
 private val LOCAL_LINK_OR_CODE = Regex("(?<!`)(`+)(?!`)[^\\n]*?(?<!`)\\1(?!`)|(?<!!)\\[([^\\]\\n]+)\\]\\(\\s*(<[^>\\n]+>|[^)\\s]+)\\s*\\)")
 private val linkScheme = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
 private val ABSOLUTE_LOCAL = Regex("^(?:file:/*)?/?[A-Za-z]:[\\\\/]", RegexOption.IGNORE_CASE)
+private val ABSOLUTE_UNIX = Regex("^(?:file://)?$UNIX_ROOT")
 private val FENCE_MARKER = Regex("^\\s{0,3}(`{3,}|~{3,})")
 
 /**
@@ -2472,7 +2504,8 @@ private val FENCE_MARKER = Regex("^\\s{0,3}(`{3,}|~{3,})")
  * code block itself cannot be tapped.
  */
 fun linkifyLocalFileLinks(markdown: String): String {
-    if (!markdown.contains("](") && !markdown.contains(":\\") && !markdown.contains(":/")) return markdown
+    if (!markdown.contains("](") && !markdown.contains(":\\") && !markdown.contains(":/") &&
+        !markdown.contains("```") && !markdown.contains("~~~")) return markdown
     val out = StringBuilder(); var fence: String? = null; val block = mutableListOf<String>()
     for (line in markdown.split('\n')) {
         val marker = FENCE_MARKER.find(line)?.groupValues?.get(1)
@@ -2481,7 +2514,7 @@ fun linkifyLocalFileLinks(markdown: String): String {
             if (marker != null && marker[0] == fence[0] && marker.length >= fence.length) {
                 fence = null
                 val only = block.filter { it.isNotBlank() }.singleOrNull()?.trim()
-                val path = only?.takeIf { ABSOLUTE_LOCAL.containsMatchIn(it) && isChatFileTarget(it) }?.let { computerPathFromLink(it, "") }
+                val path = only?.takeIf { (ABSOLUTE_LOCAL.containsMatchIn(it) || ABSOLUTE_UNIX.containsMatchIn(it)) && isChatFileTarget(it) }?.let { computerPathFromLink(it, "") }
                 // A paragraph of its own: text right after the block must not join it.
                 if (path != null) out.append("[在手机上取回 ${escapeLinkText(computerFileName(path))}](${computerFileUrl(path)})\n\n")
             } else block.add(line)
@@ -2492,7 +2525,7 @@ fun linkifyLocalFileLinks(markdown: String): String {
             if (match.groups[1] != null) return@replace match.value
             val label = match.groupValues[2]
             val target = match.groupValues[3].removePrefix("<").removeSuffix(">").trim()
-            val absolute = ABSOLUTE_LOCAL.containsMatchIn(target)
+            val absolute = ABSOLUTE_LOCAL.containsMatchIn(target) || ABSOLUTE_UNIX.containsMatchIn(target)
             if (!absolute && (linkScheme.containsMatchIn(target) || target.startsWith('#') || target.startsWith("//") || sessionLinkId(target) != null)) return@replace match.value
             if (!isChatFileTarget(target)) return@replace label
             val path = if (absolute) computerPathFromLink(target, "") else null

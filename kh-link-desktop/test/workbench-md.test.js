@@ -188,3 +188,12 @@ test('renderMarkdown turns Codex file citation directives into clickable file ca
   assert.ok(inline.includes('data-open-path="I:/a/表.xlsx"'));
   assert.ok(inline.includes('表.xlsx (总览 · B2)'));
 });
+
+test('paths on a Mac become file links, including external disks', () => {
+  for (const path of ['/Users/me/out/a.pdf', '/Volumes/disk/a.pdf', '/private/tmp/a.pdf']) {
+    assert.match(md.renderMarkdown(`\`${path}\``), /wb-path-pill/, path);
+    assert.match(md.renderMarkdown(`[a](${path})`), /wb-file-link/, path);
+  }
+  for (const path of ['/Users/me/图表 1.png', 'I:/a/图表 1.png']) assert.match(md.renderMarkdown(`\`${path}\``), /wb-path-pill/, path);
+  for (const text of ['/home/me/my folder', 'C:/Program Files']) assert.doesNotMatch(md.renderMarkdown(`\`${text}\``), /wb-path-pill/, text);
+});

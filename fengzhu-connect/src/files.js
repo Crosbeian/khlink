@@ -3,7 +3,18 @@ const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-function validateLocalPath(value) {
+// macOS / Linux: `/Users/me/a.pdf`, or `~/a.pdf` for the home folder. Phones up
+// to 0.4.37 rewrote every path with Windows separators (`\\Users\\me\\a.pdf`).
+function validateUnixPath(value) {
+  let input = String(value || '');
+  if (/^\\(?!\\)/.test(input)) input = input.replace(/\\/g, '/');
+  if (input === '~' || input.startsWith('~/')) input = os.homedir() + input.slice(1);
+  if (!input.startsWith('/') || input.startsWith('//') || input.includes('\0')) throw new Error('只能打开本机磁盘上的文件');
+  return path.posix.resolve(input);
+}
+
+function validateLocalPath(value, platform = process.platform) {
+  if (platform !== 'win32') return validateUnixPath(value);
   const input = String(value || '');
   if (!/^[a-zA-Z]:[\\/]/.test(input) || input.startsWith('\\\\') || input.startsWith('\\\\.\\') || input.startsWith('\\\\?\\UNC')) {
     throw new Error('只能打开本机磁盘上的文件');
@@ -37,6 +48,10 @@ function assertReadable(resolved) {
 }
 
 function drives() {
+  if (process.platform !== 'win32') {
+    return [{ name: '个人文件夹', path: os.homedir() }, { name: '/', path: '/' }]
+      .map((item) => ({ ...item, directory: true, size: 0, modifiedAt: 0 }));
+  }
   try {
     const out = execFileSync('cmd.exe', ['/d', '/s', '/c', 'wmic logicaldisk get name,drivetype /format:csv'], { encoding: 'utf8', windowsHide: true, timeout: 5_000 });
     return out.split(/\r?\n/).map((line) => line.trim().split(',')).filter((p) => p.length >= 3 && ['2','3'].includes(p[p.length - 2]))

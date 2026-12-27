@@ -3530,10 +3530,11 @@ class WorkbenchApi {
     if (!raw) throw new Error('文件路径为空');
     if (/^file:\/\//i.test(raw)) {
       try {
-        raw = decodeURIComponent(raw.replace(/^file:\/\/\//i, '').replace(/^file:\/\//i, ''));
+        // file:///Users/me/a.md keeps its leading slash; file:///C:/a.md drops it.
+        raw = decodeURIComponent(raw.replace(/^file:\/\//i, ''));
         if (/^\/[a-zA-Z]:\//.test(raw)) raw = raw.slice(1);
       } catch {
-        raw = raw.replace(/^file:\/\/\//i, '').replace(/^file:\/\//i, '');
+        raw = raw.replace(/^file:\/\//i, '').replace(/^\/(?=[a-zA-Z]:\/)/, '');
       }
     }
     const cleanCwd = String(cwd || '').trim();

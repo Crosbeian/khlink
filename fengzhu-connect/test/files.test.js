@@ -146,3 +146,33 @@ test('a junction is followed, and the file it really leads to decides', { skip: 
     assert.equal(assertReadable(validateLocalPath(path.join(dir, 'moved', 'a.txt'))).toLowerCase(), path.join(realPlain, 'a.txt').toLowerCase());
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a Mac or Linux computer opens its own absolute and home paths', () => {
+  const open = (value) => validateLocalPath(value, 'darwin');
+  assert.equal(open('/Users/me/项目/报告 1.pdf'), '/Users/me/项目/报告 1.pdf');
+  assert.equal(open('/Users/me/a/../b.md'), '/Users/me/b.md');
+  assert.equal(open('/Users/me/12:30 会议.md'), '/Users/me/12:30 会议.md');
+  // Phones up to 0.4.37 send Windows separators for every computer.
+  assert.equal(open('\\Users\\me\\out\\a.xlsx'), '/Users/me/out/a.xlsx');
+  if (process.platform !== 'win32') assert.equal(open('~/Desktop/a.pdf'), path.join(os.homedir(), 'Desktop/a.pdf'));
+  for (const bad of ['', 'a.md', '../a.md', '//server/share/a', '\\\\server\\share\\a', 'C:\\a.md', '/Users/me/a\0.md']) {
+    assert.throws(() => open(bad), /只能打开本机磁盘上的文件/, bad);
+  }
+  assert.throws(() => validateLocalPath('/Users/me/a.pdf', 'win32'), /只能打开本机磁盘上的文件/);
+});
+
+test('a phone downloads a file from a Mac or Linux computer', { skip: process.platform === 'win32' }, () => {
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'khlink-unix-'));
+  const file = path.join(dir, '做好的 文件.bin'); const bytes = Buffer.alloc(700 * 1024, 9); fs.writeFileSync(file, bytes);
+  try {
+    const connector = Object.create(Connector.prototype);
+    for (const asked of [file, file.replace(/\//g, '\\')]) {
+      const first = connector.readFile({ path: asked, offset: 0 });
+      const rest = connector.readFile({ path: asked, offset: 512 * 1024 });
+      assert.equal(rest.eof, true);
+      assert.deepEqual(Buffer.concat([first, rest].map((part) => Buffer.from(part.data, 'base64'))), bytes);
+    }
+    assert.equal(list(dir).items[0].path, file);
+    assert.ok(list('').items.some((item) => item.path === os.homedir()));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
