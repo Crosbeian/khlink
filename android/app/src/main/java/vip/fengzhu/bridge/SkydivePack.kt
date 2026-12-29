@@ -107,4 +107,4 @@ internal class SkyVoicePacker(private val send: (slot: Long, data: ByteArray) ->
 internal fun skyRelayBytes(plain: Int): Long = 2L * (((plain + 18) / 3) * 4 + 330)
 
 internal fun skyTraffic(bytes: Long): String =
-    if (bytes < 1024 * 1024 / 10) "不到 0.1 MB" else String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)
+    if (bytes < 1024 * 1024 / 10) "Under 0.1 MB" else String.format(java.util.Locale.US, "%.1f MB", bytes / 1048576.0)

@@ -39,7 +39,7 @@ Set-One 'public static bool Ask(IWin32Window owner,string title,string body,stri
 public static bool Ask(IWin32Window owner,string title,string body,string ok,bool danger) {
     using(var dialog=new SkyDialog(title,body,ok,danger)) {
         foreach(Control c in dialog.Controls) if(c.Right>dialog.ClientSize.Width || c.Bottom>dialog.ClientSize.Height) throw new Exception("clipped "+title);
-        if(danger && (dialog.AcceptButton!=null || dialog.ActiveControl.Text!="取消")) throw new Exception("unsafe default");
+        if(danger && (dialog.AcceptButton!=null || dialog.ActiveControl.Text!="Cancel")) throw new Exception("unsafe default");
     }
     asked++; last=title; return reply;
 }
@@ -49,7 +49,7 @@ Set-One 'internal void Sync() {' @'
 int checks;
 void Check(bool ok,string name) { if(!ok) throw new Exception(name); checks++; Console.WriteLine("PASS "+name); }
 SkyButton Button(string phone,string text) {
-    foreach(Control row in list.Controls) if(row.Controls.OfType<Label>().Any(l=>l.Text=="手机 "+phone.Substring(0,8)))
+    foreach(Control row in list.Controls) if(row.Controls.OfType<Label>().Any(l=>l.Text=="Phone "+phone.Substring(0,8)))
         return row.Controls.OfType<SkyButton>().FirstOrDefault(b=>b.Text==text);
     return null;
 }
@@ -61,43 +61,43 @@ internal void Test() {
     var a=new string('a',64); var b=new string('b',64); var d=Screen.PrimaryScreen;
     Check(list.Controls.Count==1 && add.Bottom<ClientSize.Height && list.Bottom<=add.Top,"empty list explains what to do");
     Press(add);
-    Check(SkyDialog.asked==1 && SkyDialog.last=="添加手机","pairing steps");
+    Check(SkyDialog.asked==1 && SkyDialog.last=="Add phone","pairing steps");
     var first=SkydiveTrust.Remember(a,d,false,false); var other=SkydiveTrust.Remember(b,d,true,true);
     RefreshPhones();
-    Check(list.Controls.Count==2 && Button(a,"撤销")!=null && Button(b,"撤销")!=null && count.Text=="2 台","each phone has its own actions");
+    Check(list.Controls.Count==2 && Button(a,"Revoke")!=null && Button(b,"Revoke")!=null && count.Text=="2 phones","each phone has its own actions");
     foreach(Control row in list.Controls) { var all=row.Controls.Cast<Control>().ToArray();
         if(all.Any(x=>x.Right>row.Width || x.Bottom>row.Height) || all.SelectMany(x=>all.Where(y=>y!=x && x.Bounds.IntersectsWith(y.Bounds))).Any()) throw new Exception("overlap in row"); }
-    Press(Button(a,"全部授权"));
+    Press(Button(a,"Allow all"));
     Check(first.Bound() && SkydiveTrust.helpers==0,"cancel keeps original rights");
     SkyDialog.reply=true;
-    Press(Button(a,"全部授权")); Settle();
+    Press(Button(a,"Allow all")); Settle();
     var updated=SkydiveTrust.Load(a);
     Check(updated.FollowPrimary && other.Bound() && SkydiveTrust.helpers==1,"extend only the phone on that row, then set up the helper");
-    Check(Button(a,"全部授权")==null && note.Text.StartsWith("正在运行") && action.Text=="停用","complete phone and running helper");
-    Press(Button(b,"全部授权")); Settle();
+    Check(Button(a,"Allow all")==null && note.Text.StartsWith("Running") && action.Text=="Disable","complete phone and running helper");
+    Press(Button(b,"Allow all")); Settle();
     Check(SkydiveTrust.Load(b).FollowPrimary && SkydiveTrust.helpers==1,"another phone needs no second Windows consent");
-    var stale=Button(b,"撤销");
+    var stale=Button(b,"Revoke");
     var renewed=SkydiveTrust.Remember(b,d,true,true);
     Press(stale);
-    Check(renewed.Bound() && updated.Bound() && SkyDialog.last=="授权已变更","a stale button cannot revoke a renewed grant");
-    SkyDialog.reply=false; Press(Button(a,"撤销"));
+    Check(renewed.Bound() && updated.Bound() && SkyDialog.last=="Permissions changed","a stale button cannot revoke a renewed grant");
+    SkyDialog.reply=false; Press(Button(a,"Revoke"));
     Check(updated.Bound(),"cancel revoke keeps the phone");
-    SkyDialog.reply=true; Press(Button(a,"撤销"));
+    SkyDialog.reply=true; Press(Button(a,"Revoke"));
     Check(!updated.Bound() && renewed.Bound() && list.Controls.Count==1,"revoke only that phone");
     int before=SkyDialog.asked;
     Press(action);
-    Check(MicService.Disabled() && action.Text=="启用" && SkyDialog.asked==before,"switch off at once");
+    Check(MicService.Disabled() && action.Text=="Enable" && SkyDialog.asked==before,"switch off at once");
     Press(action); Settle();
     Check(!MicService.Disabled() && SkydiveTrust.helpers==2 && SkyDialog.asked==before,"switch on again");
     SkydiveTrust.micState="missing"; RefreshHelper();
     SkydiveTrust.uacCancel=true; Press(action);
-    Check(!action.Enabled && note.Text.Contains("「是」"),"window stays responsive while Windows asks");
+    Check(!action.Enabled && note.Text.Contains("Yes"),"window stays responsive while Windows asks");
     Settle();
-    Check(SkydiveTrust.helpers==2 && note.Text.StartsWith("已取消") && action.Enabled,"cancelled Windows prompt is reported");
+    Check(SkydiveTrust.helpers==2 && note.Text.StartsWith("Cancelled") && action.Enabled,"cancelled Windows prompt is reported");
     SkydiveTrust.uacCancel=false; SkydiveTrust.elevate=false; Press(action);
-    Check(SkydiveTrust.helpers==2 && SkyDialog.last=="这个账户不能启用","standard account is told why");
+    Check(SkydiveTrust.helpers==2 && SkyDialog.last=="Administrator required","standard account is told why");
     SkydiveTrust.elevate=true; SkydiveTrust.micState="update"; SkydiveTrust.sharing=true; RefreshHelper(); Press(action);
-    Check(SkydiveTrust.helpers==2 && SkyDialog.last=="请先结束共享","update never interrupts a share");
+    Check(SkydiveTrust.helpers==2 && SkyDialog.last=="Stop sharing first","update never interrupts a share");
     for(int i=0;i<7;i++) SkydiveTrust.Remember(new string("0123456"[i],64),d,true,true);
     RefreshPhones();
     Check(list.Controls.Count==8 && list.VerticalScroll.Visible && ClientSize.Height<Px(720),"many phones scroll");

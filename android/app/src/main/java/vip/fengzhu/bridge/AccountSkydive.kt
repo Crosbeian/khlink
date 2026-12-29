@@ -28,13 +28,13 @@ internal class AccountSkydive {
             val read = Pending(pc, phone, session, traffic)
             pending[id] = read
             try {
-                check(current()) { "电脑连接已切换，请重新申请共享" }
+                check(current()) { "The PC connection changed. Request sharing again." }
                 val request = envelope(id, packet)
                 send(request)
                 traffic.addAndGet(skyRelayBytes(request.toString().toByteArray().size))
                 started = true
                 val value = read.reply.await()
-                check(current()) { "电脑连接已切换，请重新申请共享" }
+                check(current()) { "The PC connection changed. Request sharing again." }
                 value
             } finally { pending.remove(id, read) }
         }
@@ -49,11 +49,11 @@ internal class AccountSkydive {
         if (payload.optString("sessionId") != read.session) {
             // Old connectors return a normal unknown-command error without the session id.
             if (!payload.has("sessionId") && !payload.optBoolean("ok"))
-                read.reply.completeExceptionally(IllegalStateException("请更新电脑上的 khLink 连接器后再试"))
+                read.reply.completeExceptionally(IllegalStateException("Update the khLink connector on the PC, then try again."))
             return true
         }
         runCatching {
-            check(payload.optBoolean("ok")) { payload.optString("error").take(120).ifBlank { "电脑已结束共享" } }
+            check(payload.optBoolean("ok")) { payload.optString("error").take(120).ifBlank { "The PC ended sharing." } }
             payload.getJSONObject("result").also { unpackSkyImage(it, frame, decrypt) }
         }.onSuccess { read.reply.complete(it) }.onFailure { read.reply.completeExceptionally(it) }
         return true

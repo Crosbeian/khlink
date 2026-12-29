@@ -53,7 +53,7 @@ internal data class SkyPanel(val x: Int, val y: Int, val width: Int, val height:
 }
 
 internal enum class SkyQuality(val label: String, val edge: Int) {
-    Auto("自动", 0), Low("流畅", 960), Standard("标准", 1280), High("高清", 1920),
+    Auto("Auto", 0), Low("Low", 960), Standard("Standard", 1280), High("HD", 1920),
     Qhd("2K", 2560), Uhd("4K", 3840)
 }
 
@@ -144,7 +144,7 @@ internal class SkydiveLink(
                     ))
                 if (!transient) throw e
                 if (System.nanoTime() - started >= 15_000_000_000L) failures = 0
-                if (failures == backoff.size) throw IllegalStateException("语音重连失败，请重新开启语音", e)
+                if (failures == backoff.size) throw IllegalStateException("Voice could not reconnect. Start voice again.", e)
                 retrying(failures + 1)
                 delay(backoff[failures++])
             }
@@ -158,7 +158,7 @@ internal class SkydiveLink(
         capture: suspend (send: (ByteArray) -> Unit) -> Unit
     ) = withContext(Dispatchers.IO) {
         val grant = checkNotNull(lease)
-        check(!ended && voiceReady) { "电脑未准备好接收语音" }
+        check(!ended && voiceReady) { "PC is not ready for voice." }
         val stream = UUID.randomUUID().toString()
         lastSkip = 0L
         fun packet(op: String) = JSONObject().put("op", op).put("lease", grant).put("stream", stream)
@@ -171,10 +171,10 @@ internal class SkydiveLink(
             val result = withTimeoutOrNull(5000L) { exchange(msg) }
             if (result == null) {
                 if (index > 0 && confirmed.get() > index) return null
-                throw InterruptedVoice("语音响应超时，已关闭麦克风")
+                throw InterruptedVoice("Voice timed out. The microphone is off.")
             }
             check(result.optString("stream") == stream && result.optLong("n", -1) == index) {
-                "语音连接已切换，已关闭麦克风"
+                "Voice connection changed. The microphone is off."
             }
             confirmed.updateAndGet { maxOf(it, index) }
             // Opening a stream and dropping stale packets both generate receipts.
@@ -195,7 +195,7 @@ internal class SkydiveLink(
                 val slots = Semaphore(96)
                 var n = 0L
                 fun deliver(frame: JSONObject) {
-                    if (!slots.tryAcquire()) throw InterruptedVoice("网络延迟过大，语音已停止，请重试")
+                    if (!slots.tryAcquire()) throw InterruptedVoice("Network delay stopped voice. Try again.")
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         try { acknowledged(frame) } finally { slots.release() }
                     }
@@ -205,7 +205,7 @@ internal class SkydiveLink(
                 }
                 capture { audio ->
                     ensureActive()
-                    check(!ended && voiceReady) { "电脑已停止接收语音" }
+                    check(!ended && voiceReady) { "The PC stopped receiving audio." }
                     if (packed) packer.push(audio)
                     else deliver(packet("voice").put("n", ++n).put("pcm", encode(audio)))
                 }
@@ -230,10 +230,10 @@ internal class SkydiveLink(
             val part = if (index == 0) reply else {
                 val request = JSONObject().put("op", "piece").put("lease", current).put("frame", frame)
                     .put("seq", ++seq).put("piece", index)
-                val result = withTimeoutOrNull(8500L) { exchange(request) } ?: error("画面接收超时，请重新连接")
+                val result = withTimeoutOrNull(8500L) { exchange(request) } ?: error("The screen timed out. Reconnect.")
                 check(result.getString("lease") == current && result.getString("frame") == frame &&
                     result.getString("state") == "sharing" && result.getInt("piece") == index &&
-                    result.optBoolean("binaryJpeg")) { "共享画面已切换，请重新连接" }
+                    result.optBoolean("binaryJpeg")) { "The shared display changed. Reconnect." }
                 result
             }
             val block = part.get("jpegBytes") as ByteArray
@@ -246,15 +246,15 @@ internal class SkydiveLink(
 
     // One caller serializes frame pulls and controls. Never retain or replay a command.
     suspend fun next(action: SkyAction? = null, listenOnConnect: Boolean = false, quality: SkyQuality = SkyQuality.Auto): JSONObject = withContext(Dispatchers.IO) {
-        check(!ended) { "共享已结束" }
+        check(!ended) { "Sharing ended." }
         val start = lease == null
         val packet = JSONObject()
         if (quality.edge != 0) packet.put("maxEdge", quality.edge)
         if (action != null) {
-            check(!start && action.frame == lastFrame && action.op in allowed) { "画面已刷新，请重新确认" }
+            check(!start && action.frame == lastFrame && action.op in allowed) { "The screen changed. Confirm again." }
             packet.put("op", action.op).put("frame", action.frame)
             if (action.op == "retry" || action.op == "resume") {
-                check(retryToken.isNotBlank() && action.target == retryToken) { "电脑按钮已变化，请重新确认" }
+                check(retryToken.isNotBlank() && action.target == retryToken) { "The button on the PC changed. Confirm again." }
                 packet.put("retryToken", retryToken)
                 retryToken = ""
             }
@@ -274,15 +274,15 @@ internal class SkydiveLink(
             else -> 4000L
         }
         val reply = withTimeoutOrNull(timeout) { exchange(packet) }
-            ?: error(if (action == null) "未收到电脑画面，共享已断开" else "未收到操作回执，请检查电脑，未自动重发")
+            ?: error(if (action == null) "No screen received from the PC. Disconnected." else "No response. Check the PC before trying again. Nothing was resent.")
         val received = reply.getString("lease")
-        check(received.isNotBlank() && (start || received == lease)) { "共享会话已切换" }
+        check(received.isNotBlank() && (start || received == lease)) { "The sharing session changed." }
         lease = received
         when (reply.optString("state")) {
             "pending" -> check(lastFrame.isEmpty() && reply.getString("code").matches(Regex("[0-9]{6}")))
             "sharing" -> {
                 if (reply.has("patch") || reply.has("base")) {
-                    check(lastFrame.isNotEmpty() && reply.getString("base") == lastFrame) { "共享画面已切换，请重新连接" }
+                    check(lastFrame.isNotEmpty() && reply.getString("base") == lastFrame) { "The shared display changed. Reconnect." }
                 }
                 val frame = reply.getString("frame").also { check(it.isNotBlank() && it != lastFrame) }
                 finishImage(reply, received, frame, quality)
@@ -292,7 +292,7 @@ internal class SkydiveLink(
                 val buttons = reply.getJSONArray("allowed")
                 allowed = (0 until buttons.length()).map { buttons.getString(it) }.toSet()
             }
-            else -> error("电脑已结束共享")
+            else -> error("The PC ended sharing.")
         }
         reply
     }

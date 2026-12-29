@@ -23,7 +23,7 @@ internal interface DirectTransport {
 internal fun validDirectTunnel(name: String?): Boolean = name != null && name.matches(Regex("[a-z0-9-]{1,80}"))
 
 internal fun directTunnelUrl(name: String, target: String): String {
-    require(validDirectTunnel(name)) { "无效的跨网络通道地址" }
+    require(validDirectTunnel(name)) { "Invalid tunnel address." }
     return "wss://$name.trycloudflare.com/khlink/$target"
 }
 
@@ -62,14 +62,14 @@ internal class DirectTunnelPeer(
             override fun onOpen(webSocket: WebSocket, response: Response) { Log.i("FengzhuBridge", "direct tunnel open after ${elapsed()} ms"); if (!closed) { open = true; opened() } }
             override fun onMessage(webSocket: WebSocket, text: String) {
                 if (closed) return
-                runCatching { accept(text) }.onFailure { failed(it.message ?: "直连数据无效") }
+                runCatching { accept(text) }.onFailure { failed(it.message ?: "Invalid direct connection data.") }
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { Log.i("FengzhuBridge", "direct tunnel closed $code after ${elapsed()} ms"); if (!closed) failed("跨网络直连已断开") }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { Log.i("FengzhuBridge", "direct tunnel closed $code after ${elapsed()} ms"); if (!closed) failed("Remote connection lost.") }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 Log.w("FengzhuBridge", "direct tunnel failed after ${elapsed()} ms: ${response?.code} ${t.javaClass.simpleName} ${t.message}")
                 if (closed) return
-                failed(if (response?.code == 404 || response?.code == 530) "电脑的跨网络通道已关闭，请重新扫码" else "跨网络直连失败：${t.message ?: "网络错误"}")
+                failed(if (response?.code == 404 || response?.code == 530) "The PC tunnel closed. Scan again." else "Direct connection failed. ${t.message ?: "Network error"}")
             }
         })
     }
@@ -88,16 +88,16 @@ internal class DirectTunnelPeer(
     }
 
     @Synchronized private fun accept(raw: String) {
-        require(raw.length <= 64 * 1024) { "无效的直连数据帧" }
+        require(raw.length <= 64 * 1024) { "Invalid direct connection frame." }
         val packet = JSONObject(raw)
         if (packet.optString("type") != "chunk") { receive(raw); return }
         val id = packet.getString("id"); val index = packet.getInt("index"); val total = packet.getInt("total"); val data = packet.getString("data")
-        require(id.matches(Regex("[a-fA-F0-9-]{36}")) && total in 2..1024 && index in 0 until total && data.length <= 11000) { "无效的直连分片" }
+        require(id.matches(Regex("[a-fA-F0-9-]{36}")) && total in 2..1024 && index in 0 until total && data.length <= 11000) { "Invalid data fragment." }
         assemblies.entries.removeAll { System.currentTimeMillis() - it.value.at > 30000 }
         val entry = assemblies[id] ?: run { require(index == 0 && assemblies.size < 4); Assembly(total, System.currentTimeMillis()).also { assemblies[id] = it } }
-        require(entry.total == total && entry.next == index) { "直连分片顺序错误" }
+        require(entry.total == total && entry.next == index) { "Data fragments arrived out of order." }
         val bytes = Base64.decode(data, Base64.NO_WRAP)
-        require(bytes.size <= 8192 && entry.bytes.size() + bytes.size <= 8 * 1024 * 1024) { "直连消息过大" }
+        require(bytes.size <= 8192 && entry.bytes.size() + bytes.size <= 8 * 1024 * 1024) { "Direct message too large." }
         entry.bytes.write(bytes); entry.next++; entry.at = System.currentTimeMillis()
         if (entry.next == total) { assemblies.remove(id); receive(entry.bytes.toString("UTF-8")) }
     }

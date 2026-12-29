@@ -14,11 +14,11 @@ internal data class SkyQuota(val pc: String, val at: Long, val windows: List<Win
         if (now - at !in -30_000L..180_000L) return null
         return windows.filter { it.reset == 0L || it.reset > now }.joinToString("  ·  ") {
             val reset = if (it.reset == 0L) "" else {
-                val pattern = if (it.label == "周") "MM/dd HH:mm" else "HH:mm"
-                "（" + SimpleDateFormat(pattern, Locale.CHINA).format(Date(it.reset)) + " 重置）"
+                val pattern = if (it.label == SkyStrings.weekly) "d MMM HH:mm" else "HH:mm"
+                SkyStrings.resetsAt(SimpleDateFormat(pattern, Locale.UK).format(Date(it.reset)))
             }
             val pct = String.format(Locale.ROOT, "%.1f", it.remaining).removeSuffix(".0")
-            "${it.label}剩余 $pct%$reset"
+            SkyStrings.remaining(it.label, pct, reset)
         }.ifEmpty { null }
     }
 }
@@ -32,8 +32,8 @@ internal fun skyQuotaFrom(pc: String, payload: JSONObject): SkyQuota? {
     val windows = listOf("primary", "secondary").mapNotNull { name ->
         val window = limits.optJSONObject(name) ?: return@mapNotNull null
         val label = when (window.optInt("windowDurationMins")) {
-            300 -> "5 小时"
-            10080 -> "周"
+            300 -> SkyStrings.fiveHours
+            10080 -> SkyStrings.weekly
             else -> return@mapNotNull null
         }
         val used = window.optDouble("usedPercent")

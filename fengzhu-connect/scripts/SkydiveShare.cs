@@ -26,20 +26,20 @@ namespace KhLink {
         const long ConsentMs=60000;
         readonly Stopwatch life = Stopwatch.StartNew();
         readonly Screen[] displays = Screen.AllScreens;
-        readonly SkySwitch enable = new SkySwitch { Text = "允许操作 Skydive（可能开启听音）" };
-        readonly SkySwitch mic = new SkySwitch { Text = "允许将手机语音传给 Skydive" };
+        readonly SkySwitch enable = new SkySwitch { Text = "Allow Skydive control (may start listening)" };
+        readonly SkySwitch mic = new SkySwitch { Text = "Send phone audio to Skydive" };
         readonly SkySwitch remember = new SkySwitch();
-        readonly SkySwitch keepScreens = new SkySwitch { Text="同时保留这台手机之前的屏幕授权", Visible=false };
+        readonly SkySwitch keepScreens = new SkySwitch { Text="Keep earlier screen permissions", Visible=false };
         string priorGrant;
-        readonly SkyButton forget = new SkyButton { Text = "撤销并断开", Visible=false };
+        readonly SkyButton forget = new SkyButton { Text = "Revoke & stop", Visible=false, UseMnemonic=false };
         readonly string identity;
         readonly SkydiveTrust[] consentProfiles;
         bool consentChanged;
         SkydiveTrust trust;
         bool checkedTrust;
         readonly Label route = new Label();
-        readonly SkyButton allow = new SkyButton { Text = "允许共享" };
-        readonly SkyButton cancel = new SkyButton { Text = "拒绝" };
+        readonly SkyButton allow = new SkyButton { Text = ShareScreenLabel };
+        readonly SkyButton cancel = new SkyButton { Text = "Decline" };
         readonly Label info = new Label();
         readonly TextBox draft = new TextBox { Multiline = true, ReadOnly = true, Visible = false };
         readonly System.Windows.Forms.Timer watchdog = new System.Windows.Forms.Timer { Interval = 400 };
@@ -81,7 +81,7 @@ namespace KhLink {
             SetupCard(code);
             forget.Click += delegate {
                 if (trust==null || trust.Forget()) { ended=true; Close(); }
-                else MessageBox.Show(this,"撤销失败，请检查本机权限。");
+                else MessageBox.Show(this,"Could not revoke access. Check your Windows permissions.");
             };
             cancel.Click += delegate { ended=true; Close(); };
             allow.Click += delegate { ConfirmDisplay(); };
@@ -100,9 +100,9 @@ namespace KhLink {
             if(identity==null || SkydiveTrust.SameProfiles(consentProfiles,SkydiveTrust.Profiles(identity))) return true;
             consentChanged=true;
             allow.Enabled=false;
-            allow.Text="授权已变化";
-            cancel.Text="关闭";
-            info.Text="手机授权已更新，请从手机重新连接。\n此窗口不会更改新设置。";
+            allow.Text="Access changed";
+            cancel.Text="Close";
+            info.Text="Reconnect from your phone. Permissions have changed.\nThis window will leave the new settings in place.";
             return false;
         }
         void ConfirmDisplay() {
@@ -110,7 +110,7 @@ namespace KhLink {
             if (granted || !Valid()) { Close(); return; }
             if (!ConsentCurrent()) return;
             allow.Enabled=false;
-            allow.Text="正在连接…";
+            allow.Text="Connecting…";
             allow.Refresh();
             var selected = displays[selectedScreen];
             if (remember.Checked) {
@@ -119,9 +119,9 @@ namespace KhLink {
                 if (trust==null) {
                     if (!ConsentCurrent()) return;
                     remember.Checked=false;
-                    allow.Text="允许共享";
+                    allow.Text=ShareScreenLabel;
                     allow.Enabled=true;
-                    info.Text="无法记住当前屏幕或保存权限。\n如需仅允许本次，请再次点击允许共享。";
+                    info.Text="Could not save the display or permissions.\nClick Share screen again to allow this session only.";
                     return;
                 }
             }
@@ -143,8 +143,8 @@ namespace KhLink {
         void EnableHelperThenGrant(Screen selected) {
             askingWindows=true;
             picker.Enabled=enable.Enabled=mic.Enabled=remember.Enabled=keepScreens.Enabled=false;
-            allow.Text="等待 Windows 确认";
-            info.Text="请在 Windows 确认框中点「是」，以后不再询问。\n选「否」也会共享，但要在电脑上手动开麦。";
+            allow.Text="Windows prompt";
+            info.Text="Yes enables the helper for future sessions too.\nNo still shares the screen. Start the mic on this PC.";
             var worker=new Thread(new ThreadStart(delegate {
                 // A refusal or failure only leaves the microphone manual.
                 try { SkydiveTrust.EnableOffered(MicHost); } catch {}
@@ -181,7 +181,7 @@ namespace KhLink {
                 Grant(display,saved.Control,saved.Voice);
             } else {
                 priorGrant=root.Id;
-                info.Text="屏幕已变，请核对 "+code+"。如需跟随主屏，\n在电脑「手机授权管理」中选择「全部授权这台手机」。";
+                info.Text="Display changed. Check code "+code+". To follow the main\ndisplay, choose Allow all under Phone access.";
                 RefreshRetention();
             }
         }

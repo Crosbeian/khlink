@@ -34,26 +34,26 @@ internal fun Context.hasSkyMicrophone() =
 // file, use a foreground service, or capture while waiting for computer approval.
 internal suspend fun Context.captureSkyVoice(send: (ByteArray, Float) -> Unit) {
     check(checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-        "请允许使用手机麦克风"
+        "Allow microphone access on this phone."
     }
     val rate = 16000
     val channel = AudioFormat.CHANNEL_IN_MONO
     val format = AudioFormat.ENCODING_PCM_16BIT
     val minimum = AudioRecord.getMinBufferSize(rate, channel, format)
-    check(minimum > 0) { "手机不支持此录音格式" }
+    check(minimum > 0) { "This phone does not support the recording format." }
     val bytes = ByteArray(1920)
     val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, rate, channel, format,
         maxOf(minimum * 2, bytes.size * 3))
     try {
         currentCoroutineContext().ensureActive()
-        check(mic.state == AudioRecord.STATE_INITIALIZED) { "无法初始化麦克风" }
+        check(mic.state == AudioRecord.STATE_INITIALIZED) { "Could not start the microphone." }
         mic.startRecording()
-        check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "麦克风不可用，请检查手机权限" }
+        check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Microphone unavailable. Check app permissions." }
         while (currentCoroutineContext().isActive) {
             var used = 0
             while (used < bytes.size) {
                 val count = mic.read(bytes, used, bytes.size - used)
-                check(count > 0) { "手机麦克风采集已中断" }
+                check(count > 0) { "The phone microphone stopped recording." }
                 used += count
             }
             currentCoroutineContext().ensureActive()

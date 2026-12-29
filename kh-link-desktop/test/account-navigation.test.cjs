@@ -32,7 +32,7 @@ const claudeAccounts=()=>({configured:true,active:'primary',pinnedCount:12,profi
 const pendingClaude=(active=false)=>({configured:true,active:active?'account-fixture':'primary',awaitingLogin:active,profiles:[...claudeAccounts().profiles,{id:'account-fixture',name:'新工作账号',pending:true,active,phase:active?'login':'created'}]});
 test('Claude add dialog cancellation never creates or starts an official account',async()=>{
  const a=page({claude_profiles:claudeAccounts},'claude');await tick();await a.click('claude-add');
- assert.equal(a.elements.get('claude-add-dialog').classList.contains('hidden'),false);assert.match(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),/密码、验证码都只在官方窗口输入/);
+ assert.equal(a.elements.get('claude-add-dialog').classList.contains('hidden'),false);assert.match(fs.readFileSync(path.join(__dirname,'../src/index.html'),'utf8'),/Only enter passwords and verification codes there/);
  await a.click('claude-add-cancel');await a.click('claude-add');a.key('Escape');
  assert.equal(a.elements.get('claude-add-dialog').classList.contains('hidden'),true);assert.ok(!a.calls.some(c=>/create|onboard/.test(c.name)));
 });
@@ -117,10 +117,10 @@ test('a failed account removal shows the specific reason and retains the current
   assert.match(a.elements.get('claude-operation-text').textContent,/正在切换或恢复/);assert.equal(a.elements.get('claude-count').textContent,'2');
 });
 test('grouped navigation exposes Claude and Codex separately and keeps remote available',async()=>{
-  const a=page();await tick();await a.click('nav-claude');await tick();assert.equal(a.elements.get('page-title').textContent,'Claude 切换');assert.equal(a.elements.get('page-group').textContent,'账号切换');
+  const a=page();await tick();await a.click('nav-claude');await tick();assert.equal(a.elements.get('page-title').textContent,'Claude accounts');assert.equal(a.elements.get('page-group').textContent,'Switch account');
   await a.click('nav-codex');await tick();assert.equal(a.elements.get('codex-view').classList.contains('hidden'),false);assert.equal(a.elements.get('claude-view').classList.contains('hidden'),true);
   await a.click('nav-accounts');assert.equal(a.elements.get('account-navigation').classList.contains('hidden'),true);
-  await a.click('nav-remote');assert.equal(a.elements.get('remote-view').classList.contains('hidden'),false);assert.equal(a.elements.get('page-group').textContent,'工作区');
+  await a.click('nav-remote');assert.equal(a.elements.get('remote-view').classList.contains('hidden'),false);assert.equal(a.elements.get('page-group').textContent,'Workspace');
 });
 test('production gate hides Claude account switching and keeps the caches untouched',async()=>{
   const features=fs.readFileSync(path.join(__dirname,'../src/features.js'),'utf8');
@@ -129,8 +129,8 @@ test('production gate hides Claude account switching and keeps the caches untouc
   assert.equal(a.elements.get('claude-view').classList.contains('hidden'),true);
   assert.equal(a.elements.get('nav-claude').classList.contains('hidden'),true);
   assert.equal(a.elements.get('sheet-claude').classList.contains('hidden'),true);
-  assert.equal(a.elements.get('page-title').textContent,'聚合对话');
-  assert.equal(a.elements.get('page-group').textContent,'工作区');
+  assert.equal(a.elements.get('page-title').textContent,'Chats');
+  assert.equal(a.elements.get('page-group').textContent,'Workspace');
   assert.ok(!a.calls.some(c=>c.name==='claude_profiles'));
   assert.ok(!a.calls.some(c=>/claude_profile|claude_switch/.test(c.name)));
 });
@@ -140,7 +140,7 @@ test('production hides the unfinished account switch navigation completely',asyn
   assert.equal(a.elements.get('account-navigation').classList.contains('hidden'),true);
   assert.equal(a.elements.get('nav-accounts').attrs['aria-hidden'],'true');
   assert.equal(a.elements.get('nav-accounts').classes.has('nav-soon'),false);
-  assert.equal(a.elements.get('page-title').textContent,'聚合对话');
+  assert.equal(a.elements.get('page-title').textContent,'Chats');
 });
 test('desktop account cards show official identity separately from editable remarks',async()=>{
   const a=page({claude_profiles:()=>({configured:true,active:'primary',profiles:[{id:'primary',name:'工作账号',sessions:16,active:true,identity:{status:'matched',accountId:'11111111-2222-4333-8444-555555555555',shortId:'11111111…5555'}}]})},'claude');await tick();
@@ -214,10 +214,10 @@ test('closed account switching only says it is not open yet and never shows its 
   const features=fs.readFileSync(path.join(__dirname,'../src/features.js'),'utf8');
   assert.match(features,/accountSwitch:\s*false/);
   const toasts=[];const a=page({},'codex',{claudeAccountSwitch:false,accountSwitch:false});a.context.toast=m=>toasts.push(m);await tick();
-  assert.equal(a.elements.get('page-title').textContent,'聚合对话');
+  assert.equal(a.elements.get('page-title').textContent,'Chats');
   for(const id of ['account-navigation','codex-view','claude-view','sheet-codex','sheet-claude'])assert.equal(a.elements.get(id).classList.contains('hidden'),true,id);
   await a.click('nav-accounts');
-  assert.deepEqual(toasts,['账号切换功能开发完善中，暂未开放']);
+  assert.deepEqual(toasts,['Account switching is not available yet.']);
   assert.equal(a.elements.get('account-navigation').classList.contains('hidden'),true);
   assert.equal(a.elements.get('workbench-view').classList.contains('hidden'),false);
 });

@@ -24,8 +24,8 @@ object QrImageDecoder {
             BitmapFactory.decodeStream(it, null, bounds)
             true
         } ?: false
-        check(boundsRead) { "无法读取所选图片" }
-        check(bounds.outWidth > 0 && bounds.outHeight > 0) { "所选文件不是有效图片" }
+        check(boundsRead) { "Could not read the selected image." }
+        check(bounds.outWidth > 0 && bounds.outHeight > 0) { "This file is not a valid image." }
 
         var sampleSize = 1
         while (max(bounds.outWidth, bounds.outHeight) / sampleSize > MAX_IMAGE_EDGE) sampleSize *= 2
@@ -34,7 +34,7 @@ object QrImageDecoder {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val source = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
-            ?: error("无法打开所选图片")
+            ?: error("Could not open the selected image.")
         try {
             decodeBitmap(source)?.let { return it }
             for (degrees in listOf(90f, 180f, 270f)) {
@@ -48,7 +48,7 @@ object QrImageDecoder {
         } finally {
             source.recycle()
         }
-        error("图片中没有识别到 khLink 二维码")
+        error("No khLink QR code found in this image.")
     }
 
     private fun decodeBitmap(bitmap: Bitmap): String? {

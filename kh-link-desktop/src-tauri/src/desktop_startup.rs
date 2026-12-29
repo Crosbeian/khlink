@@ -50,23 +50,23 @@ impl StartupError {
         match self {
             Self::NonInteractiveDesktop => (
                 "desktop_startup_noninteractive",
-                "桌面启动请求来自非交互桌面，未创建 khLink 窗口。",
+                "khLink needs an interactive desktop to open a window.",
             ),
             Self::Starting => (
                 "desktop_startup_busy",
-                "khLink 正在启动，请稍后从开始菜单或桌面快捷方式重新打开。",
+                "khLink is starting. Try the Start menu or desktop shortcut again in a moment.",
             ),
             Self::WindowUnavailable => (
                 "desktop_startup_window_unavailable",
-                "已有 khLink 桌面进程，但当前桌面找不到它的窗口。请稍后重试。如果仍打不开，请在任务管理器结束 khLink 桌面进程后重新打开。",
+                "khLink is running, but its window is missing. Try again shortly. If the window still does not appear, end the khLink desktop process in Task Manager and reopen it.",
             ),
             Self::WakeFailed => (
                 "desktop_startup_wake_failed",
-                "khLink 窗口暂时无响应，请稍后重试。如果持续无响应，请退出 khLink 桌面端后重新打开。",
+                "khLink is not responding. Try again shortly. If the problem continues, quit and reopen khLink.",
             ),
             Self::InstanceCheckFailed => (
                 "desktop_startup_instance_check_failed",
-                "无法确认 khLink 桌面进程的状态。请使用与现有 khLink 相同的 Windows 用户从开始菜单打开。",
+                "Could not check the running copy of khLink. Use the same Windows account to open it from the Start menu.",
             ),
         }
     }
@@ -257,7 +257,7 @@ fn wake_window(window: HWND, args: &[String], timeout: u32) -> bool {
 }
 
 pub(crate) fn show_notice(message: &str) {
-    let title = w!("打开 khLink");
+    let title = w!("Open khLink");
     let message: Vec<u16> = message.encode_utf16().chain([0]).collect();
     unsafe {
         MessageBoxW(

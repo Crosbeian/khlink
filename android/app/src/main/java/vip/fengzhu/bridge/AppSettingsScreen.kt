@@ -129,10 +129,10 @@ internal fun AppSettingsScreen(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             Scaffold(topBar = {
                 TopAppBar(title = { Column {
-                    Text("设置", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
-                    Text("账户、偏好与支持", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Settings", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+                    Text("Account, preferences and support", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow), navigationIcon = {
-                    IconButton(close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回首页") }
+                    IconButton(close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Home") }
                 })
             }, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
@@ -146,12 +146,12 @@ internal fun AppSettingsScreen(
                                     UserAvatar(account?.displayName ?: "KH", account?.avatarUrl, 48)
                                     Spacer(Modifier.width(14.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(account?.displayName ?: if (v2) "正在读取账户" else "自己的服务器", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text(account?.displayName ?: if (v2) "Loading account" else "My server", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                         Text(when {
-                                            directMode -> "二维码直连 · 数据不经服务器"; account == null -> "正在同步账户"
-                                            account.traffic?.exhausted == true && account.effectiveSource == "free" -> "账户连接 · 本月免费流量已用完"
-                                            account.canWrite && account.effectiveSource == "free" -> "账户连接 · 免费额度"
-                                            account.canWrite -> "账户连接 · 远程操作可用"; else -> "账户连接 · 当前为只读模式" },
+                                            directMode -> "Direct QR · No relay"; account == null -> "Syncing account"
+                                            account.traffic?.exhausted == true && account.effectiveSource == "free" -> "Account · Monthly allowance used up"
+                                            account.canWrite && account.effectiveSource == "free" -> "Account · Free allowance"
+                                            account.canWrite -> "Account · Remote actions available"; else -> "Account · Read only" },
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -162,18 +162,18 @@ internal fun AppSettingsScreen(
                                 val khlinkMembership = account?.memberships?.firstOrNull { it.product == "kh_link" }
                                 if (v2 && !directMode && khlinkMembership != null) {
                                     TextButton({ membershipDetails = !membershipDetails }, Modifier.fillMaxWidth()) {
-                                        Text(if (membershipDetails) "收起会员详情" else "查看会员详情", Modifier.weight(1f))
+                                        Text(if (membershipDetails) "Hide membership details" else "Membership details", Modifier.weight(1f))
                                         Icon(if (membershipDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
                                     }
                                     if (membershipDetails) MembershipLine("khLink VIP", membershipStateLabel(khlinkMembership.state), membershipExpiry(khlinkMembership.expiresAt))
                                 }
                             }
                         }
-                        SettingsGroup("显示与统计") {
+                        SettingsGroup("Display and usage") {
                             SettingsEntry(
                                 Icons.Default.BarChart,
-                                "全机 Token 用量总览",
-                                "查看电脑全部智能体趋势、构成、排行、额度与热力图",
+                                "PC token usage",
+                                "Trends, breakdowns, rankings, limits and activity for all agents",
                                 tokenDashboard,
                             )
                             SettingsDivider()
@@ -181,8 +181,8 @@ internal fun AppSettingsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     SettingsIcon(Icons.Default.BarChart)
                                     Column {
-                                        Text("Token 显示单位", fontWeight = FontWeight.Medium)
-                                        Text("适用于所有对话的用量统计", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("Token display unit", fontWeight = FontWeight.Medium)
+                                        Text("Applies to all conversations", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -195,80 +195,80 @@ internal fun AppSettingsScreen(
                                                 RadioButton(chosen, onClick = null)
                                                 Column {
                                                     Text(option.label, fontWeight = FontWeight.SemiBold)
-                                                    Text(if (option == TokenDisplayUnit.Millions) "百万 tokens" else "一万 tokens", style = MaterialTheme.typography.labelSmall)
+                                                    Text(if (option == TokenDisplayUnit.Millions) "Million tokens" else "10,000 tokens", style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
                                         }
                                     }
                                 }
-                                Text("预览：${formatTokenDisplay(57_937_285, unit)} · 详情保留精确总数", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Preview · ${formatTokenDisplay(57_937_285, unit)} (exact totals in details)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             SettingsDivider()
-                            SettingsSwitch(Icons.Default.Memory, "显示电脑负载",
-                                if (showPcLoad) "已开启 · 列表顶部再下拉时显示 CPU、GPU 和内存占用" else "未开启 · 列表顶部再下拉时只显示电脑和额度",
+                            SettingsSwitch(Icons.Default.Memory, "Show PC load",
+                                if (showPcLoad) "On · Pull down at the top to see CPU, GPU and memory use." else "Off · Pull down to see the PC and usage limits.",
                                 showPcLoad, showPcLoadChanged)
                             SettingsDivider()
-                            SettingsSwitch(Icons.Default.Groups, "隐藏已入群的单独对话",
-                                if (hideGroupedThreads) "已开启 · 已加入协作群组的对话不再单独显示在对话列表中" else "未开启 · 已加入协作群组的对话仍同时显示在对话列表中",
+                            SettingsSwitch(Icons.Default.Groups, "Hide chats in groups",
+                                if (hideGroupedThreads) "On · Group chats no longer appear separately." else "Off · Group chats also appear in the chat list.",
                                 hideGroupedThreads, hideGroupedThreadsChanged)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Palette, "主题", KhThemeState.current.name, theme)
+                            SettingsEntry(Icons.Default.Palette, "Theme", KhThemeState.current.name, theme)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Autorenew, "重新查看新手引导", "主题、智能体、提醒和后台运行", replayGuide)
+                            SettingsEntry(Icons.Default.Autorenew, "Replay setup", "Theme, agents, notifications and battery", replayGuide)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Psychology, if (KhThemeState.current.chatLayout) "显示与排序" else "显示的 Agent", visibleHomeAgents(visibleAgents, agentOrder).joinToString(" · ") { homeTabLabel(it, 4) }, agentSettings)
+                            SettingsEntry(Icons.Default.Psychology, if (KhThemeState.current.chatLayout) "Display and order" else "Visible agents", visibleHomeAgents(visibleAgents, agentOrder).joinToString(" · ") { homeTabLabel(it, 4) }, agentSettings)
                         }
-                        SettingsGroup("连接与账号") {
-                            SettingsEntry(Icons.Default.Devices, "应用运行方式", "管理这台电脑上各应用的前台与后台调度", appDrivers)
+                        SettingsGroup("Connections and account") {
+                            SettingsEntry(Icons.Default.Devices, "App behaviour", "Manage which PC apps run in the foreground or background.", appDrivers)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Psychology, "Claude 远程控制", if (claudeEnabled) "已开启 · 查看使用提示" else "未开启 · 阅读提示后开启", claudeNotice)
-                            if (claudeEnabled) TextButton(disableClaude, Modifier.padding(horizontal = 12.dp)) { Text("关闭 Claude 远程控制") }
+                            SettingsEntry(Icons.Default.Psychology, "Claude remote control", if (claudeEnabled) "On · View usage tips" else "Off · Review before enabling", claudeNotice)
+                            if (claudeEnabled) TextButton(disableClaude, Modifier.padding(horizontal = 12.dp)) { Text("Turn off Claude remote control") }
                             // Only offered by connectors that have the option.
                             if (claudeStatusline != null) {
                                 SettingsDivider()
-                                SettingsSwitch(Icons.Default.Speed, "终端 Claude Code 实时额度", claudeStatuslineSummary(claudeStatusline),
+                                SettingsSwitch(Icons.Default.Speed, "Live Claude Code usage in terminal", claudeStatuslineSummary(claudeStatusline),
                                     claudeStatusline.enabled, claudeStatuslineChanged)
                             }
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Devices, "已绑定设备", "管理当前电脑与手机", devices)
+                            SettingsEntry(Icons.Default.Devices, "Linked devices", "Manage your PC and phone", devices)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.QrCodeScanner, "二维码直连", "扫描电脑连接码，不经过业务服务器", direct)
-                            if (directMode) { SettingsDivider(); SettingsEntry(Icons.Default.Autorenew, "返回账户连接", "恢复之前保存的账户会话", restoreServer) }
+                            SettingsEntry(Icons.Default.QrCodeScanner, "Direct pairing", "Scan the PC code to connect without the khLink relay.", direct)
+                            if (directMode) { SettingsDivider(); SettingsEntry(Icons.Default.Autorenew, "Return to account", "Restore the saved session", restoreServer) }
                             if (v2 && !directMode) {
                                 SettingsDivider()
-                                SettingsEntry(Icons.Default.Autorenew, "流量说明", "查看官方服务器的流量规则") {
+                                SettingsEntry(Icons.Default.Autorenew, "Data allowance", "How the khLink relay counts data") {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PairingErrorMessage.MEMBERSHIP_URL)))
                                 }
                             }
-                            if (!v2) { SettingsDivider(); SettingsEntry(Icons.Default.Build, "服务器密码", "修改登录这台服务器的密码", password) }
+                            if (!v2) { SettingsDivider(); SettingsEntry(Icons.Default.Build, "Server password", "Change the password for this server", password) }
                         }
-                        SettingsGroup("电脑屏幕") {
+                        SettingsGroup("PC screen") {
                             if (!directMode && skyListenChanged != null) {
-                                SettingsSwitch(Icons.Default.Mic, "连接时自动开启电脑听音",
-                                    "仅限已授权的电脑。Skydive 会听音、查看屏幕并消耗额度，断开共享后，已启用开麦助手的电脑会自动停止它。",
+                                SettingsSwitch(Icons.Default.Mic, "Start listening on connection",
+                                    "Authorised PCs only. Skydive can hear audio, see the screen and use your allowance. Mic helper stops Skydive when sharing ends if enabled.",
                                     skyListen, skyListenChanged)
                                 SettingsDivider()
                             }
-                            SettingsSwitch(Icons.Default.Videocam, "允许录屏 Skydive 画面", SKY_CAPTURE_SUMMARY,
+                            SettingsSwitch(Icons.Default.Videocam, "Allow Skydive screen capture", SKY_CAPTURE_SUMMARY,
                                 skyCapture, skyCaptureChanged)
                             SettingsDivider()
-                            SettingsSwitch(Icons.Default.Devices, "保持电脑屏幕唤醒", computerScreenSettingText(computerScreen, computerOnline),
+                            SettingsSwitch(Icons.Default.Devices, "Keep PC awake", computerScreenSettingText(computerScreen, computerOnline),
                                 computerScreen?.keepAwake == true, computerKeepAwakeChanged,
                                 enabled = computerOnline && computerScreen?.supported == true)
                         }
-                        SettingsGroup("任务与文件") {
-                            SettingsEntry(Icons.Default.NotificationsActive, "任务通知", when (alerts) {
-                                EventAlerts.APP_DISABLED -> "应用通知已关闭，点此开启"
-                                EventAlerts.CHANNEL_DISABLED -> "「任务与审批」通知已关闭，点此开启"
-                                EventAlerts.SILENT -> "系统已设为静默，点此调整提醒方式"
-                                EventAlerts.ENABLED -> "已开启 · 任务完成、提问和审批"
+                        SettingsGroup("Tasks and files") {
+                            SettingsEntry(Icons.Default.NotificationsActive, "Task alerts", when (alerts) {
+                                EventAlerts.APP_DISABLED -> "App notifications are off. Tap to enable."
+                                EventAlerts.CHANNEL_DISABLED -> "Task and approval alerts are off. Tap to enable."
+                                EventAlerts.SILENT -> "Silent alerts. Tap to change."
+                                EventAlerts.ENABLED -> "On · Completions, questions and approvals"
                             }) { runCatching { context.startActivity(context.eventSettingsIntent(alerts)) } }
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Autorenew, "后台收消息", when {
+                            SettingsEntry(Icons.Default.Autorenew, "Background messages", when {
                                 showPowerGuide && !batteryOptimized -> POWER_GUIDE
-                                backgroundRestricted -> "系统限制了后台运行，请在耗电管理中允许后台行为"
-                                batteryOptimized -> "电池优化可能延迟提醒，点此检查后台运行权限"
-                                else -> "已免电池优化 · 若仍有延迟，请检查自启动和后台行为"
+                                backgroundRestricted -> "Allow background activity in battery settings."
+                                batteryOptimized -> "Battery optimisation may delay alerts. Tap to review."
+                                else -> "Battery optimisation is off. Check auto-start and background activity if alerts are delayed."
                             }) {
                                 val app = Uri.parse("package:${context.packageName}")
                                 val details = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
@@ -279,30 +279,30 @@ internal fun AppSettingsScreen(
                                 }.onFailure { runCatching { context.startActivity(details) } }
                             }
                             SettingsDivider()
-                            SettingsSwitch(Icons.Default.Speed, "轻量模式",
-                                if (lightMode) "已开启 · 命令、工具输出和截图留在电脑上，点开时再取回" else "未开启 · 执行过程连同截图全部同步",
+                            SettingsSwitch(Icons.Default.Speed, "Data saver",
+                                if (lightMode) "On · Retrieve commands, tool output and screenshots on demand." else "Off · Sync all activity and screenshots.",
                                 lightMode, lightModeChanged)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.DoneAll, "全部标记为已读", "清除当前任务的未读标记", markAllRead)
+                            SettingsEntry(Icons.Default.DoneAll, "Mark all as read", "Clear unread indicators for current tasks", markAllRead)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Folder, "电脑取回的文件", "查看、保存或删除手机上的取回文件", fetchedFiles)
-                            if (piSettings != null) { SettingsDivider(); SettingsEntry(Icons.Default.Settings, "Pi 设置", "中转服务商、接口地址与模型", piSettings) }
+                            SettingsEntry(Icons.Default.Folder, "Files from PC", "View, save or remove downloaded files on your phone", fetchedFiles)
+                            if (piSettings != null) { SettingsDivider(); SettingsEntry(Icons.Default.Settings, "Pi settings", "Provider, endpoint and model", piSettings) }
                         }
-                        SettingsGroup("关于与支持") {
-                            SettingsEntry(Icons.Default.Feedback, "问题反馈", "提交问题或建议，可附上图片") { feedbackOpen = true }
+                        SettingsGroup("About and support") {
+                            SettingsEntry(Icons.Default.Feedback, "Feedback", "Report a problem or suggestion with optional images") { feedbackOpen = true }
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.SystemUpdate, "检查更新", "当前版本 ${BuildConfig.VERSION_NAME}", update)
+                            SettingsEntry(Icons.Default.SystemUpdate, "Check for updates", "Version ${BuildConfig.VERSION_NAME}", update)
                             SettingsDivider()
-                            SettingsSwitch(Icons.Default.Autorenew, "后台下载更新",
-                                if (autoDownloadUpdates) "已开启 · 收到新版本后静默后台下载，不弹下载界面，下好后再提醒你安装" else "未开启 · 发现新版本时只提醒，打开后再下载",
+                            SettingsSwitch(Icons.Default.Autorenew, "Download updates in background",
+                                if (autoDownloadUpdates) "On · Download silently and notify me before installing." else "Off · Notify me before downloading.",
                                 autoDownloadUpdates, autoDownloadUpdatesChanged)
                             SettingsDivider()
-                            SettingsEntry(Icons.Default.Settings, "隐私、协议与支持", "协议、数据权利与连接帮助", legal)
+                            SettingsEntry(Icons.Default.Settings, "Privacy, terms and support", "Terms, data rights and connection help", legal)
                         }
                         TextButton(logout, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                             Icon(Icons.Default.Logout, null, tint = MaterialTheme.colorScheme.error)
                             Spacer(Modifier.width(8.dp))
-                            Text("退出登录", color = MaterialTheme.colorScheme.error)
+                            Text("Sign out", color = MaterialTheme.colorScheme.error)
                         }
                         Spacer(Modifier.height(8.dp))
                     }
@@ -351,15 +351,15 @@ private fun SettingsSwitch(icon: ImageVector, title: String, subtitle: String, c
 }
 
 internal fun computerScreenSettingText(state: ComputerScreenState?, online: Boolean): String = when {
-    !online -> "电脑未连接，连接后可以设置"
-    state == null -> "等待电脑报告屏幕状态"
-    !state.supported -> "当前电脑暂不支持此功能"
-    state.wakeError -> "电脑未能应用设置，请检查电脑连接"
-    state.locked == null -> "电脑锁屏状态暂不可用，正在重新检测"
-    state.keepAwake && state.wakeActive == true -> "已开启 · 防止自动熄屏和休眠，系统仍可锁屏"
-    state.keepAwake -> "正在开启，等待电脑确认"
-    state.wakeActive == true -> "正在关闭，等待电脑确认"
-    else -> "未开启 · 开启后防止电脑自动熄屏和休眠"
+    !online -> "PC offline. Connect to change this setting."
+    state == null -> "Waiting for PC screen status"
+    !state.supported -> "This PC does not support this feature."
+    state.wakeError -> "Could not apply the setting. Check the PC connection."
+    state.locked == null -> "Checking whether the PC is locked…"
+    state.keepAwake && state.wakeActive == true -> "On · Keeps the display awake. Windows can still lock."
+    state.keepAwake -> "Turning on. Waiting for PC confirmation."
+    state.wakeActive == true -> "Turning off. Waiting for PC confirmation."
+    else -> "Off · Turn on to prevent display timeout and sleep."
 }
 
 @Composable
@@ -378,10 +378,10 @@ private fun SettingsEntry(icon: ImageVector, title: String, subtitle: String, ac
 
 /** What the terminal quota option does, as the settings row's second line. */
 internal fun claudeStatuslineSummary(state: ClaudeStatuslineState): String = when {
-    state.error != null -> "无法修改电脑上的 Claude Code 设置：${state.error}"
-    state.enabled && state.chained -> "已开启 · 终端里每聊一轮就更新额度，原来的状态栏照常显示"
-    state.enabled -> "已开启 · 终端里每聊一轮就更新额度"
-    else -> "未开启 · 只对终端里的 Claude Code 生效；桌面端约 15 分钟更新一次"
+    state.error != null -> "Could not update Claude Code settings. ${state.error}"
+    state.enabled && state.chained -> "On · Update usage after each terminal turn and keep the current status bar."
+    state.enabled -> "On · Update usage after each terminal turn."
+    else -> "Off · This affects terminal sessions only. The desktop app refreshes about every 15 minutes."
 }
 
 /** This month's traffic through the official server, and what happens at the limit. */
@@ -389,12 +389,12 @@ internal fun claudeStatuslineSummary(state: ClaudeStatuslineState): String = whe
 private fun TrafficCard(traffic: TrafficUsage, member: Boolean) {
     // The quota month is a Beijing-time calendar month: format the reset in
     // that zone, or a phone set to UTC shows the 30th instead of the 1st.
-    val resets = java.text.SimpleDateFormat("M 月 d 日", java.util.Locale.CHINA)
+    val resets = java.text.SimpleDateFormat("d MMM", java.util.Locale.UK)
         .apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Shanghai") }.format(java.util.Date(traffic.resetsAt))
     Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("本月流量", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(if (member || !traffic.free) "已用 ${formatTraffic(traffic.usedBytes)}" else "${formatTraffic(traffic.usedBytes)} / ${formatTraffic(traffic.limitBytes)}",
+            Text("Monthly data", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(if (member || !traffic.free) "${formatTraffic(traffic.usedBytes)} used" else "${formatTraffic(traffic.usedBytes)} / ${formatTraffic(traffic.limitBytes)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (!member && traffic.exhausted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }
@@ -405,10 +405,10 @@ private fun TrafficCard(traffic: TrafficUsage, member: Boolean) {
 }
 
 internal fun trafficExplanation(traffic: TrafficUsage, hasUnlimitedAccess: Boolean, resets: String): String = when {
-    hasUnlimitedAccess -> "只统计经官方服务器的数据，直连和自建服务器不计。"
-    traffic.exhausted -> "本月免费流量已用完，远程操作已暂停，$resets 恢复。直连和自建服务器不受影响。"
-    else -> "官方服务器每月免费 ${formatTraffic(traffic.limitBytes)}，$resets 重新计算；直连和自建服务器不计流量。"
+    hasUnlimitedAccess -> "Only traffic through the khLink relay counts. Direct and self-hosted connections are excluded."
+    traffic.exhausted -> "Free data used up. Remote actions resume on $resets. Direct and self-hosted connections are unaffected."
+    else -> "Relay allowance of ${formatTraffic(traffic.limitBytes)} per month. Resets on $resets. Direct and self-hosted traffic is excluded."
 }
 
 internal const val SKY_CAPTURE_SUMMARY =
-    "默认关闭。打开后，手机录屏、截图和投屏能拍到共享的电脑屏幕，录完建议关掉。"
+    "Off by default. When enabled, screenshots, recordings and casting can include your shared PC screen. Turn it off when finished."

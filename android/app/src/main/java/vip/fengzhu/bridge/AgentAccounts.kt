@@ -2,7 +2,7 @@ package vip.fengzhu.bridge
 
 import org.json.JSONObject
 
-internal const val CLAUDE_REMOTE_NOTICE = "khLink 通过遥控你电脑上已登录的官方 Claude 工作，使用的是你自己的 Claude 账号和额度。Anthropic 对第三方工具配合订阅账号使用有条款限制，存在账号被限制的可能，请自行判断是否使用。khLink 不读取、不传输你的登录信息。"
+internal const val CLAUDE_REMOTE_NOTICE = "khLink controls the official Claude app signed in on your PC. This uses your Claude account and allowance. Anthropic restricts how third-party tools can use subscriptions. Your account could be restricted. Decide whether you want to proceed. khLink does not read or transmit your sign-in details."
 // Claude Desktop account switching stays disabled. The homepage quota card
 // independently reads existing official observations after remote-use consent.
 internal const val CLAUDE_ACCOUNT_SWITCH_ENABLED = false
@@ -32,7 +32,7 @@ internal fun parseAgentAccounts(value: JSONObject): AgentAccountsState? {
     val profiles = (0 until (rows?.length() ?: 0)).mapNotNull { i ->
         val p = rows?.optJSONObject(i) ?: return@mapNotNull null
         val id = p.safeAccountId("id") ?: return@mapNotNull null
-        val name = p.optString("name").take(32).takeIf { it.isNotBlank() && !it.contains(Regex("[@\\\\/]|[A-Za-z]:")) } ?: "账号 ${i + 1}"
+        val name = p.optString("name").take(32).takeIf { it.isNotBlank() && !it.contains(Regex("[@\\\\/]|[A-Za-z]:")) } ?: "Account ${i + 1}"
         val quota = p.optJSONObject("quota")
         AgentAccountProfile(id, name, p.optBoolean("active"), p.optBoolean("running"), parseAccountWindow(quota?.optJSONObject("fiveHour")), parseAccountWindow(quota?.optJSONObject("week")))
     }

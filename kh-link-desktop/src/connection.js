@@ -15,8 +15,8 @@
     const waitingForKey = !direct && authenticated && !online && state?.awaitingSharedKey === true;
     return { direct, authenticated, fresh, running, online, loginRequired, waitingForKey,
       age: at > 0 ? Math.max(0, Math.floor((now - at) / 1000)) : null,
-      title: direct ? (online ? '手机已直连' : '直连未连接') : online ? (authenticated ? '账户连接正常' : '后台连接正常') : loginRequired ? '请登录账户' : waitingForKey ? '等待另一台电脑交出密钥' : '账户连接未建立',
-      action: direct ? (online ? '查看直连' : '配对手机') : loginRequired ? '登录账户' : '重新连接',
+      title: direct ? (online ? 'Phone paired' : 'Phone disconnected') : online ? (authenticated ? 'Connected via account' : 'Background service online') : loginRequired ? 'Connect your phone' : waitingForKey ? 'Waiting for the key from another PC' : 'Account disconnected',
+      action: direct ? (online ? 'View pairing' : 'Pair phone') : loginRequired ? 'Sign in' : 'Reconnect',
     };
   }
   root.KhConnection = { view };

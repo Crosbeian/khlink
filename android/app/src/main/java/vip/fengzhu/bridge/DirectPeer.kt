@@ -91,7 +91,7 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
             }
         }
         factory = PeerConnectionFactory.builder().createPeerConnectionFactory()
-        scope.launch { for (raw in incoming) runCatching { accept(raw) }.onFailure { failed(it.message ?: "直连数据无效") } }
+        scope.launch { for (raw in incoming) runCatching { accept(raw) }.onFailure { failed(it.message ?: "Invalid direct connection data.") } }
         scope.launch {
             for (signal in wake) {
                 while (!closed) {
@@ -114,14 +114,14 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                                 runCatching { current.send(DataChannel.Buffer(ByteBuffer.wrap(raw.toByteArray()), false)) }.getOrDefault(false)
                         }
                     }
-                    if (!sent) { if (!closed) failed("直连发送失败，请重新扫码"); break }
+                    if (!sent) { if (!closed) failed("Could not send data. Scan the code again."); break }
                 }
             }
         }
     }
 
     suspend fun answer(offer: JSONObject): String {
-        if (!disposeGate.tryEnterAnswer()) throw CancellationException("直连已关闭")
+        if (!disposeGate.tryEnterAnswer()) throw CancellationException("Direct connection closed.")
         try {
             return withTimeout(35_000) {
                 // ICE consent checks must keep running when the screen/app is backgrounded.
@@ -180,9 +180,9 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                                 }
                             }
                             override fun onMessage(buffer: DataChannel.Buffer?) {
-                                if (buffer == null || buffer.data.remaining() > 16 * 1024) { failed("无效的直连数据帧"); return }
+                                if (buffer == null || buffer.data.remaining() > 16 * 1024) { failed("Invalid direct connection frame."); return }
                                 val bytes = ByteArray(buffer.data.remaining()); buffer.data.get(bytes)
-                                if (incoming.trySend(String(bytes, Charsets.UTF_8)).isFailure) failed("直连接收队列已满，请重新连接")
+                                if (incoming.trySend(String(bytes, Charsets.UTF_8)).isFailure) failed("Receive queue full. Reconnect.")
                             }
                         })
                         val isOpen = synchronized(channelLock) {
@@ -199,12 +199,12 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                     }
                 }
                 val connection = synchronized(channelLock) {
-                    if (closed) throw CancellationException("直连已关闭")
-                    val created = factory.createPeerConnection(config, observer) ?: error("无法创建直连通道")
+                    if (closed) throw CancellationException("Direct connection closed.")
+                    val created = factory.createPeerConnection(config, observer) ?: error("Could not create a direct channel.")
                     if (closed) {
                         runCatching { created.close() }
                         runCatching { created.dispose() }
-                        throw CancellationException("直连已关闭")
+                        throw CancellationException("Direct connection closed.")
                     }
                     peer = created
                     created
@@ -215,7 +215,7 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                         if (closed) false else { activeContinuations.add(continuation); true }
                     }
                     if (!registered) {
-                        continuation.cancel(CancellationException("直连已关闭"))
+                        continuation.cancel(CancellationException("Direct connection closed."))
                         return@suspendCancellableCoroutine
                     }
                     continuation.invokeOnCancellation {
@@ -225,12 +225,12 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                         override fun onCreateSuccess(value: SessionDescription?) {
                             synchronized(channelLock) { activeContinuations.remove(continuation) }
                             if (continuation.isActive) {
-                                if (value != null) continuation.resume(value) else continuation.resumeWithException(IllegalStateException("未返回连接信息"))
+                                if (value != null) continuation.resume(value) else continuation.resumeWithException(IllegalStateException("No connection details received."))
                             }
                         }
                         override fun onCreateFailure(error: String?) {
                             synchronized(channelLock) { activeContinuations.remove(continuation) }
-                            if (continuation.isActive) continuation.resumeWithException(IllegalStateException(error ?: "无法生成确认码"))
+                            if (continuation.isActive) continuation.resumeWithException(IllegalStateException(error ?: "Could not generate a confirmation code."))
                         }
                         override fun onSetSuccess() {}
                         override fun onSetFailure(error: String?) {}
@@ -238,8 +238,8 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
                 }
                 setDescription(connection, answer, true)
                 gathering.await()
-                if (closed) throw CancellationException("直连已关闭")
-                connection.localDescription?.description ?: error("无法读取确认信息")
+                if (closed) throw CancellationException("Direct connection closed.")
+                connection.localDescription?.description ?: error("Could not read connection confirmation.")
             }
         } finally {
             if (disposeGate.exitAnswer()) {
@@ -253,7 +253,7 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
             if (closed) false else { activeContinuations.add(continuation); true }
         }
         if (!registered) {
-            continuation.cancel(CancellationException("直连已关闭"))
+            continuation.cancel(CancellationException("Direct connection closed."))
             return@suspendCancellableCoroutine
         }
         continuation.invokeOnCancellation {
@@ -266,7 +266,7 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
             }
             override fun onSetFailure(error: String?) {
                 synchronized(channelLock) { activeContinuations.remove(continuation) }
-                if (continuation.isActive) continuation.resumeWithException(IllegalStateException(error ?: "无法建立直连"))
+                if (continuation.isActive) continuation.resumeWithException(IllegalStateException(error ?: "Could not connect directly."))
             }
             override fun onCreateSuccess(value: SessionDescription?) {}
             override fun onCreateFailure(error: String?) {}
@@ -295,12 +295,12 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
         val packet = JSONObject(raw)
         if (packet.optString("type") != "chunk") { receive(raw); return }
         val id = packet.getString("id"); val index = packet.getInt("index"); val total = packet.getInt("total"); val data = packet.getString("data")
-        require(id.matches(Regex("[a-fA-F0-9-]{36}")) && total in 2..1024 && index in 0 until total && data.length <= 11000) { "无效的直连分片" }
+        require(id.matches(Regex("[a-fA-F0-9-]{36}")) && total in 2..1024 && index in 0 until total && data.length <= 11000) { "Invalid data fragment." }
         assemblies.entries.removeAll { System.currentTimeMillis() - it.value.at > 30000 }
         val entry = assemblies[id] ?: run { require(index == 0 && assemblies.size < 4); Assembly(total, System.currentTimeMillis()).also { assemblies[id] = it } }
-        require(entry.total == total && entry.next == index) { "直连分片顺序错误" }
+        require(entry.total == total && entry.next == index) { "Data fragments arrived out of order." }
         val bytes = Base64.decode(data, Base64.NO_WRAP)
-        require(bytes.size <= 8192 && entry.bytes.size() + bytes.size <= 8 * 1024 * 1024) { "直连消息过大" }
+        require(bytes.size <= 8192 && entry.bytes.size() + bytes.size <= 8 * 1024 * 1024) { "Direct message too large." }
         entry.bytes.write(bytes); entry.next++; entry.at = System.currentTimeMillis()
         if (entry.next == total) { assemblies.remove(id); receive(entry.bytes.toString("UTF-8")) }
     }
@@ -328,13 +328,13 @@ internal class DirectPeer(context: Context, private val receive: (String) -> Uni
         val pending = synchronized(channelLock) {
             activeContinuations.toList().also { activeContinuations.clear() }
         }
-        pending.forEach { it.cancel(CancellationException("直连已关闭")) }
+        pending.forEach { it.cancel(CancellationException("Direct connection closed.")) }
         synchronized(wakeLock) { if (wakeLock.isHeld) wakeLock.release() }
         scheduleNativeDispose()
     }
     companion object {
-        const val ICE_FAILED = "当前网络无法穿透，请换用同一 Wi-Fi／热点或服务器模式"
-        const val CHANNEL_CLOSED = "直连已断开，请重新扫描电脑二维码"
+        const val ICE_FAILED = "Direct connection unavailable. Try the same Wi-Fi, a shared hotspot or server mode."
+        const val CHANNEL_CLOSED = "Direct connection lost. Scan the PC QR code again."
         @Volatile private var initialized = false
     }
 }

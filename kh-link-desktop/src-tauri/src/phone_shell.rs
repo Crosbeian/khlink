@@ -35,7 +35,7 @@ struct Settings {
 }
 
 fn home() -> Result<PathBuf, String> {
-    let base = dirs::config_dir().ok_or_else(|| "无法定位用户配置目录".to_string())?;
+    let base = dirs::config_dir().ok_or_else(|| "Could not locate the settings folder".to_string())?;
     Ok(base.join("FengzhuAgentBridge"))
 }
 
@@ -56,8 +56,8 @@ fn read_settings(dir: &PathBuf) -> Settings {
 fn write_json(path: PathBuf, value: &impl Serialize) -> Result<(), String> {
     let text = serde_json::to_string_pretty(value).map_err(|e| e.to_string())?;
     let temp = path.with_extension(format!("json.{}.tmp", std::process::id()));
-    fs::write(&temp, text).map_err(|e| format!("无法保存手机命令行设置：{e}"))?;
-    fs::rename(&temp, &path).map_err(|e| format!("无法保存手机命令行设置：{e}"))
+    fs::write(&temp, text).map_err(|e| format!("Could not save phone terminal settings. {e}"))?;
+    fs::rename(&temp, &path).map_err(|e| format!("Could not save phone terminal settings. {e}"))
 }
 
 fn read_requests(dir: &PathBuf) -> Vec<Phone> {
@@ -70,7 +70,7 @@ fn read_requests(dir: &PathBuf) -> Vec<Phone> {
 fn clean_id(id: &str) -> Result<String, String> {
     let id = id.trim();
     if id.is_empty() || id.len() > 100 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("手机标识无效".into());
+        return Err("Invalid phone ID".into());
     }
     Ok(id.to_string())
 }

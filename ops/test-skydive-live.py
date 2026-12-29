@@ -89,7 +89,7 @@ def preview(serial, port):
 
     def field():
         box, = [n for n in nodes if n.get("class") == "android.widget.EditText"]
-        if not find("扫码申请共享") or box.get("password") != "true":
+        if not find("Scan to share") or box.get("password") != "true":
             raise RuntimeError("Expected the temporary connection code field")
         return box
 
@@ -98,12 +98,12 @@ def preview(serial, port):
             raise RuntimeError("Unexpected Skydive page, stopping")
 
     nodes = read()
-    require("Skydive", "远程桌面已断开", "重新连接当前电脑")
-    if find("其他连接方式"):
-        tap("其他连接方式")
-    if find("输入直连码"):
-        tap("输入直连码")
-    if not find("申请共享屏幕"):
+    require("Skydive", "Desktop disconnected", "Reconnect to PC")
+    if find("Other ways to connect"):
+        tap("Other ways to connect")
+    if find("Enter code"):
+        tap("Enter code")
+    if not find("Share screen"):
         guard()
         bounds = max((list(map(int, re.findall(r"\d+", n.get("bounds")))) for n in nodes),
                      key=lambda a: (a[2]-a[0])*(a[3]-a[1]))
@@ -112,7 +112,7 @@ def preview(serial, port):
             str((x+r)//2), str(y+(b-y)//3), "360")
         time.sleep(.6)
         nodes = read()
-    require("扫码申请共享", "申请共享屏幕")
+    require("Scan to share", "Share screen")
     if field().get("text"):
         raise RuntimeError("Refusing to replace an existing code")
     tap(field())
@@ -151,21 +151,21 @@ def preview(serial, port):
             nodes = read()
             if len(field().get("text", "")) != len(offer):
                 raise RuntimeError("Incomplete fixture code")
-            tap("申请共享屏幕")
+            tap("Share screen")
             for _ in range(5):
-                if find("Skydive test") and find("断开共享"):
+                if find("Skydive test") and find("Stop sharing"):
                     break
                 nodes = read()
-            require("Skydive test", "断开共享")
-            tap("最小化远程桌面")
+            require("Skydive test", "Stop sharing")
+            tap("Minimise remote desktop")
             time.sleep(2)
             nodes = read()
-            tap("恢复 Skydive 远程桌面" if find("恢复 Skydive 远程桌面") else "Skydive 远程桌面")
-            require("Skydive test", "断开共享")
-            tap("断开共享")
-            require("远程桌面已断开", "重新连接当前电脑")
-            if find("收起其他连接方式"):
-                tap("收起其他连接方式")
+            tap("Restore Skydive remote desktop" if find("Restore Skydive remote desktop") else "Skydive remote desktop")
+            require("Skydive test", "Stop sharing")
+            tap("Stop sharing")
+            require("Desktop disconnected", "Reconnect to PC")
+            if find("Hide connection options"):
+                tap("Hide connection options")
             code = peer.wait(timeout=15)
             counts = {}
             while (line := lines.get(timeout=3)) is not None:

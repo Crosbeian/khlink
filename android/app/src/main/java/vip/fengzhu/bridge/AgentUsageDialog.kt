@@ -89,17 +89,17 @@ internal fun AgentUsageDialog(
         Surface(Modifier.fillMaxSize(), color = palette.paper) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(dismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = palette.ink) }
+                    IconButton(dismiss) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = palette.ink) }
                     Column(Modifier.weight(1f)) {
-                        Text("对话 Token 用量", color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("${homeTabLabel(backend, 6)} · 当前电脑", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                        Text("Token usage", color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text("${homeTabLabel(backend, 6)} · Current PC", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                     }
                     if (openFullDashboard != null) {
                         TextButton(openFullDashboard) {
-                            Text("全机总览", color = palette.accent, fontWeight = FontWeight.SemiBold)
+                            Text("PC overview", color = palette.accent, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    IconButton({ vm.loadAgentUsage(backend) }) { Icon(Icons.Default.Refresh, "刷新用量", tint = palette.ink) }
+                    IconButton({ vm.loadAgentUsage(backend) }) { Icon(Icons.Default.Refresh, "Refresh usage", tint = palette.ink) }
                 }
                 HorizontalDivider(color = palette.divider)
                 LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -129,32 +129,32 @@ internal fun AgentUsageDialog(
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(if (partial) "已记录" else "Token 总量", color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                                    Text(if (partial) "Recorded" else "Total tokens", color = palette.muted, style = MaterialTheme.typography.labelMedium)
                                     Text(if (slices.isEmpty() || (partial && total == 0L)) "—" else formatTokenDisplay(total, unit), color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text("${slices.count { it.amount.total > 0 }} 个对话", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                                    Text("Chats · ${slices.count { it.amount.total > 0 }}", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                             Spacer(Modifier.height(18.dp))
-                            Text("统计当前电脑未归档的对话，按手机本地时间划分。", color = palette.muted,
+                            Text("Includes unarchived chats on this PC, grouped by your phone’s local time.", color = palette.muted,
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                            if (backend == "claude") Text("Claude 用量不含子代理。", color = palette.muted, style = MaterialTheme.typography.bodySmall)
-                            if (backend == "hermes" && period != AgentUsagePeriod.ALL) Text("跨时间范围的 Hermes 会话缺少逐次记录，显示为部分数据。", color = palette.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                            if (partial && threads.isNotEmpty()) Text("部分对话缺少完整记录，图表占比按已记录数据计算。", color = palette.warm,
+                            if (backend == "claude") Text("Claude usage excludes subagents.", color = palette.muted, style = MaterialTheme.typography.bodySmall)
+                            if (backend == "hermes" && period != AgentUsagePeriod.ALL) Text("Hermes chats spanning multiple periods may lack individual records. Usage is partial.", color = palette.muted, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                            if (partial && threads.isNotEmpty()) Text("Some chats have missing records. Percentages use the available data.", color = palette.warm,
                                 style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
                             current?.reason?.let { Text(it, color = palette.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp), textAlign = TextAlign.Center) }
                             if (current?.loading == true) Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = palette.accent)
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (threads.isEmpty()) "正在同步对话…" else "正在读取 $completed / ${threads.size} 个对话", color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                                Text(if (threads.isEmpty()) "Syncing chats…" else "Reading chat $completed of ${threads.size}", color = palette.muted, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
                     if (current != null && !current.loading && slices.none { it.amount.total > 0 }) item {
-                        Text(if (partial) "这一时段的记录不完整，暂无法计算占比" else "这个时间范围没有已记录的用量",
+                        Text(if (partial) "Too few records in this period to calculate percentages." else "No usage recorded for this period.",
                             Modifier.fillMaxWidth().padding(20.dp), color = palette.muted, textAlign = TextAlign.Center)
                     }
                     if (slices.isNotEmpty() || (unknownThreads.isNotEmpty() && current?.loading == false)) item {
-                        Text("对话明细", Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
+                        Text("Usage by chat", Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp),
                             color = palette.ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     }
                     itemsIndexed(slices, key = { _, item -> item.thread.id }) { index, item ->
@@ -162,8 +162,8 @@ internal fun AgentUsageDialog(
                             Box(Modifier.size(10.dp).background(if (index < colors.size) colors[index] else palette.muted.copy(alpha = 0.55f), CircleShape))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(item.thread.title.ifBlank { "未命名对话" }, color = palette.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (item.amount.partial) Text("部分记录", color = palette.warm, style = MaterialTheme.typography.labelSmall)
+                                Text(item.thread.title.ifBlank { "Untitled chat" }, color = palette.ink, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (item.amount.partial) Text("Partial", color = palette.warm, style = MaterialTheme.typography.labelSmall)
                             }
                             Spacer(Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.End) {
@@ -177,9 +177,9 @@ internal fun AgentUsageDialog(
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(10.dp).background(palette.muted.copy(alpha = 0.35f), CircleShape))
                             Spacer(Modifier.width(10.dp))
-                            Text(thread.title.ifBlank { "未命名对话" }, Modifier.weight(1f), color = palette.ink,
+                            Text(thread.title.ifBlank { "Untitled chat" }, Modifier.weight(1f), color = palette.ink,
                                 style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("暂无数据", color = palette.muted, style = MaterialTheme.typography.labelSmall)
+                            Text("No data", color = palette.muted, style = MaterialTheme.typography.labelSmall)
                         }
                         HorizontalDivider(Modifier.padding(start = 40.dp, end = 20.dp), color = palette.divider.copy(alpha = 0.5f))
                     }
@@ -197,4 +197,4 @@ internal fun formatAgentUsagePercent(fraction: Double): String = when {
 }
 
 internal fun formatAgentUsageAmount(amount: AgentUsageAmount, unit: TokenDisplayUnit): String =
-    if (amount.partial && amount.total == 0L) "暂无法统计" else formatTokenDisplay(amount.total, unit)
+    if (amount.partial && amount.total == 0L) "Unavailable" else formatTokenDisplay(amount.total, unit)

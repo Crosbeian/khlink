@@ -52,8 +52,8 @@
       $('nav-' + name)?.setAttribute('aria-current', name === page ? 'page' : 'false');
     }
     document.body.dataset.page = page;
-    $('page-title').textContent = ({workbench:'聚合对话',claude:'Claude 切换',codex:'Codex 切换',remote:'手机远程控制',usage:'Token 用量',settings:'设置'})[page];
-    $('page-group').textContent = page === 'claude' || page === 'codex' ? '账号切换' : '工作区';
+    $('page-title').textContent = ({workbench:'Chats',claude:'Claude accounts',codex:'Codex accounts',remote:'Phone control',usage:'Token usage',settings:'Settings'})[page];
+    $('page-group').textContent = page === 'claude' || page === 'codex' ? 'Switch account' : 'Workspace';
     $('nav-accounts').classList.toggle('group-selected', page === 'claude' || page === 'codex');
     if (page === 'claude' || page === 'codex') { $('account-navigation').classList.remove('hidden'); $('nav-accounts').setAttribute('aria-expanded','true'); }
     if (page === 'claude') refresh();
@@ -222,7 +222,7 @@
     $('nav-claude').addEventListener('click', () => { if (claudeAccountSwitchEnabled()) navigate('claude'); });
     $('nav-codex').addEventListener('click', () => navigate('codex'));
     $('nav-accounts').addEventListener('click', () => {
-      if (!accountSwitchEnabled()) { root.toast?.('账号切换功能开发完善中，暂未开放'); return; }
+      if (!accountSwitchEnabled()) { root.toast?.('Account switching is not available yet.'); return; }
       const collapsed = $('account-navigation').classList.toggle('hidden'); $('nav-accounts').setAttribute('aria-expanded', String(!collapsed)); });
     $('claude-refresh').addEventListener('click', () => { feedback=null; return refresh(); });
     const closeAdd = () => { if (!creating && !$('claude-add-dialog').classList.contains('hidden')) { $('claude-add-dialog').classList.add('hidden'); $('claude-add').focus(); } };

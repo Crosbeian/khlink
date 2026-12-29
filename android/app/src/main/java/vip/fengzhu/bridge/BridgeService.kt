@@ -25,7 +25,7 @@ class BridgeService : Service() {
         super.onCreate()
         val manager = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL_CONNECTION, "连接状态", NotificationManager.IMPORTANCE_LOW))
+            manager.createNotificationChannel(NotificationChannel(CHANNEL_CONNECTION, "Connection status", NotificationManager.IMPORTANCE_LOW))
         }
         // The ongoing notification a foreground service must show: one steady
         // line, changed only to say the computer is offline and back (silently).
@@ -55,7 +55,7 @@ class BridgeService : Service() {
                     Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_EVENTS)?.importance == NotificationManager.IMPORTANCE_NONE) {
                     throw IllegalStateException("notifications disabled")
                 }
-                manager.notify(tag, id, notification("电脑已锁屏", "$name 已锁屏，部分桌面操作需要解锁后才能使用", false, CHANNEL_EVENTS))
+                manager.notify(tag, id, notification("PC locked", "$name is locked. Some desktop actions require you to unlock the PC.", false, CHANNEL_EVENTS))
             }
             else manager.cancel(tag, id)
         }
@@ -109,14 +109,14 @@ class BridgeService : Service() {
                             lastNotifiedUpdate = key
                             val summary = update.noteGroups.firstOrNull()?.notes?.firstOrNull()
                                 ?: update.notes.firstOrNull()
-                                ?: "点按查看更新内容并安装"
-                            manager.notify(1201, notification("新版本 ${update.versionName} 已就绪，可安装", summary, false, CHANNEL_EVENTS))
+                                ?: "Tap to review and install the update"
+                            manager.notify(1201, notification("Version ${update.versionName} is ready to install", summary, false, CHANNEL_EVENTS))
                         }
                     } else {
                         val key = update.versionCode to false
                         if (lastNotifiedUpdate != key) {
                             lastNotifiedUpdate = key
-                            manager.notify(1201, notification("发现新版本 ${update.versionName}", update.notes.firstOrNull() ?: "点按打开 khLink 下载更新", false, CHANNEL_EVENTS))
+                            manager.notify(1201, notification("Version ${update.versionName} available", update.notes.firstOrNull() ?: "Tap to open khLink and download the update", false, CHANNEL_EVENTS))
                         }
                     }
                 }
@@ -163,8 +163,8 @@ class BridgeService : Service() {
             .setSilent(channel == CHANNEL_CONNECTION).setOnlyAlertOnce(channel == CHANNEL_CONNECTION).setShowWhen(channel != CHANNEL_CONNECTION)
             .setPriority(if (approval) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT).apply {
                 if (approval) {
-                    addAction(0, "拒绝", approvalIntent(false, request))
-                    addAction(0, "允许", approvalIntent(true, request))
+                    addAction(0, "Deny", approvalIntent(false, request))
+                    addAction(0, "Allow", approvalIntent(true, request))
                 }
             }.build()
 

@@ -19,7 +19,7 @@ internal object DirectQr {
     internal fun unbase32(text: String): ByteArray {
         val out = ByteArrayOutputStream(); var value = 0; var bits = 0
         for (char in text) {
-            val index = ALPHABET.indexOf(char); require(index >= 0) { "无效的直连二维码" }
+            val index = ALPHABET.indexOf(char); require(index >= 0) { "Invalid direct QR code." }
             value = (value shl 5) or index; bits += 5
             if (bits >= 8) { out.write((value ushr (bits - 8)) and 255); bits -= 8 }
         }
@@ -42,15 +42,15 @@ internal object DirectQr {
 
     /** A compact (v3) QR: the offer's fields packed in base32, returned in the v2 offer's shape. */
     internal fun decodeCompact(payload: String): JSONObject {
-        require(payload.length <= 1200) { "无效的直连二维码" }
+        require(payload.length <= 1200) { "Invalid direct QR code." }
         val bytes = unbase32(payload.removePrefix(COMPACT_PREFIX)); var at = 0
-        fun take(count: Int): ByteArray { require(at + count <= bytes.size) { "直连二维码不完整" }; return bytes.copyOfRange(at, at + count).also { at += count } }
+        fun take(count: Int): ByteArray { require(at + count <= bytes.size) { "Incomplete direct QR code." }; return bytes.copyOfRange(at, at + count).also { at += count } }
         fun u8() = take(1)[0].toInt() and 255
         fun u16() = take(2).let { ((it[0].toInt() and 255) shl 8) or (it[1].toInt() and 255) }
         fun hex(value: ByteArray) = value.joinToString("") { "%02x".format(it) }
         fun uuid(value: ByteArray) = hex(value).replace(Regex("^(.{8})(.{4})(.{4})(.{4})(.{12})$"), "$1-$2-$3-$4-$5")
         fun ip() = take(4).joinToString(".") { (it.toInt() and 255).toString() }
-        require(u8() == 3) { "请更新手机端后重新扫码" }
+        require(u8() == 3) { "Update the phone app and scan again." }
         val flags = u8()
         val id = uuid(take(16)); val pcId = uuid(take(16)) + if (flags and 2 != 0) ".connector" else ""
         val key = CryptoStore.b64(take(32))
@@ -62,7 +62,7 @@ internal object DirectQr {
         repeat(u8()) { val host = ip(); endpoints.put(JSONObject().put("host", host).put("port", u16())) }
         val pcName = String(take(u8()), Charsets.UTF_8).trimEnd('�')
         // The cross-network tunnel: the xxx of xxx.trycloudflare.com.
-        val tunnel = if (flags and 4 != 0) String(take(u8()), Charsets.US_ASCII).also { require(validDirectTunnel(it)) { "无效的跨网络通道地址" } } else null
+        val tunnel = if (flags and 4 != 0) String(take(u8()), Charsets.US_ASCII).also { require(validDirectTunnel(it)) { "Invalid tunnel address." } } else null
         val value = JSONObject().put("v", 2).put("id", id).put("expiresAt", expiresAt).put("pcId", pcId).put("pcName", pcName)
             .put("key", key).put("stun", flags and 1 != 0)
             .put("signaling", JSONObject().put("v", 1).put("transport", "udp").put("endpoints", endpoints))
@@ -76,35 +76,35 @@ internal object DirectQr {
         if (payload.startsWith(COMPACT_PREFIX)) {
             val value = decodeCompact(payload)
             validateOffer(value)
-            require(CryptoStore.unb64(value.getString("key")).size == 32) { "无效的连接密钥" }
+            require(CryptoStore.unb64(value.getString("key")).size == 32) { "Invalid connection key." }
             return value
         }
-        require(payload.length <= 3000) { "无效的直连二维码" }
+        require(payload.length <= 3000) { "Invalid direct QR code." }
         val uri = Uri.parse(payload)
-        require(uri.scheme == "khlink" && uri.host == "direct" && uri.path == "/offer") { "这不是电脑直连码" }
-        val data = uri.getQueryParameter("data") ?: error("二维码缺少连接信息")
-        require(data.matches(Regex("[A-Za-z0-9_-]+"))) { "无效的连接信息" }
+        require(uri.scheme == "khlink" && uri.host == "direct" && uri.path == "/offer") { "This is not a PC direct connection code." }
+        val data = uri.getQueryParameter("data") ?: error("No connection details in this QR code.")
+        require(data.matches(Regex("[A-Za-z0-9_-]+"))) { "Invalid connection details." }
         val output = ByteArrayOutputStream()
         InflaterInputStream(Base64.decode(data, Base64.URL_SAFE or Base64.NO_WRAP).inputStream()).use { stream ->
             val buffer = ByteArray(1024)
             while (true) {
                 val count = stream.read(buffer); if (count < 0) break
-                require(output.size() + count <= 24 * 1024) { "连接信息过大" }; output.write(buffer, 0, count)
+                require(output.size() + count <= 24 * 1024) { "Connection details are too large." }; output.write(buffer, 0, count)
             }
         }
         val value = JSONObject(output.toString("UTF-8"))
         validateOffer(value)
-        require(CryptoStore.unb64(value.getString("key")).size == 32) { "无效的连接密钥" }
+        require(CryptoStore.unb64(value.getString("key")).size == 32) { "Invalid connection key." }
         return value
     }
     /** The parts of an offer shared by a scanned QR and a LAN reconnect. */
     fun validateOffer(value: JSONObject) {
-        require(value.optInt("v") == 2 && value.optString("id").matches(Regex("[a-fA-F0-9-]{36}"))) { "请更新电脑端后重新生成直连二维码" }
+        require(value.optInt("v") == 2 && value.optString("id").matches(Regex("[a-fA-F0-9-]{36}"))) { "Update the PC app and generate a new QR code." }
         DirectSignaling.endpoints(value)
         val remaining = value.optLong("expiresAt") - System.currentTimeMillis()
-        require(remaining in 1..360_000) { "电脑连接码已过期，请重新生成" }
+        require(remaining in 1..360_000) { "The PC code has expired. Generate a new one." }
         val sdp = value.getString("sdp")
-        require(sdp.length <= 18000 && sdp.contains("m=application ") && sdp.contains("a=fingerprint:sha-256 ") && !sdp.contains(" typ relay")) { "仅支持无中继的数据直连" }
+        require(sdp.length <= 18000 && sdp.contains("m=application ") && sdp.contains("a=fingerprint:sha-256 ") && !sdp.contains(" typ relay")) { "Only direct data connections without a relay are supported." }
     }
     fun answer(offer: JSONObject, deviceId: String, name: String, sdp: String): String {
         val value = JSONObject().put("v", 1).put("id", offer.getString("id"))
@@ -116,7 +116,7 @@ internal object DirectQr {
         DeflaterOutputStream(output).use { it.write(value.toString().toByteArray()) }
         val encoded = Base64.encodeToString(output.toByteArray(), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         val result = "khlink://direct/answer?data=$encoded"
-        require(result.length <= 2800) { "连接信息过长，请关闭 VPN 或多余网卡后重试" }
+        require(result.length <= 2800) { "Too many connection details. Check your network adapters and try again." }
         return result
     }
 }

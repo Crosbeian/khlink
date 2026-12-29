@@ -221,17 +221,17 @@ class SkydiveInstrumentedTest {
                         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(),
                             contentAlignment = androidx.compose.ui.Alignment.Center) {
                             androidx.compose.material3.Button(onClick = { visited.value = true }) {
-                                androidx.compose.material3.Text(if (visited.value) "测试对话" else "测试列表")
+                                androidx.compose.material3.Text(if (visited.value) "Test chat" else "Test list")
                             }
                             SkydiveDialog("Test",false,{ link },{ error("Unexpected pairing") },{},autoStart=true)
                         }
                     }
                 }
             }
-            waitFor("preview") { lookup("电脑共享画面") != null }
+            waitFor("preview") { lookup("Shared PC screen") != null }
             fun bounds(): android.graphics.Rect {
                 val rect = android.graphics.Rect()
-                checkNotNull(lookup("电脑共享画面")).getBoundsInScreen(rect)
+                checkNotNull(lookup("Shared PC screen")).getBoundsInScreen(rect)
                 return rect
             }
             val normal = bounds()
@@ -239,22 +239,22 @@ class SkydiveInstrumentedTest {
             assertEquals(activity.windowManager.currentWindowMetrics.bounds.width(), normal.width())
             if (normal.width() < activity.windowManager.currentWindowMetrics.bounds.height() / 2)
                 assertTrue(kotlin.math.abs(normal.height() - normal.width() * 9 / 16) <= 1)
-            assertNull(lookup("开启语音"))
+            assertNull(lookup("Start voice"))
             fun checkRetry(count: Int) {
                 unavailable.set(true)
-                waitFor("unavailable panel") { lookup("重试") != null }
-                assertNull(lookup("开启语音"))
+                waitFor("unavailable panel") { lookup("Retry") != null }
+                assertNull(lookup("Start voice"))
                 assertEquals(count - 1, retries.get())
-                tap("重试")
-                waitFor("explicit retry") { retries.get() == count && lookup("重试") == null }
+                tap("Retry")
+                waitFor("explicit retry") { retries.get() == count && lookup("Retry") == null }
                 assertEquals(0, starts.get())
                 assertEquals(0, audio.get())
             }
-            assertNull(lookup("放大面板"))
-            assertNull(lookup("手机常亮"))
-            tap("最小化远程桌面")
-            waitFor("floating window") { lookup("恢复 Skydive 远程桌面") != null && lookup("断开共享") == null }
-            fun bubble() = android.graphics.Rect().also { lookup("恢复 Skydive 远程桌面")?.getBoundsInScreen(it) }
+            assertNull(lookup("Zoom panel"))
+            assertNull(lookup("Screen on"))
+            tap("Minimise remote desktop")
+            waitFor("floating window") { lookup("Restore Skydive remote desktop") != null && lookup("Stop sharing") == null }
+            fun bubble() = android.graphics.Rect().also { lookup("Restore Skydive remote desktop")?.getBoundsInScreen(it) }
             val origin = bubble()
             if (display == 0 && args.getString("isolatedAvd") == "yes") {
                 val x = origin.centerX()
@@ -263,116 +263,116 @@ class SkydiveInstrumentedTest {
                     java.io.FileInputStream(it.fileDescriptor).readBytes()
                 }
                 waitFor("floating button drag") { val b = bubble(); !b.isEmpty && b.centerX() < x * .75 }
-                assertNull(lookup("断开共享"))
+                assertNull(lookup("Stop sharing"))
             }
-            tap("测试列表")
-            waitFor("chat behind floating window") { lookup("测试对话") != null }
-            tap("恢复 Skydive 远程桌面")
-            waitFor("same desktop") { lookup("断开共享") != null }
+            tap("Test list")
+            waitFor("chat behind floating window") { lookup("Test chat") != null }
+            tap("Restore Skydive remote desktop")
+            waitFor("same desktop") { lookup("Stop sharing") != null }
             assertEquals(1, begins.get())
-            tap("连接详情")
-            waitFor("details") { lookup("收起连接详情") != null }
-            tap("收起连接详情")
+            tap("Connection details")
+            waitFor("details") { lookup("Hide connection details") != null }
+            tap("Hide connection details")
             for ((selected, option, size) in listOf(
-                Triple("自动","高清","1920 × 1080"), Triple("高清","流畅","960 × 540"),
-                Triple("流畅","标准","1280 × 720"), Triple("标准","2K","2560 × 1440"),
-                Triple("2K","4K","3840 × 2160"), Triple("4K","自动","1280 × 720")
+                Triple("Auto","HD","1920 × 1080"), Triple("HD","Low","960 × 540"),
+                Triple("Low","Standard","1280 × 720"), Triple("Standard","2K","2560 × 1440"),
+                Triple("2K","4K","3840 × 2160"), Triple("4K","Auto","1280 × 720")
             )) {
-                tap("画质 · $selected")
+                tap("Quality · $selected")
                 tap(option)
-                waitFor("quality $option") { lookup(size) != null && lookup("画质 · $option") != null }
+                waitFor("quality $option") { lookup(size) != null && lookup("Quality · $option") != null }
             }
             paused.set(true)
-            waitFor("paused") { lookup("已暂停 · 本周剩余 50%") != null && lookup("继续") != null }
-            assertNull(lookup("重试"))
-            assertNull(lookup("开启语音"))
+            waitFor("paused") { lookup("Paused · 50% left this week") != null && lookup("Resume") != null }
+            assertNull(lookup("Retry"))
+            assertNull(lookup("Start voice"))
             assertEquals(0, resumed.get())
-            tap("继续")
-            waitFor("resume") { resumed.get() == 1 && lookup("继续") == null }
+            tap("Resume")
+            waitFor("resume") { resumed.get() == 1 && lookup("Resume") == null }
             checkRetry(1)
             assertEquals(1, resumed.get())
             status.set(if (silentMic) "input" else "ready")
-            waitFor("voice") { lookup("开启语音") != null }
-            tap("切换全屏")
+            waitFor("voice") { lookup("Start voice") != null }
+            tap("Toggle full screen")
             waitFor("fullscreen") {
                 val window = activity.windowManager.currentWindowMetrics.bounds
-                lookup("断开共享") == null && lookup("电脑共享画面") != null &&
+                lookup("Stop sharing") == null && lookup("Shared PC screen") != null &&
                     window.width() > window.height() && bounds() == window
             }
-            assertNotNull(lookup("开启语音"))
+            assertNotNull(lookup("Start voice"))
             checkRetry(2)
-            waitFor("voice after retry") { lookup("开启语音") != null }
+            waitFor("voice after retry") { lookup("Start voice") != null }
             if (activity.resources.displayMetrics.widthPixels > activity.resources.displayMetrics.heightPixels * 2) {
-                tap("完整画面")
-                tap("铺满屏幕")
+                tap("Fit screen")
+                tap("Fill screen")
             }
             if (silentMic) {
                 assertTrue(activity.hasSkyMicrophone())
-                tap("开启语音")
-                waitFor("stale mic request refreshed without capture") { lookup("画面已刷新，请重新点「开启语音」") != null }
-                waitFor("input status returned") { refreshedPoll.get() && lookup("开启语音") != null }
+                tap("Start voice")
+                waitFor("stale mic request refreshed without capture") { lookup("The screen refreshed. Tap Start voice again.") != null }
+                waitFor("input status returned") { refreshedPoll.get() && lookup("Start voice") != null }
                 assertEquals(0, starts.get())
                 assertEquals(0, audio.get())
-                tap("开启语音")
-                waitFor("desktop start") { starts.get() == 1 && lookup("连接中 · 取消") != null }
+                tap("Start voice")
+                waitFor("desktop start") { starts.get() == 1 && lookup("Cancel voice connection") != null }
                 assertEquals(0, audio.get())
-                tap("连接中 · 取消")
-                waitFor("cancelled") { cancelled.get() == 1 && lookup("开启语音") != null }
+                tap("Cancel voice connection")
+                waitFor("cancelled") { cancelled.get() == 1 && lookup("Start voice") != null }
                 assertEquals(0, audio.get())
-                tap("开启语音")
+                tap("Start voice")
                 waitFor("second desktop start") { starts.get() == 2 }
-                assertNull(lookup("正在听音"))
+                assertNull(lookup("Listening"))
                 assertEquals(0, audio.get())
                 status.set("ready")
                 waitFor("skipped audio") { audio.get() >= 3 }
-                assertNull(lookup("正在听音"))
+                assertNull(lookup("Listening"))
                 dropping.set(false)
-                waitFor("audio capture") { audio.get() >= 5 && lookup("正在听音") != null }
-                tap("切换全屏")
-                waitFor("portrait listening") { lookup("断开共享") != null && lookup("正在听音") != null &&
+                waitFor("audio capture") { audio.get() >= 5 && lookup("Listening") != null }
+                tap("Toggle full screen")
+                waitFor("portrait listening") { lookup("Stop sharing") != null && lookup("Listening") != null &&
                     activity.windowManager.currentWindowMetrics.bounds.width() == normal.width() }
                 val beforeSwitch = audio.get()
-                tap("画质 · 自动")
+                tap("Quality · Auto")
                 tap("4K")
                 waitFor("4K while streaming") {
-                    lookup("3840 × 2160") != null && lookup("正在听音") != null && audio.get() > beforeSwitch
+                    lookup("3840 × 2160") != null && lookup("Listening") != null && audio.get() > beforeSwitch
                 }
                 val samples = audio.get()
                 val polls = lowFrames.get()
-                tap("最小化远程桌面")
+                tap("Minimise remote desktop")
                 waitFor("minimized voice") {
-                    lookup("恢复 Skydive 远程桌面") != null && audio.get() > samples && lowFrames.get() > polls
+                    lookup("Restore Skydive remote desktop") != null && audio.get() > samples && lowFrames.get() > polls
                 }
-                tap("恢复 Skydive 远程桌面")
-                waitFor("restored 4K voice") { lookup("3840 × 2160") != null && lookup("正在听音") != null }
+                tap("Restore Skydive remote desktop")
+                waitFor("restored 4K voice") { lookup("3840 × 2160") != null && lookup("Listening") != null }
                 assertEquals(1, begins.get())
                 assertEquals(1, streams.size)
                 assertEquals(0, stops.get())
-                tap("传音中 · 关闭")
-                waitFor("stop") { stops.get() == 1 && lookup("正在听音") == null }
+                tap("Stop voice")
+                waitFor("stop") { stops.get() == 1 && lookup("Listening") == null }
                 val halted = audio.get()
                 SystemClock.sleep(250)
                 assertEquals(halted,audio.get())
-                tap("开启语音")
+                tap("Start voice")
                 waitFor("second capture") { audio.get() > halted }
                 assertEquals(2, starts.get())
                 interruptOnce.set(true)
-                waitFor("automatic retry") { streams.size == 3 && stops.get() == 2 && lookup("正在听音") != null }
+                waitFor("automatic retry") { streams.size == 3 && stops.get() == 2 && lookup("Listening") != null }
                 assertEquals(2, starts.get())
-                tap("切换全屏")
-                waitFor("landscape listening") { lookup("断开共享") == null && lookup("正在听音") != null }
+                tap("Toggle full screen")
+                waitFor("landscape listening") { lookup("Stop sharing") == null && lookup("Listening") != null }
             }
             status.set("busy")
-            waitFor("mic blocked") { lookup("开启语音") == null }
+            waitFor("mic blocked") { lookup("Start voice") == null }
             if (silentMic) waitFor("revoked") { stops.get() == 3 }
-            waitFor("no false listening after revoke") { lookup("正在听音") == null }
-            tap("切换全屏")
-            waitFor("return") { lookup("断开共享") != null }
-            tap("断开共享")
-            waitFor("end") { lookup("电脑共享画面") == null && lookup("远程桌面已断开") != null }
+            waitFor("no false listening after revoke") { lookup("Listening") == null }
+            tap("Toggle full screen")
+            waitFor("return") { lookup("Stop sharing") != null }
+            tap("Stop sharing")
+            waitFor("end") { lookup("Shared PC screen") == null && lookup("Desktop disconnected") != null }
             SystemClock.sleep(450)
-            assertNull(lookup("电脑共享画面"))
-            assertNull(lookup("正在听音"))
+            assertNull(lookup("Shared PC screen"))
+            assertNull(lookup("Listening"))
         } finally { inst.runOnMainSync { activity.finishAndRemoveTask() } }
     }
 
@@ -409,49 +409,49 @@ class SkydiveInstrumentedTest {
                     MaterialTheme { SkydiveDialog("Skydive test", repo.directMode(), repo::skydiveLink, { error("Unexpected pairing") }, {}) }
                 }
             }
-            tap("申请共享屏幕")
-            waitFor("consent") { lookup("等待电脑允许共享") != null }
-            waitFor("frame") { lookup("电脑共享画面") != null }
+            tap("Share screen")
+            waitFor("consent") { lookup("Waiting for PC approval") != null }
+            waitFor("frame") { lookup("Shared PC screen") != null }
             assertNull("Offline demo must not auto-start the reminder service", repo.threadNotificationSink)
-            assertNull(lookup("发送"))
-            assertNull(lookup("请求停止"))
-            tap("切换全屏")
-            tap("切换全屏")
-            tap("打开 Skydive")
-            waitFor("confirm") { lookup("打开电脑上的 Skydive？") != null }
-            tap("取消")
+            assertNull(lookup("Send"))
+            assertNull(lookup("Request stop"))
+            tap("Toggle full screen")
+            tap("Toggle full screen")
+            tap("Open Skydive")
+            waitFor("confirm") { lookup("Open Skydive on the PC?") != null }
+            tap("Cancel")
             waitFor("edit") { items().any { it.isEditable } }
             val input = items().first { it.isEditable }
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "帮我看一下这张表")
             }))
             waitFor("draft text") { lookup("帮我看一下这张表") != null }
-            tap("发到电脑草稿")
-            waitFor("draft ack") { lookup("草稿已送到电脑共享窗，尚未交给 Skydive") != null }
-            assertNull(lookup("打开 Skydive"))
-            assertNull(lookup("放大面板"))
-            assertNull(lookup("查看桌面"))
+            tap("Save PC draft")
+            waitFor("draft ack") { lookup("Saved to the PC draft. Skydive has not received it.") != null }
+            assertNull(lookup("Open Skydive"))
+            assertNull(lookup("Zoom panel"))
+            assertNull(lookup("View desktop"))
             // The loopback fixture has no native panel. It records synthetic
             // transitions in order, and fails on extra or out-of-order actions.
             if (args.getString("skyControls") == "synthetic") {
-                tap("填入")
-                waitFor("fill ack") { lookup("已填入输入框，请核对内容再发送") != null }
-                tap("发送")
-                waitFor("confirm send") { lookup("发送给 Skydive？") != null }
-                tap("取消")
-                waitFor("cancel send") { lookup("发送给 Skydive？") == null }
-                assertNull(lookup("请求停止"))
-                tap("发送")
-                tap("确认")
-                waitFor("send ack") { lookup("已点击发送，请在画面中核对回复") != null }
-                tap("请求停止")
-                waitFor("stop ack") { lookup("已请求停止，请核对电脑上的任务和麦克风") != null }
-                assertNull(lookup("请求停止"))
+                tap("Fill")
+                waitFor("fill ack") { lookup("Text filled in. Review it before sending.") != null }
+                tap("Send")
+                waitFor("confirm send") { lookup("Send to Skydive?") != null }
+                tap("Cancel")
+                waitFor("cancel send") { lookup("Send to Skydive?") == null }
+                assertNull(lookup("Request stop"))
+                tap("Send")
+                tap("Confirm")
+                waitFor("send ack") { lookup("Pressed Send. Check the screen for a reply.") != null }
+                tap("Request stop")
+                waitFor("stop ack") { lookup("Stop requested. Check the task and mic on your PC.") != null }
+                assertNull(lookup("Request stop"))
             }
             SystemClock.sleep(10500)
-            assertNotNull(lookup("电脑共享画面"))
-            tap("断开共享")
-            waitFor("end") { lookup("申请共享屏幕") != null && lookup("电脑共享画面") == null }
+            assertNotNull(lookup("Shared PC screen"))
+            tap("Stop sharing")
+            waitFor("end") { lookup("Share screen") != null && lookup("Shared PC screen") == null }
             SystemClock.sleep(700)
             assertNull("Returning to the demo must not start the reminder service", repo.threadNotificationSink)
         } finally {

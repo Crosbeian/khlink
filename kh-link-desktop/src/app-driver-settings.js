@@ -15,17 +15,17 @@
   function showSignIn() {
     const card = list.querySelector('.driver-sign-in');
     if (!card) return;
-    const heading = signInPending ? '等待 Google 授权' : ({
-      ready: 'Google 已连接',
-      'signed-out': '需要连接 Google 账号',
-      missing: '尚未安装官方反重力 CLI',
-      outdated: '反重力 CLI 需要升级',
-      unavailable: '暂时无法确认 Google 登录状态',
-      unsupported: '请更新本机连接器以使用登录引导',
-    }[signInState] || '正在检测 Google 登录状态…');
+    const heading = signInPending ? 'Waiting for Google' : ({
+      ready: 'Google connected',
+      'signed-out': 'Connect a Google account',
+      missing: 'Antigravity CLI is not installed',
+      outdated: 'Antigravity CLI needs an update',
+      unavailable: 'Google sign-in status unavailable',
+      unsupported: 'Update the connector to use guided sign-in',
+    }[signInState] || 'Checking Google sign-in…');
     const details = signInNotice || signInVersionHint || (signInPending
-      ? '在官方窗口完成授权或关闭窗口，khLink 会在你返回后自动检测。'
-      : signInState === 'signed-out' ? '完成官方登录后，可在上方切换到后台。' : '');
+      ? 'Finish signing in or close the official window. khLink will check when you return.'
+      : signInState === 'signed-out' ? 'After signing in, choose Background above.' : '');
     const title = node('span', heading);
     title.className = 'driver-sign-in-title';
     title.dataset.state = signInState || 'checking';
@@ -44,13 +44,13 @@
       button.disabled = signInLaunching || signInChecking;
       buttons.append(button);
     }
-    if (signInState === 'missing') action('安装官方 CLI', 'install', true);
-    if (signInState === 'outdated') action('升级官方 CLI', 'install', true);
+    if (signInState === 'missing') action('Install CLI', 'install', true);
+    if (signInState === 'outdated') action('Update CLI', 'install', true);
     if (!signInPending && (signInState === 'signed-out' || signInState === 'unavailable')) {
-      action('连接 Google', 'start', true);
+      action('Connect Google', 'start', true);
     }
     if (signInState && signInState !== 'unsupported') {
-      action(signInChecking ? '检测中…' : '检测登录', 'check', Boolean(signInPending));
+      action(signInChecking ? 'Checking…' : 'Check sign-in', 'check', Boolean(signInPending));
     }
     const focus = card.contains(document.activeElement) ? document.activeElement.dataset.signIn : '';
     card.replaceChildren(summary, buttons);
@@ -64,7 +64,7 @@
   function recordSignInState({ state, version, minimumVersion }) {
     signInState = state;
     signInVersionHint = state === 'outdated' && version && minimumVersion
-      ? `本机是 ${version}，后台模式需要 ${minimumVersion} 或更新版本。`
+      ? `Installed version ${version}. Background mode requires ${minimumVersion} or later.`
       : '';
   }
 
@@ -85,8 +85,8 @@
       } else if (signIn === 'closed' || signIn === 'timed-out' || (signInPending && Date.now() >= signInDeadline)) {
         signInPending = false;
         signInNotice = signIn === 'closed'
-          ? '登录窗口已关闭，尚未确认 Google 登录。可以重新连接。'
-          : '等待授权超时。可以重新连接。';
+          ? 'Window closed before Google sign-in was confirmed. Try connecting again.'
+          : 'Authorisation timed out. Try connecting again.';
       }
       if (installed) await sync();
     } catch (error) {
@@ -100,7 +100,7 @@
   async function startSignIn() {
     if (signInPending || signInChecking || signInLaunching) return;
     signInLaunching = true;
-    signInNotice = '正在打开官方登录…';
+    signInNotice = 'Opening sign-in window…';
     showSignIn();
     try {
       const result = await window.KhWorkbench.api('POST', signInRoute, {});
@@ -134,12 +134,12 @@
       if (app.detail) info.append(node('small', app.detail));
       header.append(info);
       row.append(header);
-      if (!app.foreground) { header.append(node('span', '仅后台')); return row; }
+      if (!app.foreground) { header.append(node('span', 'Background only')); return row; }
       const choices = node('div', '');
       choices.className = 'driver-choices';
       choices.setAttribute('role', 'group');
-      choices.setAttribute('aria-label', app.name + ' 默认运行方式');
-      for (const [mode, label] of [['foreground', '前台'], ['background', '后台']]) {
+      choices.setAttribute('aria-label', app.name + ' default mode');
+      for (const [mode, label] of [['foreground', 'Foreground'], ['background', 'Background']]) {
         const button = node('button', label);
         button.type = 'button';
         button.dataset.backend = app.id;
@@ -168,7 +168,7 @@
   async function sync(change) {
     if (!change && (reading || saving)) return;
     const ticket = ++generation;
-    if (change) { saving = true; minimize.disabled = true; status.textContent = '正在保存…'; }
+    if (change) { saving = true; minimize.disabled = true; status.textContent = 'Saving…'; }
     else reading = true;
     try {
       const appChange = Boolean(change?.backend);
@@ -180,9 +180,9 @@
       const [drivers, prefs] = result;
       if (drivers) render(drivers.apps);
       if (typeof prefs?.autoMinimizeForeground === 'boolean') savedMinimize = prefs.autoMinimizeForeground;
-      status.textContent = change ? '已保存到这台电脑' : '';
+      status.textContent = change ? 'Saved on this PC' : '';
     } catch (error) {
-      if (ticket === generation) status.textContent = needsConnectorUpdate(error) ? '请更新这台电脑的 khLink 连接器。' : '无法同步运行方式 · ' + String(error.message || error);
+      if (ticket === generation) status.textContent = needsConnectorUpdate(error) ? 'Update the khLink connector on this PC.' : 'Could not sync app settings · ' + String(error.message || error);
     } finally {
       if (ticket === generation) {
         saving = false;
@@ -198,7 +198,7 @@
       active = visible;
       clearInterval(timer);
       if (!active) return;
-      if (!signature && !saving) status.textContent = '正在读取电脑设置…';
+      if (!signature && !saving) status.textContent = 'Loading settings…';
       sync();
       checkSignIn(signInPending === true);
       timer = setInterval(() => {

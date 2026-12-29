@@ -3,7 +3,7 @@ package vip.fengzhu.bridge
 import org.json.JSONObject
 import java.util.Calendar
 
-enum class AgentUsagePeriod(val label: String) { TODAY("今天"), MONTH("本月"), ALL("全部") }
+enum class AgentUsagePeriod(val label: String) { TODAY("Today"), MONTH("Month"), ALL("All time") }
 
 data class AgentUsageAmount(val total: Long, val partial: Boolean)
 data class AgentUsageEntry(val status: String, val today: AgentUsageAmount? = null,
@@ -53,10 +53,10 @@ internal fun parseAgentUsageEntry(value: JSONObject, todayFrom: Long, monthFrom:
     val state = value.optString("status")
     val reason = value.optString("reason").takeIf { it.isNotBlank() && it != "null" }
     if (state == "scanning") return AgentUsageEntry("scanning", reason = reason)
-    if (state != "ready") return AgentUsageEntry("unavailable", reason = reason ?: "暂无用量数据")
-    val periods = value.optJSONObject("periods") ?: return AgentUsageEntry("unavailable", reason = "请更新这台电脑的连接器")
+    if (state != "ready") return AgentUsageEntry("unavailable", reason = reason ?: "No usage data yet.")
+    val periods = value.optJSONObject("periods") ?: return AgentUsageEntry("unavailable", reason = "Update the connector on this PC.")
     if (periods.optLong("todayFrom") != todayFrom || periods.optLong("monthFrom") != monthFrom)
-        return AgentUsageEntry("unavailable", reason = "用量时间范围不匹配，请刷新")
+        return AgentUsageEntry("unavailable", reason = "The usage period has changed. Refresh to update it.")
     fun amount(name: String): AgentUsageAmount? {
         val row = periods.optJSONObject(name) ?: return null
         val raw = row.opt("total") as? Number ?: return null

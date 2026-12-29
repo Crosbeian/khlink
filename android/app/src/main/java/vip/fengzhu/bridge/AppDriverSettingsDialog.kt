@@ -22,6 +22,7 @@ private data class AppDriverRow(
     val foreground: Boolean, val background: Boolean,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppDriverSettingsDialog(repository: BridgeRepository, computer: String?, computerName: String?,
     online: Boolean, claudeEnabled: Boolean, close: () -> Unit) {
@@ -48,7 +49,7 @@ internal fun AppDriverSettingsDialog(repository: BridgeRepository, computer: Str
         } catch (failure: Exception) {
             if (generation == ticket) {
                 val message = failure.localizedMessage.orEmpty()
-                error = if ("仅支持在桌面端" in message || "404" in message) "请更新这台电脑的 khLink 连接器。" else message.ifBlank { "无法读取电脑设置" }
+                error = if ("仅支持在桌面端" in message || "404" in message) "Update the khLink connector on this PC." else message.ifBlank { "Could not load PC settings." }
             }
         }
     }
@@ -61,22 +62,22 @@ internal fun AppDriverSettingsDialog(repository: BridgeRepository, computer: Str
             }
         }
     }
-    AlertDialog(onDismissRequest = close, title = { Text("应用运行方式") }, text = {
+    AlertDialog(onDismissRequest = close, title = { Text("How apps run") }, text = {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(computerName?.takeIf(String::isNotBlank) ?: "当前电脑", style = MaterialTheme.typography.labelLarge,
+            Text(computerName?.takeIf(String::isNotBlank) ?: "Current PC", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary)
-            Text("前台通过电脑窗口操作。后台发送时可继续使用桌面。", style = MaterialTheme.typography.bodySmall)
+            Text("Foreground mode uses the app window on the PC. Background mode leaves your desktop free.", style = MaterialTheme.typography.bodySmall)
             when {
-                computer == null -> Text("请先在设备列表选择一台电脑。")
-                !online -> Text("电脑未连接，重新连接后可修改。")
-                rows.isEmpty() && error.isEmpty() -> Text("正在读取电脑设置…")
+                computer == null -> Text("Choose a PC from the device list first.")
+                !online -> Text("Reconnect to the PC to change these settings.")
+                rows.isEmpty() && error.isEmpty() -> Text("Loading PC settings…")
             }
             rows.forEach { row ->
                 HorizontalDivider()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(row.name, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     if (row.foreground) {
-                        listOf("foreground" to "前台", "background" to "后台").forEach { (mode, label) ->
+                        listOf("foreground" to "Foreground", "background" to "Background").forEach { (mode, label) ->
                             FilterChip(selected = row.mode == mode, enabled = online && !saving && (mode == "foreground" || row.background),
                                 onClick = { if (mode != row.mode && !saving) {
                                     saving = true
@@ -84,13 +85,13 @@ internal fun AppDriverSettingsDialog(repository: BridgeRepository, computer: Str
                                 } }, label = { Text(label) })
                         }
                     } else {
-                        Text(if (row.mode == "background") "仅后台" else "仅前台", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (row.mode == "background") "Background only" else "Foreground only", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (row.detail.isNotBlank()) Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (!claudeEnabled) Text("在设置中开启 Claude 远程控制后，可管理 Claude Code。", style = MaterialTheme.typography.bodySmall)
+            if (!claudeEnabled) Text("Enable Claude remote control in Settings to manage Claude Code.", style = MaterialTheme.typography.bodySmall)
             if (online && error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
         }
-    }, confirmButton = { TextButton(onClick = close) { Text(if (saving) "正在保存…" else "关闭") } })
+    }, confirmButton = { TextButton(onClick = close) { Text(if (saving) "Saving…" else "Close") } })
 }

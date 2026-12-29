@@ -163,7 +163,7 @@ class ReaderAndAnswerInstrumentedTest {
     private fun openWorkbenchIndex(activity: MainActivity, skin: String, groupId: String = "animation"): WebView {
         inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.byId(skin)) }
         shell("input -d $display keyevent 4")
-        pickHomeTab("协作")
+        pickHomeTab("Workbench")
         val web = workbenchWebView(activity)
         waitFor("workbench renderer") { evaluateWeb(web, "typeof mobileBack === 'function'") == "true" }
         val fixture = inst.context.assets.open("workbench-index-fixture.js").bufferedReader().use { it.readText() }
@@ -317,7 +317,7 @@ class ReaderAndAnswerInstrumentedTest {
                     return fallback(method,route,body);
                 };
             })()""")
-            tap("新建")
+            tap("New")
             tap("AI 建群")
             waitFor("natural-language group form") { js("!!document.querySelector('#wb-plan-requirement')") == "true" }
             tapWeb(web,"#wb-plan-requirement")
@@ -348,8 +348,8 @@ class ReaderAndAnswerInstrumentedTest {
         try {
             val web = openWorkbenchIndex(activity, "codex")
             fun js(s: String) = evaluateWeb(web,s)
-            val refresh = bounds(requireNotNull(find("刷新")))
-            val home = bounds(requireNotNull(find("会话列表")))
+            val refresh = bounds(requireNotNull(find("Refresh")))
+            val home = bounds(requireNotNull(find("Sessions")))
             val normalWidth = web.width
             js("""(() => {
                 const previous=request;
@@ -360,26 +360,26 @@ class ReaderAndAnswerInstrumentedTest {
                     return new Promise(resolve => { window.finishAuditRefresh=()=>resolve(previous(method,route,body)); });
                 };
             })()""")
-            tap("刷新")
+            tap("Refresh")
             waitFor("native refresh started") { js("auditRefreshCount===1") == "true" }
             shell("input -d $display tap ${refresh.centerX()} ${refresh.centerY()}")
             inst.waitForIdleSync()
             assertEquals("refresh coalesced", "1", js("auditRefreshCount"))
             js("finishAuditRefresh()")
-            waitFor("refresh action available again") { find("刷新") != null }
-            tap("刷新")
+            waitFor("refresh action available again") { find("Refresh") != null }
+            tap("Refresh")
             waitFor("second refresh completed independently") { js("auditRefreshCount===2") == "true" }
             js("finishAuditRefresh()")
-            tap("新建")
+            tap("New")
             waitFor("native chooser opens above the aggregate list") { find("AI 建群") != null }
             shell("input -d $display tap ${home.centerX()} ${home.centerY()}")
             waitFor("tap outside only dismisses the menu") {
                 find("AI 建群")==null && web.isAttachedToWindow &&
                     js("!document.body.classList.contains('detail') && !document.querySelector('#wb-modal-root').childElementCount") == "true"
             }
-            tap("新建")
+            tap("New")
             tap("创建协作群")
-            waitFor("group form gets the full pane") { js("!!document.querySelector('#wb-form-group')") == "true" && web.width > normalWidth && find("会话列表")==null }
+            waitFor("group form gets the full pane") { js("!!document.querySelector('#wb-form-group')") == "true" && web.width > normalWidth && find("Sessions")==null }
             screenshot(web, "wb-group-form.png")
             assertTrue("group creation starts without the keyboard", activity.window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false)
             tapWeb(web, "#wb-ge-name")
@@ -387,7 +387,7 @@ class ReaderAndAnswerInstrumentedTest {
             shell("input -d $display keyevent 4")
             waitFor("form keyboard dismissed") { activity.window.decorView.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime()) == false }
             if (js("!!document.querySelector('#wb-form-group')") == "true") shell("input -d $display keyevent 4")
-            waitFor("workbench navigation restored") { js("!document.querySelector('#wb-form-group')") == "true" && web.width==normalWidth && find("会话列表")!=null }
+            waitFor("workbench navigation restored") { js("!document.querySelector('#wb-form-group')") == "true" && web.width==normalWidth && find("Sessions")!=null }
             tapWeb(web,".wb-thread-row[data-id=review]")
             waitFor("return led to an interactive aggregate list") { js("document.body.dataset.detailKind==='thread'") == "true" }
         } finally {
@@ -404,7 +404,7 @@ class ReaderAndAnswerInstrumentedTest {
         try {
             inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.byId(skin)) }
             shell("input -d $display keyevent 4")
-            pickHomeTab("协作")
+            pickHomeTab("Workbench")
             val fixture = inst.context.assets.open("workbench-index-fixture.js").bufferedReader().use { it.readText() }
             fun loadIndex(): WebView {
                 val web = workbenchWebView(activity)
@@ -435,17 +435,17 @@ class ReaderAndAnswerInstrumentedTest {
             waitFor("native khLink wordmark and collapsed $skin search") {
                 nodes().any { it.text?.toString()?.contains("khLink", ignoreCase = true) == true } && hiddenSearch()
             }
-            val searchButton = bounds(requireNotNull(find("搜索会话")))
+            val searchButton = bounds(requireNotNull(find("Search sessions")))
             val appBounds = Rect()
             inst.runOnMainSync { activity.window.decorView.getGlobalVisibleRect(appBounds) }
             if (skin == "codex") assertTrue("search belongs to the left rail: $searchButton", searchButton.centerX() < appBounds.width() / 5)
             else assertTrue("search belongs in the title bar: $searchButton", searchButton.centerX() > appBounds.width() / 2 && searchButton.top < appBounds.height() / 4)
-            val createButtons = nodes().filter { it.contentDescription?.toString() == "新建" }.map(::bounds).toList()
+            val createButtons = nodes().filter { it.contentDescription?.toString() == "New" }.map(::bounds).toList()
             assertEquals("one create button on $skin", 1, createButtons.size)
-            if (skin == "codex") assertNull("aggregate list has no duplicate rail pencil", find("新建对话"))
+            if (skin == "codex") assertNull("aggregate list has no duplicate rail pencil", find("New chat"))
             val add = createButtons.single()
             assertTrue("creation belongs to the upper right: $add", add.centerX() > appBounds.centerX() && add.centerY() < appBounds.height() / 5)
-            tap("新建")
+            tap("New")
             val choices = listOf("新任务", "创建协作群", "AI 建群")
             waitFor("all native creation actions on $skin") { choices.all { find(it) != null } && find("对比派单") == null && find("关闭") != null }
             waitFor("native create dialog centered on the whole display") {
@@ -456,7 +456,7 @@ class ReaderAndAnswerInstrumentedTest {
                     kotlin.math.abs(card.centerX()-appBounds.centerX()) <= tolerance && kotlin.math.abs(card.centerY()-appBounds.centerY()) <= tolerance
             }
             shell("input -d $display keyevent 4")
-            waitFor("back dismisses only the native chooser") { find("AI 建群") == null && find("新建") != null && web.isAttachedToWindow }
+            waitFor("back dismisses only the native chooser") { find("AI 建群") == null && find("New") != null && web.isAttachedToWindow }
             fun waitForPhotos() {
                 if (skin != "wechat") return
                 waitFor("list session and group photos decoded") {
@@ -471,7 +471,7 @@ class ReaderAndAnswerInstrumentedTest {
             screenshot(web, "wb-index-$skin.png")
             val savedScroll = js("(() => {const s=document.querySelector('#wb-rail-scroll');s.scrollTop=250;return s.scrollTop})()").toDouble()
             assertTrue("fixture can scroll", savedScroll > 100)
-            tap("搜索会话")
+            tap("Search sessions")
             waitFor("focused $skin search and visible IME") { js("document.activeElement.id === 'wb-search'") == "true" && keyboard() }
             shell("input -d $display text SVG")
             waitFor("search matches both a group and an agent session") { rows() == "\"animation,svg\"" }
@@ -479,7 +479,7 @@ class ReaderAndAnswerInstrumentedTest {
             screenshot(web, "wb-index-$skin-search.png")
             tapResult("svg")
             waitFor("opened thread detail") { js("document.body.dataset.detailKind === 'thread'") == "true" && !keyboard() }
-            assertNull(find("搜索会话"))
+            assertNull(find("Search sessions"))
             shell("input -d $display keyevent 4")
             waitFor("filtered results on return") {
                 js("!document.body.classList.contains('detail') && document.querySelector('#wb-search').value === 'SVG'") == "true" && rows() == "\"animation,svg\""
@@ -492,7 +492,7 @@ class ReaderAndAnswerInstrumentedTest {
             waitFor("cancel restores the original list offset") {
                 hiddenSearch() && rows().contains("history-12") && kotlin.math.abs(js("document.querySelector('#wb-rail-scroll').scrollTop").toDouble() - savedScroll) < 3
             }
-            tap("搜索会话")
+            tap("Search sessions")
             waitFor("search keyboard on reopen") { keyboard() && js("document.activeElement.id === 'wb-search'") == "true" }
             shell("input -d $display text SVG")
             waitFor("filtered before destination change") { rows() == "\"animation,svg\"" }
@@ -501,16 +501,16 @@ class ReaderAndAnswerInstrumentedTest {
             }
             waitFor("IME dismissed") { !keyboard() }
             if (skin == "codex") {
-                tap("会话列表")
+                tap("Sessions")
             } else {
                 shell("input -d $display keyevent 4")
                 waitFor("back closed search") { hiddenSearch() }
                 pickHomeTab("Codex")
             }
             waitFor("native agent list has no workbench search") {
-                !web.isAttachedToWindow && nodes().mapNotNull { it.contentDescription?.toString() }.any { it.startsWith("Codex") && it.contains("当前") }
+                !web.isAttachedToWindow && nodes().mapNotNull { it.contentDescription?.toString() }.any { it.startsWith("Codex") && it.contains("current") }
             }
-            pickHomeTab("协作")
+            pickHomeTab("Workbench")
             val reopened = loadIndex()
             waitFor("a different destination does not inherit workbench search") {
                 evaluateWeb(reopened, "document.querySelector('#wb-search').value === '' && !document.body.classList.contains('list-search-open')") == "true"
@@ -657,7 +657,7 @@ class ReaderAndAnswerInstrumentedTest {
         try {
             inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.codex) }
             shell("input -d $display keyevent 4")
-            pickHomeTab("协作")
+            pickHomeTab("Workbench")
             val web = workbenchWebView(activity)
             fun js(script: String) = evaluateWeb(web, script)
             waitFor("bundled workbench") { js("typeof mobileBack === 'function' && !!document.querySelector('#mobile-status')") == "true" }
@@ -698,13 +698,13 @@ class ReaderAndAnswerInstrumentedTest {
             waitFor("native usage footer") {
                 js("document.querySelector('.m-foot.has-usage .m-usage')?.textContent?.includes('22.4 Token/秒') === true") == "true"
             }
-            val rail = "本周额度 剩余 68%"
+            val rail = "Weekly · Left 68%"
             waitFor("native weekly quota rail") { find(rail) != null }
             js("document.querySelector('#wb-stream').scrollTop = document.querySelector('#wb-stream').scrollHeight")
             inst.waitForIdleSync()
             screenshot("wb-conversation.png")
             tap(rail)
-            waitFor("native quota detail popup") { nodes().any { it.text?.toString()?.contains("剩余 68%") == true } }
+            waitFor("native quota detail popup") { nodes().any { it.text?.toString()?.contains("Left 68%") == true } }
             screenshot("wb-quota-popup.png")
             shell("input -d $display keyevent 4")
             app.repository.clearDraft("demo-1")
@@ -729,12 +729,12 @@ class ReaderAndAnswerInstrumentedTest {
                         item.getString("text"), item.optString("status").ifEmpty { null }, false, createdAt = item.getLong("createdAt"))
             }
             apply.invoke(app.repository, "demo-1", stats)
-            waitFor("single-agent folded commands") { find("执行过程 · 8 条命令") != null }
+            waitFor("single-agent folded commands") { find("Activity · 8 commands") != null }
             // Existing demo installations can restore a saved composer draft on open.
             nodes().firstOrNull { it.isEditable }?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
             })
-            waitFor("empty single-agent composer") { find("和 Codex 一起工作") != null }
+            waitFor("empty single-agent composer") { find("Work with Codex") != null }
             inst.waitForIdleSync()
             screenshot("wb-native-reference.png")
         } finally {
@@ -745,9 +745,9 @@ class ReaderAndAnswerInstrumentedTest {
     @Test fun claudePresetSendsOnTapWhileCustomAnswerWaits() = exercise {
         shell("am start --display $display -n ${app.packageName}/vip.fengzhu.bridge.MainActivity --es openThreadId demo-c1")
         waitFor("Claude question is ready") { find("回调处理") != null }
-        assertNull(find("提交回答"))
-        tap("其他")
-        waitFor("custom answer can be edited before sending") { find("写下你的回答") != null }
+        assertNull(find("Submit answer"))
+        tap("Other")
+        waitFor("custom answer can be edited before sending") { find("Your answer") != null }
         assertNotNull(app.repository.threads.value.single { it.id == "demo-c1" }.waiting)
         tap("对账脚本")
         waitFor("one tap delivered the selection to the demo connector") {
@@ -767,20 +767,20 @@ class ReaderAndAnswerInstrumentedTest {
                 .put("system", JSONObject().put("platform", "win32")).put("connectorVersion", version)
             apply.invoke(repo, JSONObject().put("sourceDeviceId", id), "connector.presence", null, meta)
         }
-        tap("返回")
+        tap("Back")
         presence(DemoData.PC, "0.2.187")
         presence(DemoData.PC2, "0.2.189")
-        tap("请更新电脑连接器")
+        tap("Update PC connector")
         waitFor("correct PC and versions") {
             find("家里的电脑") != null && nodes().any { it.text?.contains("0.2.187") == true && it.text?.contains("0.2.188") == true }
         }
-        tap("知道了")
+        tap("OK")
         inst.runOnMainSync { repo.selectConnector(DemoData.PC2) }
-        waitFor("no warning on compatible PC") { find("请更新电脑连接器") == null }
+        waitFor("no warning on compatible PC") { find("Update PC connector") == null }
         inst.runOnMainSync { repo.selectConnector(DemoData.PC) }
-        waitFor("warning returns on original PC") { find("请更新电脑连接器") != null }
+        waitFor("warning returns on original PC") { find("Update PC connector") != null }
         presence(DemoData.PC, "0.2.189")
-        waitFor("upgrade clears warning") { find("请更新电脑连接器") == null }
+        waitFor("upgrade clears warning") { find("Update PC connector") == null }
     }
 
     @Test fun userPicturesStayWithTheirCaptionAcrossThemesAndHistoryFormats() = exercise {
@@ -802,12 +802,12 @@ class ReaderAndAnswerInstrumentedTest {
             for (theme in listOf("wechat", "warm_code", "sand")) {
                 inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.byId(theme)) }
                 rows.value = listOf(message.copy(localImages = listOf(uri), status = "sending"))
-                waitFor("local picture with caption in $theme") { find(caption) != null && find("你发的图片 1") != null }
+                waitFor("local picture with caption in $theme") { find(caption) != null && find("Your image 1") != null }
                 rows.value = listOf(message.copy(imageRefs = listOf(ref)))
                 waitFor("history reference with caption in $theme") { find(caption) != null && find("电脑端图像 1，点击查看") != null }
                 tap("电脑端图像 1，点击查看")
-                waitFor("full-screen picture") { find("关闭图像") != null }
-                tap("关闭图像")
+                waitFor("full-screen picture") { find("Close image") != null }
+                tap("Close image")
             }
         } finally {
             inst.runOnMainSync { KhThemeState.select(app, priorSkin) }
@@ -816,25 +816,25 @@ class ReaderAndAnswerInstrumentedTest {
 
     @Test fun skippedQuestionIsAcknowledgedAndRemovedFromPending() = exercise {
         val id = liveQuestion()
-        waitFor("skip or jump to card") { find("跳过") != null || find("回答") != null }
-        if (find("跳过") == null) tap("回答")
-        tap("跳过")
+        waitFor("skip or jump to card") { find("Skip") != null || find("Answer") != null }
+        if (find("Skip") == null) tap("Answer")
+        tap("Skip")
         waitFor("skip receipt saved") { id in app.repository.skippedQuestionIds("demo-1") }
-        waitFor("no outstanding question banner") { find("等待你回答") == null }
-        assertNull(find("已回答：跳过"))
+        waitFor("no outstanding question banner") { find("Awaiting your answer") == null }
+        assertNull(find("Answered · Skip"))
     }
 
     @Test fun liveQuestionStaysInlineAndCustomReplyRemainsAboveIme() = exercise {
         liveQuestion()
-        waitFor("question received") { find("其他回答…") != null || find("回答") != null }
-        if (find("其他回答…") == null) tap("回答")
-        waitFor("inline question card") { find("其他回答…") != null }
+        waitFor("question received") { find("Other answer…") != null || find("Answer") != null }
+        if (find("Other answer…") == null) tap("Answer")
+        waitFor("inline question card") { find("Other answer…") != null }
         assertNull(find("稍后"))
-        assertNotNull(find("跳过"))
+        assertNotNull(find("Skip"))
         assertEquals(1, nodes().count { it.text?.toString() == "先看列表" })
-        tap("其他回答…")
+        tap("Other answer…")
         val field = { nodes().firstOrNull { it.className == "android.widget.EditText" && it.isEditable && it.isVisibleToUser } }
-        waitFor("custom field") { find("回答 Codex") != null && field() != null }
+        waitFor("custom field") { find("Reply to Codex") != null && field() != null }
         val box = bounds(field()!!)
         shell("input -d $display tap ${box.centerX()} ${box.centerY()}")
         val ime = { ui.windowsOnAllDisplays[display].orEmpty().firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } }
@@ -842,13 +842,13 @@ class ReaderAndAnswerInstrumentedTest {
         val input = field()!!
         assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "先听说明") }))
         val keyboard = Rect().also { ime()!!.getBoundsInScreen(it) }
-        waitFor("input and send above keyboard") { val b = bounds(find("发送")!!); b.bottom <= keyboard.top && b.height() > 0 && bounds(field()!!).bottom <= keyboard.top }
-        val before = bounds(find("发送")!!).bottom
-        val handle = bounds(find("上下拖动回复框")!!)
+        waitFor("input and send above keyboard") { val b = bounds(find("Send")!!); b.bottom <= keyboard.top && b.height() > 0 && bounds(field()!!).bottom <= keyboard.top }
+        val before = bounds(find("Send")!!).bottom
+        val handle = bounds(find("Drag the reply panel up or down")!!)
         shell("input -d $display swipe ${handle.centerX()} ${handle.centerY()} ${handle.centerX()} ${maxOf(1, handle.top - 160)} 350")
-        waitFor("drag lifts the send button") { bounds(find("发送")!!).bottom < before - 20 }
-        tap("发送")
-        waitFor("custom editor dismissed by send") { find("回答 Codex") == null }
+        waitFor("drag lifts the send button") { bounds(find("Send")!!).bottom < before - 20 }
+        tap("Send")
+        waitFor("custom editor dismissed by send") { find("Reply to Codex") == null }
         assertNull(find("稍后"))
     }
 
@@ -1084,14 +1084,14 @@ class ReaderAndAnswerInstrumentedTest {
                 .put("system", JSONObject().put("platform", "win32")).put("pcLoad", load)
             apply.invoke(repo, JSONObject().put("sourceDeviceId", DemoData.PC), "connector.presence", null, meta)
 
-            tap("返回")
+            tap("Back")
             waitFor("home list shown") { nodes().any { it.text?.toString()?.contains("清理旧的测试数据") == true } }
             SystemClock.sleep(500)
 
             // 1. At initial top of list, PC switcher, CPU load, and quota strip MUST be hidden!
             assertNull("computer switcher must be hidden initially at top", find("公司电脑"))
             assertFalse("CPU load must be hidden initially at top", nodes().any { it.text?.toString()?.contains("CPU") == true })
-            assertFalse("quota strip must be hidden initially at top", nodes().any { it.text?.toString()?.contains("5 小时") == true || it.text?.toString()?.contains("本周剩余") == true || it.text?.toString()?.contains("剩余用量") == true })
+            assertFalse("quota strip must be hidden initially at top", nodes().any { it.text?.toString()?.contains("5h") == true || it.text?.toString()?.contains("Weekly") == true || it.text?.toString()?.contains("Remaining Gemini") == true })
             shot("08-list-top-tools-hidden")
 
             // 2. Scroll down the list, then pull all the way back to top in ONE swipe -> tools MUST stay hidden!
@@ -1105,7 +1105,7 @@ class ReaderAndAnswerInstrumentedTest {
             // 3. Pull down while ALREADY resting at top -> utility tools smoothly expand!
             shell("input -d $display swipe 540 700 540 1650 400")
             waitFor("utility tools revealed on pull at top") {
-                find("公司电脑") != null || nodes().any { it.text?.toString()?.contains("CPU") == true || it.text?.toString()?.contains("5 小时") == true }
+                find("公司电脑") != null || nodes().any { it.text?.toString()?.contains("CPU") == true || it.text?.toString()?.contains("5h") == true }
             }
             SystemClock.sleep(400)
             shot("09-list-tools-revealed")
@@ -1137,21 +1137,21 @@ class ReaderAndAnswerInstrumentedTest {
             inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.byId("warm_code")) }
             shell("am start --display $display -n ${app.packageName}/vip.fengzhu.bridge.MainActivity --es openThreadId demo-a1")
             waitFor("antigravity thread open in studio layout") { find("做一个番茄钟网页") != null }
-            tap("添加图片或文件")
-            waitFor("studio attach menu shows image and file") { find("图片") != null && find("文件") != null }
-            assertNull("old desktop-only hint must be gone", find("图片与文件请在电脑端操作"))
-            assertTrue("图片 item enabled", find("图片")!!.isEnabled || find("图片")!!.parent?.isEnabled == true)
-            assertTrue("文件 item enabled", find("文件")!!.isEnabled || find("文件")!!.parent?.isEnabled == true)
+            tap("Add images or files")
+            waitFor("studio attach menu shows image and file") { find("Images") != null && find("Files") != null }
+            assertNull("old desktop-only hint must be gone", find("Manage images and files on your PC"))
+            assertTrue("Images item enabled", find("Images")!!.isEnabled || find("Images")!!.parent?.isEnabled == true)
+            assertTrue("Files item enabled", find("Files")!!.isEnabled || find("Files")!!.parent?.isEnabled == true)
             shot("01-ag-attach-studio")
             shell("input -d $display keyevent 4")
             SystemClock.sleep(300)
 
             // Switch to WeChat (ChatLayout) layout and verify "+" attach menu
             inst.runOnMainSync { KhThemeState.select(app, KhLinkSkinCatalog.byId("wechat")) }
-            waitFor("antigravity thread in wechat layout") { find("做一个番茄钟网页") != null && find("添加图片或文件") != null }
-            tap("添加图片或文件")
-            waitFor("wechat attach menu shows image and file") { find("图片") != null && find("文件") != null }
-            assertNull("old desktop-only hint must be gone in wechat", find("图片与文件请在电脑端操作"))
+            waitFor("antigravity thread in wechat layout") { find("做一个番茄钟网页") != null && find("Add images or files") != null }
+            tap("Add images or files")
+            waitFor("wechat attach menu shows image and file") { find("Images") != null && find("Files") != null }
+            assertNull("old desktop-only hint must be gone in wechat", find("Manage images and files on your PC"))
             shot("02-ag-attach-wechat")
             shell("input -d $display keyevent 4")
         } finally {
@@ -1172,19 +1172,19 @@ class ReaderAndAnswerInstrumentedTest {
             shell("input -d $display keyevent 4")
             waitFor("codex home list visible") { find("清理旧的测试数据") != null }
             SystemClock.sleep(400)
-            // Old blank horizontal row holding "置顶按完成时间" must be gone!
-            assertNull("lonely full-width pin sort text row must be gone", find("置顶按完成时间"))
-            assertNotNull("compact pin sort button lives in title bar", find("置顶按完成时间排序"))
+            // Old blank horizontal row holding "Pins by finish time" must be gone!
+            assertNull("lonely full-width pin sort text row must be gone", find("Pins by finish time"))
+            assertNotNull("compact pin sort button lives in title bar", find("Sort pins by finish time"))
             shot("01-codex-list-clean")
 
             // Tapping title-bar sort icon activates completion-time sort with slim balanced status bar
-            tap("置顶按完成时间排序")
-            waitFor("slim sorted banner shown") { find("置顶已按完成时间排序") != null && find("恢复原顺序") != null }
+            tap("Sort pins by finish time")
+            waitFor("slim sorted banner shown") { find("Pins sorted by completion") != null && find("Restore order") != null }
             shot("02-codex-list-sorted")
 
             // Restoring removes the banner cleanly
-            tap("恢复原顺序")
-            waitFor("sorted banner removed") { find("置顶已按完成时间排序") == null }
+            tap("Restore order")
+            waitFor("sorted banner removed") { find("Pins sorted by completion") == null }
         } finally {
             inst.runOnMainSync { KhThemeState.select(app, priorSkin) }
         }
@@ -1222,26 +1222,26 @@ class ReaderAndAnswerInstrumentedTest {
             apply.invoke(repo, JSONObject().put("sourceDeviceId", connectorId), "followup.queued", "demo-a1", q2)
 
             waitFor("antigravity desktop queue card and send-now action visible") {
-                find("全部立即发送") != null && nodes().any { it.text?.toString()?.contains("电脑等待队列") == true }
+                find("Send now (all)") != null && nodes().any { it.text?.toString()?.contains("PC queue") == true }
             }
             shot("01-ag-queue-collapsed")
 
-            // Expand queue card and verify per-item 立即发送 & 取消待发送 buttons
-            tap("展开待发送")
+            // Expand queue card and verify per-item Send now and Cancel buttons
+            tap("Show queue")
             waitFor("expanded queue items with per-item send-now") {
-                find("立即发送 1") != null && find("立即发送 2") != null && find("取消待发送 1") != null
+                find("Send message 1 now") != null && find("Send message 2 now") != null && find("Cancel queued message 1") != null
             }
             shot("02-ag-queue-expanded")
 
-            // Type text into composer -> SendModeToggle (排队 / 立即发送) MUST appear for Antigravity!
-            val input = find("输入消息")
+            // Type text into composer -> SendModeToggle (Queue / Send now) MUST appear for Antigravity!
+            val input = find("Message")
             assertNotNull("composer input exists", input)
             val b = bounds(input!!)
             shell("input -d $display tap ${b.centerX()} ${b.centerY()}")
             SystemClock.sleep(250)
             shell("input -d $display text hello")
             waitFor("send mode toggle visible for antigravity") {
-                find("排队") != null && find("立即发送") != null
+                find("Queue") != null && find("Send now") != null
             }
             shot("03-ag-send-mode-toggle")
         } finally {

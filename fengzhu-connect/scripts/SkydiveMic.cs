@@ -650,7 +650,7 @@ namespace KhLink {
         internal static string TaskXml(string user,string launcher) {
             return "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n"+
                 "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"+
-                "<RegistrationInfo><Description>khLink Skydive 开麦助手。只为已授权的手机打开 Skydive 听音、重试或继续任务。</Description></RegistrationInfo>"+
+                "<RegistrationInfo><Description>khLink Skydive mic helper. Only authorised phones can start listening or request a retry or resume.</Description></RegistrationInfo>"+
                 "<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>"+user+"</UserId></LogonTrigger></Triggers>"+
                 "<Principals><Principal id=\"Author\"><UserId>"+user+"</UserId><LogonType>InteractiveToken</LogonType>"+
                 "<RunLevel>HighestAvailable</RunLevel></Principal></Principals>"+

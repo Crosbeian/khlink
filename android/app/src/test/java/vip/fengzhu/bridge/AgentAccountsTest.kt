@@ -24,7 +24,7 @@ class AgentAccountsTest {
         val state = parseAgentAccounts(JSONObject("""{"backend":"codex","snapshotAt":10,"readonly":false,"profiles":[{"id":"${"b".repeat(32)}","name":"test@example.com","active":true,"quota":{"week":{"remaining":95,"resetsAt":1000,"observedAt":9}}}]}"""))!!
         assertTrue(state.readonly)
         assertNull(state.active!!.fiveHour)
-        assertEquals("账号 1", state.active!!.name)
+        assertEquals("Account 1", state.active!!.name)
     }
     @Test fun oldQuestionDoesNotTurnCompletedThreadIntoBusyOrRingAgain() {
         val pending = CodexQuestionState("t", listOf(CodexQuestion("q", "问题", emptyList())), "i", 10, 20)

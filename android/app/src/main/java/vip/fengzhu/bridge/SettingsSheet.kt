@@ -103,7 +103,7 @@ internal fun SettingsSheet(
     close: () -> Unit,
     saveEnabled: Boolean,
     save: () -> Unit,
-    saveLabel: String = "保存",
+    saveLabel: String = "Save",
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val look = Look
@@ -161,7 +161,7 @@ private fun SheetHeader(title: String, subtitle: String?, close: () -> Unit) {
                     Text(title, color = p.ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     if (!subtitle.isNullOrBlank()) Text(subtitle, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
-                Box(Modifier.size(34.dp).clip(CircleShape).background(p.surfaceAlt).clickable(onClick = close).semantics { contentDescription = "关闭" }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).clip(CircleShape).background(p.surfaceAlt).clickable(onClick = close).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Close, null, Modifier.size(18.dp), tint = p.muted)
                 }
             }
@@ -172,7 +172,7 @@ private fun SheetHeader(title: String, subtitle: String?, close: () -> Unit) {
                     Text(title, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     if (!subtitle.isNullOrBlank()) Text(subtitle, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = close).semantics { contentDescription = "关闭" }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = close).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Close, null, Modifier.size(18.dp), tint = p.muted)
                 }
             }
@@ -185,7 +185,7 @@ private fun SheetHeader(title: String, subtitle: String?, close: () -> Unit) {
                     Text(title, color = p.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp)
                     if (!subtitle.isNullOrBlank()) Text(subtitle, color = p.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                Box(Modifier.size(36.dp).clickable(onClick = close).semantics { contentDescription = "关闭" }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp).clickable(onClick = close).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Close, null, Modifier.size(20.dp), tint = p.ink)
                 }
             }
@@ -193,7 +193,7 @@ private fun SheetHeader(title: String, subtitle: String?, close: () -> Unit) {
             Spacer(Modifier.height(8.dp))
         }
         SheetLook.Chat -> Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp).size(36.dp).clip(CircleShape).clickable(onClick = close).semantics { contentDescription = "关闭" }, contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp).size(36.dp).clip(CircleShape).clickable(onClick = close).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Close, null, Modifier.size(20.dp), tint = p.ink)
             }
             Column(Modifier.align(Alignment.Center).padding(horizontal = 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -213,19 +213,19 @@ private fun SheetActions(cancel: () -> Unit, enabled: Boolean, label: String, sa
     Row(Modifier.fillMaxWidth().then(pad), horizontalArrangement = Arrangement.spacedBy(10.dp, if (look == SheetLook.Codex) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
         when (look) {
             SheetLook.Sand -> {
-                SheetButton("取消", Modifier.weight(1f).height(48.dp), RoundedCornerShape(14.dp), p.surfaceAlt, p.ink, null, true, cancel)
+                SheetButton("Cancel", Modifier.weight(1f).height(48.dp), RoundedCornerShape(14.dp), p.surfaceAlt, p.ink, null, true, cancel)
                 SheetButton(label, Modifier.weight(1.6f).height(48.dp), RoundedCornerShape(14.dp), p.accent, Color.White, null, enabled, save)
             }
             SheetLook.Codex -> {
-                SheetButton("取消", Modifier.height(36.dp), RoundedCornerShape(8.dp), Color.Transparent, p.ink, BorderStroke(0.5.dp, p.divider), true, cancel, 16.dp)
+                SheetButton("Cancel", Modifier.height(36.dp), RoundedCornerShape(8.dp), Color.Transparent, p.ink, BorderStroke(0.5.dp, p.divider), true, cancel, 16.dp)
                 SheetButton(label, Modifier.height(36.dp), RoundedCornerShape(8.dp), p.accent, Color.White, null, enabled, save, 20.dp)
             }
             SheetLook.Minimal -> {
-                SheetButton("取消", Modifier.weight(1f).height(48.dp), RoundedCornerShape(2.dp), Color.Transparent, p.ink, BorderStroke(1.dp, p.ink), true, cancel)
+                SheetButton("Cancel", Modifier.weight(1f).height(48.dp), RoundedCornerShape(2.dp), Color.Transparent, p.ink, BorderStroke(1.dp, p.ink), true, cancel)
                 SheetButton(label, Modifier.weight(1f).height(48.dp), RoundedCornerShape(2.dp), p.ink, Color.White, null, enabled, save)
             }
             SheetLook.Chat -> {
-                SheetButton("取消", Modifier.weight(1f).height(46.dp), RoundedCornerShape(6.dp), p.surface, p.ink, null, true, cancel)
+                SheetButton("Cancel", Modifier.weight(1f).height(46.dp), RoundedCornerShape(6.dp), p.surface, p.ink, null, true, cancel)
                 SheetButton(label, Modifier.weight(1f).height(46.dp), RoundedCornerShape(6.dp), p.accent, Color.White, null, enabled, save)
             }
         }
@@ -374,7 +374,7 @@ private fun RiskTag() {
     Box(
         Modifier.clip(shape).then(if (Look == SheetLook.Minimal) Modifier.border(0.75.dp, p.danger, shape) else Modifier.background(p.dangerContainer))
             .padding(horizontal = 6.dp, vertical = 1.dp),
-    ) { Text("高风险", color = p.danger, fontSize = 10.sp, fontWeight = FontWeight.Medium) }
+    ) { Text("High risk", color = p.danger, fontSize = 10.sp, fontWeight = FontWeight.Medium) }
 }
 
 /**

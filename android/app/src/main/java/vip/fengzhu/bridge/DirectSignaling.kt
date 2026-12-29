@@ -51,20 +51,20 @@ internal fun directResumeTargets(hosts: List<String>, port: Int, broadcasts: Lis
 // The return path only carries an encrypted, one-use WebRTC answer. It never
 // receives an account token, password, master key, Agent command or file.
 internal object DirectSignaling {
-    const val NO_ACK = "未收到电脑的握手回执，请确认手机和电脑在同一 Wi-Fi 或热点，电脑连接码仍有效"
-    const val NO_CHANNEL = "电脑已回应，数据通道未建立。请检查局域网是否允许设备互访，然后重新连接"
-    const val NO_WELCOME = "数据通道已建立，电脑尚未确认会话。请检查电脑连接器状态，然后重新连接"
+    const val NO_ACK = "No response. Check both devices are on the same Wi-Fi or hotspot and the code is current."
+    const val NO_CHANNEL = "The PC responded but the data channel failed. Check that devices can reach each other on this network."
+    const val NO_WELCOME = "The PC has not confirmed the session. Check the connector and reconnect."
     data class Endpoint(val host: String, val port: Int)
 
     fun endpoints(offer: JSONObject): List<Endpoint> {
-        val value = offer.optJSONObject("signaling") ?: error("电脑直连码版本较旧，请更新电脑端后重新生成")
-        require(value.optInt("v") == 1 && value.optString("transport") == "udp") { "不支持的自动连接方式" }
+        val value = offer.optJSONObject("signaling") ?: error("This code is outdated. Update the PC app and generate a new one.")
+        require(value.optInt("v") == 1 && value.optString("transport") == "udp") { "Unsupported automatic connection method." }
         val rows = value.getJSONArray("endpoints")
-        require(rows.length() in 1..8) { "电脑未提供可用连接地址" }
+        require(rows.length() in 1..8) { "No usable PC address received." }
         return (0 until rows.length()).map { index ->
             val row = rows.getJSONObject(index)
             val host = row.getString("host"); val port = row.getInt("port")
-            require(validDirectSignalEndpoint(host, port)) { "无效的电脑连接地址" }
+            require(validDirectSignalEndpoint(host, port)) { "Invalid PC address." }
             Endpoint(host, port)
         }.distinct()
     }
@@ -78,7 +78,7 @@ internal object DirectSignaling {
         val encrypted = crypto.encryptWithKey(key, kind, null, id, JSONObject().put("payload", answer))
         val raw = JSONObject().put("id", id).put("kind", kind)
             .put("nonce", encrypted.first).put("ciphertext", encrypted.second).toString().toByteArray(Charsets.UTF_8)
-        require(raw.size in 1..16 * 1024) { "握手信息过大" }
+        require(raw.size in 1..16 * 1024) { "Handshake too large." }
         val total = (raw.size + 799) / 800
         val packets = (0 until total).map { index ->
             JSONObject().put("v", 1).put("id", id).put("packet", packetId).put("index", index).put("total", total)
@@ -92,7 +92,7 @@ internal object DirectSignaling {
             var nextSend = 0L
             while (System.currentTimeMillis() < deadline) {
                 job.ensureActive()
-                check(!cancelled()) { "直连已取消" }
+                check(!cancelled()) { "Direct connection cancelled." }
                 if (System.currentTimeMillis() >= nextSend) {
                     for ((host, port) in targets) for (bytes in packets) {
                         runCatching { socket.send(DatagramPacket(bytes, bytes.size, host, port)) }
@@ -108,7 +108,7 @@ internal object DirectSignaling {
                     crypto.decryptWithKey(key, "direct.ack", null, id, frame.getString("nonce"), frame.getString("ciphertext"))
                         .also { require(it.optString("packet") == packetId) }
                 }.getOrNull() ?: continue
-                check(ack.optBoolean("accepted")) { ack.optString("error", "电脑未接受本次连接，请重新生成二维码") }
+                check(ack.optBoolean("accepted")) { ack.optString("error", "The PC did not accept this connection. Generate a new QR code.") }
                 return
             }
         }
@@ -121,7 +121,7 @@ internal object DirectSignaling {
      * so a broadcast cannot be answered by anyone else.
      */
     suspend fun resume(pcId: String, deviceId: String, key: ByteArray, targets: List<Endpoint>, crypto: CryptoStore, timeoutMs: Long = 4_000): JSONObject {
-        require(targets.isNotEmpty()) { "没有可用的电脑地址，请重新扫码" }
+        require(targets.isNotEmpty()) { "No PC address available. Scan again." }
         val id = UUID.randomUUID().toString()
         val encrypted = crypto.encryptWithKey(key, "direct.resume", null, id,
             JSONObject().put("pcId", pcId).put("deviceId", deviceId).put("sentAt", System.currentTimeMillis()))
@@ -146,13 +146,13 @@ internal object DirectSignaling {
                     require(frame.optInt("v") == 1 && frame.optString("kind") == "direct.resume.offer" && frame.optString("id") == id)
                     crypto.decryptWithKey(key, "direct.resume.offer", null, id, frame.getString("nonce"), frame.getString("ciphertext"))
                 }.getOrNull() ?: continue
-                check(reply.optBoolean("ok")) { reply.optString("error", "电脑拒绝了重连，请重新扫码") }
+                check(reply.optBoolean("ok")) { reply.optString("error", "The PC refused to reconnect. Scan again.") }
                 val offer = reply.getJSONObject("offer")
-                require(offer.optString("pcId") == pcId) { "电脑身份与配对记录不匹配" }
+                require(offer.optString("pcId") == pcId) { "The PC does not match the paired device." }
                 DirectQr.validateOffer(offer)
                 return offer
             }
         }
-        error("局域网里没有找到这台电脑")
+        error("Could not find this PC on the local network.")
     }
 }

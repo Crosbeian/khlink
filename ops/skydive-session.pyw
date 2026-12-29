@@ -21,16 +21,16 @@ def run():
     child = None
     def line(text, font=10, color="#54677d", bold=False):
         label = tk.Label(window, text=text, bg=BG, fg=color, justify="center",
-                         font=("Microsoft YaHei UI", font, "bold" if bold else "normal"))
+                         font=("Segoe UI", font, "bold" if bold else "normal"))
         label.pack(padx=20, pady=4)
         return label
     tk.Frame(window, height=15, bg=BG).pack()
     line("khLink    /    WINDOWS", 9, "#316c9c", True)
-    title = line("Skydive 临时直连", 16, "#132b40", True)
-    details = line("正在准备一次性连接码…")
+    title = line("Skydive · Temporary connection", 16, "#132b40", True)
+    details = line("Preparing a one-time code…")
     canvas = tk.Canvas(window, width=340, height=340, bg="white", highlightthickness=0)
     canvas.pack(pady=12)
-    help_text = line("仅在本机允许后共享，默认只能查看。")
+    help_text = line("Approve sharing on this PC first. Access starts as view only.")
     def close():
         if child and child.poll() is None:
             try:
@@ -40,7 +40,7 @@ def run():
                 if child.poll() is None:
                     child.terminate()
         window.destroy()
-    button = tk.Button(window, text="取消连接", font=("Microsoft YaHei UI", 10), relief="flat",
+    button = tk.Button(window, text="Cancel connection", font=("Segoe UI", 10), relief="flat",
                        bg="#deebf5", fg="#214d72", padx=26, pady=6, command=close)
     button.pack(pady=(9, 20))
     window.protocol("WM_DELETE_WINDOW", close)
@@ -78,8 +78,8 @@ def run():
                     window.passed = True
                     close()
                     return
-                details.configure(text="手机和电脑连接同一网络，在 khLink 设置中\n打开「Skydive 远程桌面」，点「扫码申请共享」。")
-                help_text.configure(text="仅自己扫码，5 分钟内有效。\n在电脑确认后才会共享画面。")
+                details.configure(text="Connect your phone to the same network as this PC.\nIn khLink, open Skydive, then Other ways to connect\nand choose Scan to share.")
+                help_text.configure(text="Only scan with your own phone. The code lasts 5 minutes.\nSharing begins after you approve it on this PC.")
                 continue
             status = data.get("status")
             if status == "checked":
@@ -88,18 +88,18 @@ def run():
             canvas.image = None
             canvas.pack_forget()
             if status == "connected":
-                title.configure(text="已连接手机，请核对授权窗口")
-                details.configure(text="核对两端显示的数字，再选择屏幕和共享权限。")
-                button.configure(text="断开临时连接")
-                help_text.configure(text="关闭此窗口会断开共享。\nSkydive 任务和麦克风需要单独停止。")
+                title.configure(text="Phone connected")
+                details.configure(text="Check that the codes match on both devices.\nChoose a screen and permissions on this PC.")
+                button.configure(text="Disconnect")
+                help_text.configure(text="Closing this window ends sharing.\nStop Skydive tasks and the mic separately.")
             elif status in ("closed","expired"):
                 close()
                 return
             else:
-                title.configure(text="未能建立临时直连")
-                details.configure(text="请检查本机网络和连接器依赖，重新打开此窗口。")
-                help_text.configure(text="原有账号连接未改变。")
-                button.configure(text="关闭")
+                title.configure(text="Connection failed")
+                details.configure(text="Check the network and connector dependencies,\nthen reopen this window.")
+                help_text.configure(text="Your account connection has not changed.")
+                button.configure(text="Close")
                 if check:
                     close()
                     return

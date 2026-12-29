@@ -11,11 +11,11 @@ class HomeAgentNavigationTest {
         val labels = HOME_AGENT_IDS.associateWith(::chatAgentTabLabel)
         assertEquals(HOME_AGENT_IDS.size, labels.values.toSet().size)
         assertTrue(labels.values.all { it.isNotBlank() && it.length <= 4 })
-        assertEquals("我", chatAgentTabLabel("me"))
+        assertEquals("Me", chatAgentTabLabel("me"))
     }
     @Test fun computerPresenceDoesNotClaimOnlineFromAStaleSnapshotWhenPhoneHasNoNetwork() {
         assertEquals(ComputerPresence.Unknown, computerPresence(false, 99_000L, 100_000L))
-        assertEquals("状态待确认", computerPresenceLabel(computerPresence(false, 99_000L, 100_000L)))
+        assertEquals("Unknown", computerPresenceLabel(computerPresence(false, 99_000L, 100_000L)))
         assertEquals(ComputerPresence.Online, computerPresence(true, 99_000L, 100_000L))
         assertEquals(ComputerPresence.Offline, computerPresence(true, 50_000L, 100_000L))
         // A heartbeat can arrive after the UI's most recent periodic clock tick.
@@ -143,9 +143,9 @@ class HomeAgentNavigationTest {
     }
 
     @Test fun hermesModelsReadAsMoaPresetsOrShortNames() {
-        assertEquals("专家会诊 · panel", hermesModelLabel("moa/panel"))
-        assertEquals("专家会诊 · quick", hermesModelLabel("quick"))
-        assertEquals("默认模型", hermesModelLabel(""))
+        assertEquals("Expert panel · panel", hermesModelLabel("moa/panel"))
+        assertEquals("Expert panel · quick", hermesModelLabel("quick"))
+        assertEquals("Default model", hermesModelLabel(""))
         assertEquals(shortModelName("claude-sonnet-4-6"), hermesModelLabel("custom/custom:claude-sonnet-4-6"))
     }
 }

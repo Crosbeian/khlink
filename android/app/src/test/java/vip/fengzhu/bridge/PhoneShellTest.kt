@@ -25,11 +25,11 @@ class PhoneShellTest {
     fun runViewsParseStatesAndExitCodes() {
         val running = parseShellRun(JSONObject("""{"runId":"r","state":"running","output":"a","offset":1,"exitCode":null,"endedAt":null}"""))
         assertNull(running.exitCode)
-        assertEquals("运行中", shellStateText(running))
+        assertEquals("Running", shellStateText(running))
         val done = parseShellRun(JSONObject("""{"runId":"r","state":"exited","output":"","offset":5,"exitCode":3,"endedAt":9}"""))
-        assertEquals("已结束 · 退出码 3", shellStateText(done))
-        assertEquals("已完成", shellStateText(done.copy(exitCode = 0)))
-        assertEquals("超时已停止", shellStateText(done.copy(state = "timeout")))
+        assertEquals("Finished · exit code 3", shellStateText(done))
+        assertEquals("Completed", shellStateText(done.copy(exitCode = 0)))
+        assertEquals("Stopped after timeout", shellStateText(done.copy(state = "timeout")))
         val status = parseShellStatus(JSONObject("""{"enabled":true,"allowed":false,"platform":"win32","timeoutSec":300}"""))
         assertTrue(status.enabled); assertFalse(status.allowed); assertEquals(300, status.timeoutSec)
     }

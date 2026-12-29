@@ -21,7 +21,7 @@ enum class OnboardingState(val stored: String) {
 
 /** The guide's steps, in order. */
 enum class OnboardingStep(val title: String) {
-    Theme("选一个主题"), Agents("智能体"), Alerts("提醒与后台"), Finish("准备好了");
+    Theme("Choose a theme"), Agents("Agents"), Alerts("Alerts and battery"), Finish("Ready");
     val next get() = entries.getOrNull(ordinal + 1)
     val previous get() = entries.getOrNull(ordinal - 1)
 }

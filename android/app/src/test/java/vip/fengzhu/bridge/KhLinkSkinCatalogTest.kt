@@ -9,7 +9,7 @@ class KhLinkSkinCatalogTest {
     @Test
     fun codexThemeCanBeRestoredWithoutChangingExistingThemes() {
         val theme = KhLinkSkinCatalog.byId("codex")
-        assertEquals("Codex 风格主题", theme.name)
+        assertEquals("Codex", theme.name)
         assertTrue(theme.codexLayout)
         assertFalse(theme.chatLayout)
         assertEquals(KhLinkSkinCatalog.minimal, KhLinkSkinCatalog.byId(null))

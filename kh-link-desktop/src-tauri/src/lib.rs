@@ -167,7 +167,7 @@ where
 {
     tauri::async_runtime::spawn_blocking(operation)
         .await
-        .map_err(|error| format!("后台操作异常结束：{error}"))?
+        .map_err(|error| format!("Background task failed. {error}"))?
 }
 
 #[derive(Serialize)]
@@ -197,7 +197,7 @@ struct PairingView {
 }
 
 pub(crate) fn app_dir() -> Result<PathBuf, String> {
-    let base = dirs::config_dir().ok_or_else(|| "无法定位用户配置目录".to_string())?;
+    let base = dirs::config_dir().ok_or_else(|| "Could not locate the settings folder".to_string())?;
     Ok(base.join("KHLink"))
 }
 
@@ -214,7 +214,7 @@ fn diagnostics_state_path() -> Result<PathBuf, String> {
 }
 
 pub(crate) fn connector_config_path() -> Result<PathBuf, String> {
-    let base = dirs::config_dir().ok_or_else(|| "无法定位用户配置目录".to_string())?;
+    let base = dirs::config_dir().ok_or_else(|| "Could not locate the settings folder".to_string())?;
     Ok(base.join("FengzhuAgentBridge").join("config.json"))
 }
 
@@ -321,7 +321,7 @@ fn load_runtime() -> Runtime {
 
 fn save_runtime(runtime: &Runtime) -> Result<(), String> {
     let directory = app_dir()?;
-    fs::create_dir_all(&directory).map_err(|error| format!("创建配置目录失败：{error}"))?;
+    fs::create_dir_all(&directory).map_err(|error| format!("Could not create the settings folder. {error}"))?;
     let plain = serde_json::to_vec(&runtime.secrets).map_err(|error| error.to_string())?;
     let stored = StoredFile {
         server: runtime.server.clone(),
@@ -355,13 +355,13 @@ fn request(
         client_builder = client_builder.no_proxy();
     } else if let Some(proxy) = wininet_proxy_url() {
         client_builder = client_builder
-            .proxy(reqwest::Proxy::all(proxy).map_err(|error| format!("代理配置无效：{error}"))?);
+            .proxy(reqwest::Proxy::all(proxy).map_err(|error| format!("Invalid proxy settings. {error}"))?);
     }
     let client = client_builder.build().map_err(|error| error.to_string())?;
     let mut builder = match method {
         "GET" => client.get(url),
         "POST" => client.post(url),
-        _ => return Err("不支持的请求方法".into()),
+        _ => return Err("Unsupported request method".into()),
     };
     if let Some(token) = token {
         builder = builder.bearer_auth(token);
@@ -371,14 +371,14 @@ fn request(
     }
     let response = builder
         .send()
-        .map_err(|error| format!("无法连接 khLink 服务：{error:?}"))?;
+        .map_err(|error| format!("Could not reach khLink. {error:?}"))?;
     let status = response.status();
     let value = response.json::<Value>().unwrap_or_else(|_| json!({}));
     if !status.is_success() {
         let message = value
             .get("message")
             .and_then(Value::as_str)
-            .unwrap_or("服务请求失败");
+            .unwrap_or("Service request failed");
         return Err(format!("{message} ({})", status.as_u16()));
     }
     Ok(value)
@@ -770,7 +770,7 @@ fn connector_status() -> Value {
     fs::read_to_string(path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_else(|| json!({ "online": false, "label": "连接器未运行" }))
+        .unwrap_or_else(|| json!({ "online": false, "label": "Connector stopped" }))
 }
 
 /// How many sessions wait for the user right now, from a fresh status file.
@@ -900,7 +900,7 @@ fn record_connector_observation(connector: &Value) {
     };
     let entry = json!({
         "at": now_ms(), "level": level, "kind": kind,
-        "message": if online && heartbeat_fresh && lifecycle == "running" { "内置后台引擎状态已恢复" } else { "内置后台引擎状态异常或心跳过期" },
+        "message": if online && heartbeat_fresh && lifecycle == "running" { "Built-in service restored" } else { "Service unhealthy or heartbeat overdue" },
         "online": online, "heartbeatFresh": heartbeat_fresh,
         "restartSafe": restart_safe,
         "heartbeatAgeMs": if age == u64::MAX { Value::Null } else { json!(age) },
@@ -1175,10 +1175,10 @@ fn diagnostics() -> Result<Value, String> {
         "current": connector,
         "engineMode": embedded_engine::engine_mode_name(),
         "checks": [
-            { "name": "运行架构", "ok": true, "message": if bundled { "一体化内置引擎" } else { "外部计划任务引擎" } },
-            { "name": "内置引擎心跳", "ok": online && heartbeat_fresh, "message": if online && heartbeat_fresh { "心跳正常" } else { "心跳缺失或已过期" } },
-            { "name": "状态文件", "ok": status_file_ok, "message": if status_file_ok { "状态文件可读" } else { "尚未发现引擎状态" } },
-            { "name": "生命周期", "ok": lifecycle == "running", "message": format!("当前为 {lifecycle}") },
+            { "name": "Service type", "ok": true, "message": if bundled { "Built-in service" } else { "External scheduled task" } },
+            { "name": "Service heartbeat", "ok": online && heartbeat_fresh, "message": if online && heartbeat_fresh { "Heartbeat received" } else { "Heartbeat missing or overdue" } },
+            { "name": "Status file", "ok": status_file_ok, "message": if status_file_ok { "Status file readable" } else { "Service status unavailable" } },
+            { "name": "Service state", "ok": lifecycle == "running", "message": format!("Current state is {lifecycle}") },
         ],
         "heartbeatAgeMs": if age == u64::MAX { Value::Null } else { json!(age) },
         "entries": recent_diagnostics(100),
@@ -1394,7 +1394,7 @@ fn begin_login_runtime(shared: &Mutex<Runtime>) -> Result<Value, String> {
     }
     if let Err(error) = open::that(&authorization_url) {
         finish_pending_login(shared, &pending.state)?;
-        return Err(format!("无法打开浏览器：{error}"));
+        return Err(format!("Could not open your browser. {error}"));
     }
     Ok(json!({ "status": "browser_opened", "authorizationUrl": authorization_url }))
 }
@@ -1458,7 +1458,7 @@ fn listen_for_callback(
                     if let Ok(mut slot) = result.lock() {
                         *slot = Some(callback);
                     }
-                    let html = "<!doctype html><meta charset=utf-8><title>khLink</title><style>body{font-family:system-ui;margin:80px;text-align:center;color:#18201d}h1{font-size:28px}</style><h1>授权已收到</h1><p>请返回 khLink 查看登录结果，可以关闭此页面。</p>";
+                    let html = "<!doctype html><meta charset=utf-8><title>khLink</title><style>body{font-family:system-ui;margin:80px;text-align:center;color:#18201d}h1{font-size:28px}</style><h1>Authorisation received</h1><p>You can close this page. Return to khLink to check your sign-in status.</p>";
                     let response = format!(
                         "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                         html.len(),
@@ -1716,7 +1716,7 @@ async fn create_pairing(state: State<'_, AppState>) -> Result<PairingView, Strin
         let expires_at = response
             .get("expiresAt")
             .and_then(Value::as_u64)
-            .ok_or_else(|| "配对响应缺少 expiresAt".to_string())?;
+            .ok_or_else(|| "No expiry time in pairing response".to_string())?;
         let payload = format!(
             "khlink://pair?v=2&server={}&id={}&secret={}&expiresAt={}",
             url::form_urlencoded::byte_serialize(server.as_bytes()).collect::<String>(),
@@ -1725,7 +1725,7 @@ async fn create_pairing(state: State<'_, AppState>) -> Result<PairingView, Strin
             expires_at
         );
         let code =
-            QrCode::new(payload.as_bytes()).map_err(|error| format!("二维码生成失败：{error}"))?;
+            QrCode::new(payload.as_bytes()).map_err(|error| format!("Could not generate a QR code. {error}"))?;
         let qr_svg = code
             .render::<svg::Color>()
             .min_dimensions(256, 256)
@@ -1746,18 +1746,18 @@ async fn create_pairing(state: State<'_, AppState>) -> Result<PairingView, Strin
 pub(crate) fn direct_control_credentials() -> Result<(u64, String), String> {
     let directory = connector_config_path()?
         .parent()
-        .ok_or("连接器目录无效")?
+        .ok_or("Invalid connector folder")?
         .to_path_buf();
     let control: Value = serde_json::from_str(
         &fs::read_to_string(directory.join("direct-control.json"))
-            .map_err(|_| "请启动支持本地工作台的新版本连接器".to_string())?,
+            .map_err(|_| "Start a newer connector with local workspace support".to_string())?,
     )
     .map_err(|e| e.to_string())?;
     let port = control
         .get("port")
         .and_then(Value::as_u64)
         .filter(|p| *p > 0 && *p <= 65535)
-        .ok_or("本机控制端口无效")?;
+        .ok_or("Invalid local control port")?;
     let token = String::from_utf8(unprotect(
         &B64.decode(field(&control, "protected")?)
             .map_err(|e| e.to_string())?,
@@ -1785,14 +1785,14 @@ fn direct_request(method: &str, route: &str, body: Option<Value>) -> Result<Valu
     }
     let response = request
         .send()
-        .map_err(|e| format!("本机直连控制暂不可用：{e}"))?;
+        .map_err(|e| format!("Direct pairing is unavailable. {e}"))?;
     let success = response.status().is_success();
     let value: Value = response.json().map_err(|e| e.to_string())?;
     if !success {
         return Err(value
             .get("error")
             .and_then(Value::as_str)
-            .unwrap_or("直连操作失败")
+            .unwrap_or("Direct pairing failed")
             .to_string());
     }
     Ok(value)
@@ -1880,7 +1880,7 @@ async fn direct_status(qr: Option<bool>) -> Result<Value, String> {
 fn with_direct_qr(mut value: Value) -> Result<Value, String> {
     let payload = field(&value, "payload")?;
     let code = qrcode::QrCode::with_error_correction_level(payload.as_bytes(), qrcode::EcLevel::L)
-        .map_err(|e| format!("二维码生成失败：{e}"))?;
+        .map_err(|e| format!("Could not generate a QR code. {e}"))?;
     value["qrSvg"] = Value::String(
         code.render::<qrcode::render::svg::Color>()
             .min_dimensions(512, 512)
@@ -1973,7 +1973,7 @@ async fn confirm_pairing(state: State<'_, AppState>, id: String) -> Result<Value
             None,
         )?;
         if status.get("status").and_then(Value::as_str) != Some("pending") {
-            return Err("手机尚未提交配对申请".into());
+            return Err("Waiting for a pairing request from the phone".into());
         }
         let device_id = field(&status, "deviceId")?;
         let public_key = field(&status, "publicKey")?;
@@ -2021,7 +2021,7 @@ async fn set_autostart(enabled: bool) -> Result<bool, String> {
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
         let (key, _) = hkcu
             .create_subkey(RUN_KEY)
-            .map_err(|error| format!("无法修改开机启动：{error}"))?;
+            .map_err(|error| format!("Could not change startup settings. {error}"))?;
         if enabled {
             let path = std::env::current_exe().map_err(|error| error.to_string())?;
             key.set_value(RUN_VALUE, &format!("\"{}\" --background", path.display()))
@@ -2110,7 +2110,7 @@ async fn desktop_update_apply(app: tauri::AppHandle) -> Result<Value, String> {
 
 #[tauri::command]
 fn open_external(url: String) -> Result<(), String> {
-    let parsed = Url::parse(&url).map_err(|_| "链接无效".to_string())?;
+    let parsed = Url::parse(&url).map_err(|_| "Invalid link".to_string())?;
     let allowed = matches!(
         parsed.host_str(),
         Some("khsci.com")
@@ -2120,7 +2120,7 @@ fn open_external(url: String) -> Result<(), String> {
             | Some("antigravity.google")
     );
     if parsed.scheme() != "https" || !allowed {
-        return Err("只允许打开 KH 官方 HTTPS 链接".into());
+        return Err("Only official KH links over HTTPS are allowed".into());
     }
     open::that(url).map_err(|error| error.to_string())
 }
@@ -2132,12 +2132,12 @@ static LAST_TRAY_REBUILD: OnceLock<Mutex<Option<Instant>>> = OnceLock::new();
 
 fn tray_tooltip(waiting: usize, update: bool) -> String {
     let tip = if waiting > 0 {
-        format!("khLink · {waiting} 个会话等你处理")
+        format!("khLink · Chats awaiting your input · {waiting}")
     } else {
         "khLink".to_string()
     };
     if update {
-        format!("{tip} · 有可用更新，点击打开控制台")
+        format!("{tip} · Update available. Click to open khLink")
     } else {
         tip
     }
@@ -2153,11 +2153,11 @@ fn build_main_tray_icon(
     icon: Option<tauri::image::Image<'static>>,
     tooltip: &str,
 ) -> tauri::Result<tauri::tray::TrayIcon> {
-    let show = MenuItem::with_id(app, "show", "打开 khLink", true, None::<&str>)?;
-    let restart = MenuItem::with_id(app, "restart_engine", "重启内置后台引擎", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "show", "Open khLink", true, None::<&str>)?;
+    let restart = MenuItem::with_id(app, "restart_engine", "Restart service", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let quit_ui = MenuItem::with_id(app, "quit", "关闭界面（保持手机连接）", true, None::<&str>)?;
-    let quit_all_item = MenuItem::with_id(app, "quit_all", "完全退出 khLink", true, None::<&str>)?;
+    let quit_ui = MenuItem::with_id(app, "quit", "Close window and keep phone connected", true, None::<&str>)?;
+    let quit_all_item = MenuItem::with_id(app, "quit_all", "Quit khLink and disconnect", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &restart, &separator, &quit_ui, &quit_all_item])?;
     let mut builder = TrayIconBuilder::with_id("main");
     if let Some(icon) = icon {
@@ -2223,7 +2223,7 @@ fn ensure_main_tray_alive(
         append_custom_diagnostic(
             "warn",
             "tray_icon_restored",
-            "检测到系统托盘图标丢失，已自动重新注册",
+            "Restored the missing tray icon",
             &status,
         );
         return true;
@@ -2280,8 +2280,8 @@ pub(crate) fn hide_main_window_to_tray(window: &tauri::WebviewWindow) -> Result<
         ensure_main_tray_alive(&app, icon, &tip, false);
         if first_hide {
             notifications::notify_if_appropriate(
-                "khLink 已最小化到托盘",
-                "正在后台保持连接；左键托盘图标恢复，右键可退出。",
+                "khLink minimised to tray",
+                "Your connection is still active. Click the tray icon to reopen khLink or right-click to quit.",
                 None,
             );
         }
@@ -2429,7 +2429,7 @@ pub fn run() {
                 append_custom_diagnostic(
                     "warn",
                     "tray_icon_startup_failed",
-                    "暂时无法注册 khLink 托盘图标，稍后自动重试。",
+                    "Could not add the khLink tray icon. Retrying shortly.",
                     &Value::Null,
                 );
             }
@@ -2529,7 +2529,7 @@ pub fn run() {
             #[cfg(windows)]
             if !background {
                 desktop_startup::show_notice(
-                    "khLink 启动失败。请重新打开 khLink。如果问题持续，启动错误已记录在本机诊断日志中。",
+                    "Could not start khLink. Try again. If the problem continues, see the local diagnostics log.",
                 );
             }
             return;
@@ -2592,11 +2592,11 @@ mod tests {
     #[test]
     fn tray_tooltip_reflects_waiting_and_update_states() {
         assert_eq!(tray_tooltip(0, false), "khLink");
-        assert_eq!(tray_tooltip(2, false), "khLink · 2 个会话等你处理");
-        assert_eq!(tray_tooltip(0, true), "khLink · 有可用更新，点击打开控制台");
+        assert_eq!(tray_tooltip(2, false), "khLink · Chats awaiting your input · 2");
+        assert_eq!(tray_tooltip(0, true), "khLink · Update available. Click to open khLink");
         assert_eq!(
             tray_tooltip(1, true),
-            "khLink · 1 个会话等你处理 · 有可用更新，点击打开控制台"
+            "khLink · Chats awaiting your input · 1 · Update available. Click to open khLink"
         );
     }
 

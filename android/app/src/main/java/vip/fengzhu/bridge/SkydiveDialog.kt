@@ -79,35 +79,35 @@ internal fun skyListenCause(reply: JSONObject): String {
 }
 
 internal fun skyConsentNote(returning: Boolean, canRemember: Boolean): String = when {
-    returning -> "原授权未能复用。请检查电脑是否切换了显示器或分辨率，核对数字后重新选择共享屏幕和权限。"
-    canRemember -> "请在电脑核对数字并选择屏幕和权限。「记住手机」仅对这台手机和当前屏幕配置生效。请求一分钟内有效。"
-    else -> "请在电脑上核对上方数字并选择屏幕，无需输入数字。请求一分钟内有效。"
+    returning -> SkyStrings.consentChanged
+    canRemember -> SkyStrings.consentRemember
+    else -> SkyStrings.consentOnce
 }
 
 internal fun skyVoiceNote(voice: String, listen: String, visible: Boolean, status: String): String = when (voice) {
-    "ready" -> "电脑已就绪"
-    "denied" -> "电脑未授权传音。请在电脑撤销旧授权，重连并允许手机传音。"
-    "missing" -> "电脑需要安装 VB-CABLE 才能传音。"
-    "busy" -> "虚拟麦克风被其他应用占用。"
+    "ready" -> SkyStrings.ready
+    "denied" -> SkyStrings.voiceDenied
+    "missing" -> SkyStrings.cableMissing
+    "busy" -> SkyStrings.cableBusy
     "panel", "input" -> when {
         status == "elsewhere" && !visible && listen in listOf("starting", "manual", "restricted") ->
-            "Skydive 在其他屏幕或被遮挡。请把小窗移到共享屏幕，点麦克风开启听音。"
-        listen == "starting" -> "正在唤起电脑听音…"
-        listen == "confirm" -> "请先处理 Skydive 的确认提示。"
-        listen == "route" -> "请把电脑默认输入设为 CABLE Output。"
-        listen == "permission" -> "请在电脑上允许操作和传音。"
-        listen == "helper" -> "这台手机的开麦助手未运行。请在电脑展开共享详情，点「开麦助手」启用。"
-        listen == "restricted" -> "自动开麦未就绪。请在 Windows 检查这台手机的开麦助手，或手动点 Skydive 麦克风。"
+            SkyStrings.panelHidden
+        listen == "starting" -> SkyStrings.startListening
+        listen == "confirm" -> SkyStrings.confirmOnPc
+        listen == "route" -> SkyStrings.route
+        listen == "permission" -> SkyStrings.grantVoice
+        listen == "helper" -> SkyStrings.helperStopped
+        listen == "restricted" -> SkyStrings.helperRestricted
         listen == "manual" -> when {
-            voice == "panel" -> "电脑未能打开 Skydive，请先在电脑启动它。"
-            visible -> "Skydive 小窗已打开，请点小窗的麦克风开启听音，无需重连。"
-            else -> "未找到开麦按钮，请在电脑上展开 Skydive 并开启麦克风。"
+            voice == "panel" -> SkyStrings.startOnPc
+            visible -> SkyStrings.panelOpen
+            else -> SkyStrings.micMissing
         }
-        else -> if (voice == "panel") "请先打开 Skydive。"
-            else "等待 Skydive 使用 CABLE Output 听音。"
+        else -> if (voice == "panel") SkyStrings.openFirst
+            else SkyStrings.waitingForCable
     }
-    "error" -> "请检查电脑上的 VB-CABLE。"
-    else -> "更新电脑连接器后即可使用。"
+    "error" -> SkyStrings.checkCable
+    else -> SkyStrings.updateConnector
 }
 
 // The dock hides its normal instructions while the start button is enabled.
@@ -182,13 +182,13 @@ private fun SkyQualityMenu(quality: SkyQuality, change: (SkyQuality) -> Unit, mo
     Box(modifier) {
         TextButton({ open = true }, colors = if (overlay) ButtonDefaults.textButtonColors(
             containerColor = Color(0xB8162435), contentColor = Color.White) else ButtonDefaults.textButtonColors()) {
-            Text("画质 · " + quality.label, fontSize = 13.sp)
+            Text(SkyStrings.quality + quality.label, fontSize = 13.sp)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(17.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             SkyQuality.values().forEach { option ->
                 DropdownMenuItem(text = { Text(option.label) },
-                    trailingIcon = { Text(if (option.edge == 0) "随网络调整" else "长边 ≤ " + option.edge + " px") },
+                    trailingIcon = { Text(if (option.edge == 0) SkyStrings.adaptive else SkyStrings.edge + option.edge + " px") },
                     leadingIcon = {
                         if (quality == option) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
                         else Spacer(Modifier.size(24.dp))
@@ -208,36 +208,36 @@ private fun SkyPanelAction(sending: Boolean, quota: Int, modifier: Modifier, onC
         Row(Modifier.padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(if (paused) "已暂停 · 本周剩余 $quota%" else "Skydive 暂不可用", style = MaterialTheme.typography.titleSmall)
-                Text(if (sending) "正在确认电脑上的按钮…" else if (paused) "继续可能恢复听音并消耗额度" else "重试可能恢复任务和听音",
+                Text(if (paused) SkyStrings.paused(quota) else SkyStrings.unavailable, style = MaterialTheme.typography.titleSmall)
+                Text(if (sending) SkyStrings.checkingButton else if (paused) SkyStrings.resumeWarning else SkyStrings.retryWarning,
                     style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
             Button(onClick, enabled = !sending, contentPadding = PaddingValues(horizontal = 14.dp)) {
                 if (sending) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 else Icon(if (paused) Icons.Default.PlayArrow else Icons.Default.Refresh, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(if (sending) "请稍候" else if (paused) "继续" else "重试")
+                Text(if (sending) SkyStrings.wait else if (paused) SkyStrings.resume else SkyStrings.retry)
             }
         }
     }
 }
 
 private val skyReceipts = mapOf(
-    "activated" to "已请求 Windows 打开 Skydive，请核对画面",
-    "visible" to "已看到 Skydive 面板，未重复打开",
-    "present" to "Skydive 面板已经打开，未重复启动",
-    "draft" to "草稿已送到电脑共享窗，尚未交给 Skydive",
-    "filled" to "已填入输入框，请核对内容再发送",
-    "submitted" to "已点击发送，请在画面中核对回复",
-    "stop_requested" to "已请求停止，请核对电脑上的任务和麦克风",
-    "retried" to "已点击电脑上的重试，请查看 Skydive 状态",
-    "resumed" to "已点击电脑上的继续，请核对当前状态",
-    "retryUnavailable" to "未确认电脑按钮，没有执行点击",
-    "changed" to "面板或输入内容已变化，未执行操作",
-    "unavailable" to "无法确认操作结果，请查看电脑，未自动重发"
+    "activated" to SkyStrings.launchRequested,
+    "visible" to SkyStrings.visible,
+    "present" to SkyStrings.alreadyOpen,
+    "draft" to SkyStrings.draftSaved,
+    "filled" to SkyStrings.filled,
+    "submitted" to SkyStrings.submitted,
+    "stop_requested" to SkyStrings.stopRequested,
+    "retried" to SkyStrings.retried,
+    "resumed" to SkyStrings.resumed,
+    "retryUnavailable" to SkyStrings.buttonUnknown,
+    "changed" to SkyStrings.changed,
+    "unavailable" to SkyStrings.unknown
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> SkydiveLink,
     temporary: (String) -> SkydiveLink, dismiss: () -> Unit, autoStart: Boolean = false,
@@ -277,7 +277,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
         askingMic = false
         if (permissionLink != null && permissionLink === connection && screen != null) {
             if (granted) micIntent = SkyMicIntent.Start
-            else voiceMessage = "未授权麦克风，仍可键入文字"
+            else voiceMessage = SkyStrings.micDenied
         }
         permissionLink = null
     }
@@ -302,7 +302,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
             delay(12000)
             if (micIntent.pending) {
                 micIntent = SkyMicIntent.Cancel
-                voiceMessage = "未能确认电脑听音，手机麦克风未开启"
+                voiceMessage = SkyStrings.micOff
             }
         }
     }
@@ -340,7 +340,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
             if (connection === link) {
-                voiceMessage = e.message?.take(100) ?: "语音已断开，请重试"
+                voiceMessage = e.message?.let(::skyDisplayMessage)?.take(100) ?: SkyStrings.voiceLost
                 talking = false
             }
         }
@@ -355,15 +355,15 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
             val value = raw.trim()
             val decoded = runCatching { DirectQr.decode(value) }.getOrNull()
             if (decoded == null) {
-                message = "请使用有效的电脑直连码，过期后需重新生成"
+                message = SkyStrings.invalidCode
                 return
             }
             try { checkSkyOffer(decoded) } catch (e: IllegalStateException) {
-                message = e.message.orEmpty()
+                message = skyDisplayMessage(e.message.orEmpty())
                 return
             }
             offer = value
-            targetName = decoded.optString("pcName").take(60).ifBlank { "Windows · 临时直连" }
+            targetName = decoded.optString("pcName").take(60).ifBlank { SkyStrings.temporary }
         }
         attempt = 1
     }
@@ -391,12 +391,12 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
 
     LifecycleResumeEffect(Unit) {
         onPauseOrDispose {
-            if (!askingMic && attempt != 0) leave("手机离开了共享页，已断开。电脑启用了开麦助手时，会自动停止 Skydive。")
+            if (!askingMic && attempt != 0) leave(SkyStrings.leftScreen)
         }
     }
     LifecycleStartEffect(Unit) {
         onStopOrDispose {
-            if (attempt != 0) leave("手机离开了共享页，已断开。电脑启用了开麦助手时，会自动停止 Skydive。")
+            if (attempt != 0) leave(SkyStrings.leftScreen)
         }
     }
     LaunchedEffect(attempt) {
@@ -430,17 +430,17 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                     if (action?.op == "listen" && reply.optString("receipt") == "changed" &&
                         micIntent == SkyMicIntent.Waiting) {
                         micIntent = SkyMicIntent.Idle
-                        voiceMessage = "画面已刷新，请重新点「开启语音」"
+                        voiceMessage = SkyStrings.refreshed
                     }
                     if (action != null && action.op != "listen" && action.op != "cancelListen") {
                         if (action.op == "fill") filledText = action.text.takeIf { reply.optString("receipt") == "filled" }
                         if (action.op == "submit") filledText = null
-                        message = skyReceipts[reply.optString("receipt")] ?: "未能确认操作结果"
+                        message = skyReceipts[reply.optString("receipt")] ?: SkyStrings.unconfirmed
                         sending = false
                     }
                     if (confirm == "submit" && (view.target != confirmTarget || "submit" !in view.buttons)) {
                         confirm = ""
-                        message = "输入目标已改变，请重新核对"
+                        message = SkyStrings.inputChanged
                     }
                     if (confirm == "open" && "open" !in view.buttons) confirm = ""
                 }
@@ -462,7 +462,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                 action = click?.let { tap -> screen?.let { tap.onFrame(it.id, it.buttons, it.targetFor(tap.op)) } }
                 if (click != null && action == null) {
                     sending = false
-                    message = "操作目标已改变，请重新核对"
+                    message = SkyStrings.targetChanged
                 }
                 // Resolve the tap against the newest acknowledged frame. A cancel
                 // during the desktop request suppresses capture even if ready wins.
@@ -476,22 +476,22 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
             }
         } catch (e: CancellationException) {
             ensureActive()
-            if (connection === link) leave("连接已断开，请在电脑上核对任务状态")
+            if (connection === link) leave(SkyStrings.checkTask)
         }
         catch (e: Exception) {
-            if (connection === link) leave(e.message?.take(120) ?: "共享连接中断")
+            if (connection === link) leave(e.message?.let(::skyDisplayMessage)?.take(120) ?: SkyStrings.shareLost)
         } finally { link?.close() }
     }
     fun send(op: String) {
         confirm = ""
         val current = screen ?: return
         if (op == "submit" && (draft != filledText || confirmTarget != current.target)) {
-            message = "内容或目标已改变，未发送"
+            message = SkyStrings.unsent
             return
         }
         if (!sending && op in current.buttons) {
             sending = actions.trySend(SkyAction(op, current.id, if (op == "retry" || op == "resume") "" else draft, current.targetFor(op))).isSuccess
-            if (sending) message = "正在等待电脑确认…"
+            if (sending) message = SkyStrings.waiting
         }
     }
     // Keep polling, voice and the original lease above the presentation branch.
@@ -523,7 +523,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
         Surface(Modifier.fillMaxSize(), color = colors.surface) {
             Column(if (expanded) Modifier.fillMaxSize() else Modifier.safeDrawingPadding().imePadding()) {
                 if (!expanded) SkyHeader(targetName.ifBlank { computer }, view != null, attempt != 0, ::collapseOrClose) {
-                    leave("已断开共享。电脑启用了开麦助手时，会自动停止 Skydive")
+                    leave(SkyStrings.disconnected)
                 }
                 if (view == null) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 30.dp),
@@ -537,43 +537,43 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                             }
                         }
                         Text(when {
-                            code.isNotEmpty() -> "等待电脑允许共享"
-                            attempt != 0 -> "正在连接电脑…"
-                            else -> "远程桌面已断开"
+                            code.isNotEmpty() -> SkyStrings.awaitingConsent
+                            attempt != 0 -> SkyStrings.connectingPc
+                            else -> SkyStrings.offline
                         }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                         if (code.isNotEmpty()) Text(code.chunked(3).joinToString("  "), style = MaterialTheme.typography.displaySmall, color = colors.primary)
                         Text(when {
                             code.isNotEmpty() -> skyConsentNote(returningPhone, canRemember)
-                            attempt != 0 && listenOnConnect && viaAccount -> "正在连接已授权的电脑，并尝试开启 Skydive 听音。"
-                            attempt != 0 -> "正在向当前电脑申请共享屏幕。"
-                            else -> if (listenOnConnect && viaAccount) "重连后会尝试开启电脑听音。手机麦克风由你手动开启。"
-                                else "请保持电脑解锁。共享时手机保持亮屏，麦克风默认关闭。"
+                            attempt != 0 && listenOnConnect && viaAccount -> SkyStrings.trustedPc
+                            attempt != 0 -> SkyStrings.requesting
+                            else -> if (listenOnConnect && viaAccount) SkyStrings.onReconnect
+                                else SkyStrings.keepUnlocked
                         }, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         if (message.isNotEmpty()) Text(message, color = colors.primary, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                         if (attempt != 0) LinearProgressIndicator(Modifier.width(132.dp))
                         else Button(onClick = { request("") }, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                            Text(if (direct) "申请共享屏幕" else "重新连接当前电脑")
+                            Text(if (direct) SkyStrings.share else SkyStrings.reconnect)
                         }
-                        if (viaAccount && attempt == 0) Text("账号连接会使用中转流量。",
+                        if (viaAccount && attempt == 0) Text(SkyStrings.relayUsage,
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         if (attempt == 0 && !direct) TextButton({ manual = !manual }) {
-                            Text(if (manual) "收起其他连接方式" else "其他连接方式")
+                            Text(if (manual) SkyStrings.hideOptions else SkyStrings.otherOptions)
                         }
                         if (attempt == 0 && !direct && manual) {
-                            Text("仅限同一局域网内的临时直连。不会更换账号或绑定设备。")
+                            Text(SkyStrings.localOnly)
                             Button(onClick = {
                                 offer = ""
-                                scan.launch(ScanOptions().setPrompt("扫描自己电脑上的 khLink 直连码").setBeepEnabled(false).setOrientationLocked(false))
-                            }, modifier = Modifier.fillMaxWidth()) { Text("扫码申请共享") }
+                                scan.launch(ScanOptions().setPrompt(SkyStrings.scanHint).setBeepEnabled(false).setOrientationLocked(false))
+                            }, modifier = Modifier.fillMaxWidth()) { Text(SkyStrings.scan) }
                             if (enterCode) {
                                 OutlinedTextField(value = offer, onValueChange = { if (it.length <= 3000) offer = it.trim() },
-                                    label = { Text("电脑直连码") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                    label = { Text(SkyStrings.code) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                                     visualTransformation = PasswordVisualTransformation())
-                                OutlinedButton({ request(offer) }, Modifier.fillMaxWidth(), enabled = offer.isNotBlank()) { Text("申请共享屏幕") }
-                            } else TextButton({ enterCode = true }, Modifier.align(Alignment.CenterHorizontally)) { Text("输入直连码") }
+                                OutlinedButton({ request(offer) }, Modifier.fillMaxWidth(), enabled = offer.isNotBlank()) { Text(SkyStrings.share) }
+                            } else TextButton({ enterCode = true }, Modifier.align(Alignment.CenterHorizontally)) { Text(SkyStrings.enterCode) }
                         }
-                        if (manual) Text("语音需要在电脑上允许传音，并将 Skydive 输入设为 CABLE Output。",
+                        if (manual) Text(SkyStrings.voiceSetup,
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 } else {
@@ -592,8 +592,8 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                         skyListenFeedback(view.voice, view.listen, canStart, connecting || talking, region != null, view.status)
                     }
                     val voiceNote = when {
-                        connecting -> if (askingMic) "等待手机麦克风授权…" else "正在确认电脑听音…"
-                        !voiceReady && canStart && view.listen.isBlank() -> "同时开启电脑听音和手机传音"
+                        connecting -> if (askingMic) SkyStrings.awaitingMic else SkyStrings.checkingMic
+                        !voiceReady && canStart && view.listen.isBlank() -> SkyStrings.startBoth
                         else -> skyVoiceNote(view.voice, view.listen, region != null, view.status)
                     }
                     val keyboard = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
@@ -622,7 +622,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                                     color = Color.White, style = MaterialTheme.typography.bodySmall)
                                 if (panelAction != null) SkyPanelAction(sending, remaining, Modifier.widthIn(max = 382.dp)) { send(panelAction) }
                                 if (panelAction == null || talking) SkyVoiceDock(canStart, talking || connecting, talking && live, meter, voiceNote, ::toggleVoice,
-                                    Modifier.width(262.dp), compact = true, retry = reconnecting)
+                                    Modifier.width(326.dp), compact = true, retry = reconnecting)
                             }
                         }
                         if (expanded) SkyQualityMenu(quality, { quality = it },
@@ -633,11 +633,11 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                             verticalAlignment = Alignment.CenterVertically) {
                             SkyQualityMenu(quality, { quality = it })
                             val used = connection?.relayedBytes()
-                            Text("${preview.width} × ${preview.height}" + if (used == null) "" else " · 流量 " + skyTraffic(used), Modifier.weight(1f),
-                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            Text("${preview.width} × ${preview.height}" + if (used == null) "" else SkyStrings.used + skyTraffic(used), Modifier.weight(1f),
+                                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             IconButton({ details = !details }) {
                                 Icon(if (details) Icons.Default.KeyboardArrowUp else Icons.Default.Info,
-                                    if (details) "收起连接详情" else "连接详情", Modifier.size(19.dp), tint = colors.onSurfaceVariant)
+                                    if (details) SkyStrings.hideDetails else SkyStrings.details, Modifier.size(19.dp), tint = colors.onSurfaceVariant)
                             }
                         }
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -649,7 +649,7 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                                     Modifier.fillMaxWidth(), retry = reconnecting)
                             if (panelAction == null && voiceFeedback.isNotBlank()) Text(voiceFeedback, style = MaterialTheme.typography.bodySmall)
                             if (talking && connection?.recentlySkipped() == true)
-                                Text("网络波动，传音继续", style = MaterialTheme.typography.bodySmall)
+                                Text(SkyStrings.weakSignal, style = MaterialTheme.typography.bodySmall)
                             val canType = view.buttons.any { it in setOf("draft", "fill", "submit") }
                             if (canType) {
                                 Surface(shape = skyPanelShape, color = colors.surfaceContainerLow,
@@ -662,28 +662,27 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                                                 unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                                                 focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
                                                 disabledIndicatorColor = Color.Transparent),
-                                            placeholder = { Text("输入文字…", style = MaterialTheme.typography.bodyMedium) })
+                                            placeholder = { Text(SkyStrings.placeholder, style = MaterialTheme.typography.bodyMedium) })
                                         if (draft.isNotEmpty() || "submit" in view.buttons)
-                                            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            if ("draft" in view.buttons) TextButton({ send("draft") }, enabled = !sending && draft.isNotBlank()) {
-                                                Icon(Icons.Default.ContentPaste, null, Modifier.size(16.dp))
-                                                Spacer(Modifier.width(5.dp))
-                                                Text("发到电脑草稿", fontSize = 13.sp)
+                                            FlowRow(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+                                                if ("draft" in view.buttons) TextButton({ send("draft") }, enabled = !sending && draft.isNotBlank()) {
+                                                    Icon(Icons.Default.ContentPaste, null, Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(5.dp))
+                                                    Text(SkyStrings.draft, fontSize = 13.sp)
+                                                }
+                                                if ("fill" in view.buttons) Button({ send("fill") }, enabled = !sending && draft.isNotBlank()) { Text(SkyStrings.fill) }
+                                                if ("submit" in view.buttons) Button({ confirmTarget = view.target; confirm = "submit" }, enabled = !sending && draft == filledText) { Text(SkyStrings.send) }
                                             }
-                                            Spacer(Modifier.weight(1f))
-                                            if ("fill" in view.buttons) Button({ send("fill") }, enabled = !sending && draft.isNotBlank()) { Text("填入") }
-                                            if ("submit" in view.buttons) Button({ confirmTarget = view.target; confirm = "submit" }, enabled = !sending && draft == filledText) { Text("发送") }
-                                        }
                                     }
                                 }
                                 if ("submit" in view.buttons && draft != filledText)
-                                    Text("文字与电脑输入框不同，请核对后再发送。", style = MaterialTheme.typography.bodySmall)
+                                    Text(SkyStrings.mismatch, style = MaterialTheme.typography.bodySmall)
                             }
                             if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = colors.primary)
                             if ("open" in view.buttons || "stop" in view.buttons) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    if ("open" in view.buttons) FilledTonalButton({ confirm = "open" }, enabled = !sending) { Text("打开 Skydive") }
-                                    if ("stop" in view.buttons) OutlinedButton({ send("stop") }, enabled = !sending) { Text("请求停止", color = colors.error) }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if ("open" in view.buttons) FilledTonalButton({ confirm = "open" }, enabled = !sending) { Text(SkyStrings.open) }
+                                    if ("stop" in view.buttons) OutlinedButton({ send("stop") }, enabled = !sending) { Text(SkyStrings.stop, color = colors.error) }
                                 }
                             }
                             if (!keyboard && details) {
@@ -694,22 +693,22 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             Icon(Icons.Default.PieChartOutline, null, Modifier.size(16.dp), tint = colors.primary)
                                             Spacer(Modifier.width(6.dp))
-                                            Text("同账号 Codex 额度参考", style = MaterialTheme.typography.labelMedium,
+                                            Text(SkyStrings.allowance, style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold, color = colors.primary)
                                         }
                                         Text(reference, style = MaterialTheme.typography.bodySmall)
-                                    } else Text("暂无额度数据，Skydive 未提供剩余分钟数。", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                    if (viaAccount) Text("本次共享的画面和语音约用 ${skyTraffic(connection?.relayedBytes() ?: 0)} 中转流量。说话停顿时不传声音，把画质调低更省流量。",
+                                    } else Text(SkyStrings.noUsage, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    if (viaAccount) Text(SkyStrings.traffic(skyTraffic(connection?.relayedBytes() ?: 0)),
                                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                     HorizontalDivider(color = colors.outlineVariant.copy(alpha = .55f))
                                     if (panelAction == null) Text(when (view.status) {
-                                        "ready" -> "已识别输入框，填入后请核对内容。"
-                                        "visible" -> "已看到 Skydive 面板，等待输入框就绪。"
-                                        "elsewhere" -> "Skydive 在其他屏幕或被遮挡。"
-                                        "view" -> "当前仅可查看屏幕。"
-                                        else -> "电脑草稿需要在电脑上手动使用。"
+                                        "ready" -> SkyStrings.review
+                                        "visible" -> SkyStrings.waitingInput
+                                        "elsewhere" -> SkyStrings.otherDisplay
+                                        "view" -> SkyStrings.viewOnly
+                                        else -> SkyStrings.manualDraft
                                     }, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                    Text("断开共享后，已启用开麦助手的电脑会停止 Skydive 的任务和听音。", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                    Text(SkyStrings.endWarning, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                 }
                             }
                         }
@@ -719,10 +718,10 @@ internal fun SkydiveDialog(computer: String, direct: Boolean, connect: () -> Sky
         }
         if (confirm.isNotEmpty()) AlertDialog(onDismissRequest = { confirm = "" },
             properties = DialogProperties(securePolicy = skySecurePolicy(allowCapture)),
-            title = { Text(if (confirm == "open") "打开电脑上的 Skydive？" else "发送给 Skydive？") },
-            text = { Text(if (confirm == "open") "可能开始读取屏幕、使用电脑麦克风并消耗额度。断开共享后，已启用开麦助手的电脑会自动停止它。" else draft, Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton({ send(confirm) }, enabled = confirm in screen?.buttons.orEmpty()) { Text("确认") } },
-            dismissButton = { TextButton({ confirm = "" }) { Text("取消") } })
+            title = { Text(if (confirm == "open") SkyStrings.openPrompt else SkyStrings.sendPrompt) },
+            text = { Text(if (confirm == "open") SkyStrings.openWarning else draft, Modifier.verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton({ send(confirm) }, enabled = confirm in screen?.buttons.orEmpty()) { Text(SkyStrings.confirm) } },
+            dismissButton = { TextButton({ confirm = "" }) { Text(SkyStrings.cancel) } })
     }
 }
 
@@ -787,7 +786,7 @@ private fun SkyPreview(image: ImageBitmap, expanded: Boolean, toggle: () -> Unit
             offset = Offset((offset.x + delta.x).coerceIn(-limits.panX, limits.panX),
                 (offset.y + delta.y).coerceIn(-limits.panY, limits.panY))
         }
-        Image(image, "电脑共享画面", Modifier.fillMaxSize().transformable(gestures)
+        Image(image, SkyStrings.preview, Modifier.fillMaxSize().transformable(gestures)
             .pointerInput(expanded) { detectTapGestures { toggle() } }.graphicsLayer {
             val scale = skyScale(w, h, iw, ih, widthMode, zoom, expanded).scale
             scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
@@ -797,10 +796,10 @@ private fun SkyPreview(image: ImageBitmap, expanded: Boolean, toggle: () -> Unit
                 colors = ButtonDefaults.textButtonColors(containerColor = Color(0xB8162435), contentColor = Color.White)) {
                 Icon(Icons.Default.AspectRatio, null, Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(if (widthMode) "完整画面" else if (expanded) "铺满屏幕" else "铺满宽度", fontSize = 12.sp)
+                Text(if (widthMode) SkyStrings.fit else if (expanded) SkyStrings.fillScreen else SkyStrings.fillWidth, fontSize = 12.sp)
             }
         IconButton(onClick = toggle, modifier = Modifier.align(Alignment.BottomEnd).displayCutoutPadding().padding(8.dp).background(Color.Black.copy(alpha = .48f), RoundedCornerShape(16.dp))) {
-            Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, "切换全屏", tint = Color.White)
+            Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen, SkyStrings.fullscreen, tint = Color.White)
         }
     }
 }

@@ -23,7 +23,7 @@ internal fun needsPowerGuide(brand: String, manufacturer: String) =
     listOf(brand, manufacturer).any { it.lowercase() in setOf("oppo", "oneplus", "realme", "oplus") }
 
 internal val showPowerGuide by lazy { needsPowerGuide(android.os.Build.BRAND, android.os.Build.MANUFACTURER) }
-internal const val POWER_GUIDE = "锁屏后收不到消息？请在「耗电管理」选择「完全允许后台行为」，可能增加耗电。"
+internal const val POWER_GUIDE = "Missing alerts when locked? Allow background activity in battery settings. This may increase battery use."
 
 internal enum class EventAlerts { APP_DISABLED, CHANNEL_DISABLED, SILENT, ENABLED }
 

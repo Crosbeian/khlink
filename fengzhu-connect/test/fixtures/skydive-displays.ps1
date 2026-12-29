@@ -40,9 +40,9 @@ namespace KhLink {
                 using(var card=new SkydiveShare("000000",new String(decline ? '1' : '2',64))) {
                     var handle=card.Handle;
                     card.enable.Checked=card.mic.Checked=true;
-                    Expect(card.route.Text.Contains("记住手机"),"voice without remembering explains what is missing");
+                    Expect(card.route.Text.Contains("Remember this phone"),"voice without remembering explains what is missing");
                     card.remember.Checked=true;
-                    Expect(card.route.Text.Contains("一次确认"),"the Windows prompt is announced before it appears");
+                    Expect(card.route.Text.Contains("once"),"the Windows prompt is announced before it appears");
                     card.ConfirmDisplay();
                     Pump(()=>setups==1 && !desktopVisible);
                     Expect(setups==1 && !card.granted && card.Valid() && !card.mic.Enabled,"nothing is shared while Windows asks");
@@ -121,7 +121,7 @@ namespace KhLink {
                 stale.ConfirmDisplay();
                 Expect(full!=null && full.Bound() && !stale.granted && !stale.allow.Enabled,
                     "pending fixed consent cannot downgrade a newer follow-primary grant");
-                Expect(stale.info.Text.Contains("\u91cd\u65b0\u8fde\u63a5"),"obsolete consent explains how to reconnect");
+                Expect(stale.info.Text.Contains("Reconnect"),"obsolete consent explains how to reconnect");
                 Expect(full.Forget(),"remove isolated full grant");
             }
             using(var first=new SkydiveShare("000000",phone)) {

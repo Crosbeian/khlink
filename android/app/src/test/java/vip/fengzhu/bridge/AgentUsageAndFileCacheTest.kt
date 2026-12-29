@@ -40,7 +40,7 @@ class AgentUsageAndFileCacheTest {
         assertEquals(0.25, slices[1].fraction, 0.0001)
         assertTrue(slices[1].amount.partial)
         assertEquals("<0.1%", formatAgentUsagePercent(0.00001))
-        assertEquals("暂无法统计", formatAgentUsageAmount(AgentUsageAmount(0, true), TokenDisplayUnit.TenThousands))
+        assertEquals("Unavailable", formatAgentUsageAmount(AgentUsageAmount(0, true), TokenDisplayUnit.TenThousands))
     }
     @Test fun archivedThreadsAreExcludedForEveryAgentAndPeriod() {
         val agents = listOf("codex", "claude", "pi", "dsh", "hermes", "antigravity")

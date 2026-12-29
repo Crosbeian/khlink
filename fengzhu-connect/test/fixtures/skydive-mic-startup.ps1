@@ -205,7 +205,7 @@ namespace KhMicTest {
                 e.Add(h.near); h.Say(2,1); settle(e);
                 string last=null;
                 for(int i=0;i<40;i++) { clock+=500; last=e.Tick() ?? last; }
-                Ok(steps>5 && steps<30 && last.Contains("手动"),"gives up after a while and says so");
+                Ok(steps>5 && steps<30 && last.Contains("manually"),"gives up after a while and says so");
             }
         }
         internal static void Test(string file) {

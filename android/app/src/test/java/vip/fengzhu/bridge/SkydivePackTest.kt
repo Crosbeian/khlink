@@ -115,7 +115,7 @@ class SkydivePackTest {
         val up = skyRelayBytes(frames.single().toString().toByteArray().size)
         assertEquals(up + 2 * 4330, link.relayedBytes())
         assertNull("a direct share uses no relay traffic", SkydiveLink { it }.relayedBytes())
-        assertEquals("不到 0.1 MB", skyTraffic(50_000))
+        assertEquals("Under 0.1 MB", skyTraffic(50_000))
         assertEquals("3.2 MB", skyTraffic(3_355_443))
     }
 }

@@ -17,8 +17,8 @@ using System.Web.Script.Serialization;
 using System.Windows.Automation;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyTitle("khLink · Skydive 开麦助手")]
-[assembly: System.Reflection.AssemblyDescription("khLink · 已授权手机可请求 Skydive 听音，手动重试不可用的会话")]
+[assembly: System.Reflection.AssemblyTitle("khLink · Skydive mic helper")]
+[assembly: System.Reflection.AssemblyDescription("khLink · Authorised phones can start Skydive listening and retry unavailable sessions.")]
 namespace KhLink {
     public sealed partial class SkydiveShare {
         [DllImport("kernel32")] static extern bool GetNamedPipeServerProcessId(
@@ -228,8 +228,8 @@ namespace KhLink {
                 if(stopAt<0 || lines.Count>0 || now()<stepAt) return null;
                 bool done=false;
                 try { done=step(); } catch(ElementNotAvailableException) {} catch(COMException) {} catch(InvalidOperationException) {}
-                if(done) { stopAt=-1; return "手机已断开，Skydive 已停止"; }
-                if(now()-stopAt>=Give) { stopAt=-1; return "手机已断开，请手动停止 Skydive"; }
+                if(done) { stopAt=-1; return "Phone disconnected. Skydive stopped."; }
+                if(now()-stopAt>=Give) { stopAt=-1; return "Disconnected. Stop Skydive manually."; }
                 stepAt=now()+800;
                 return null;
             }
@@ -275,50 +275,53 @@ namespace KhLink {
             string digest;
             using(var file=File.OpenRead(Application.ExecutablePath)) digest=BinaryDigest(file);
             bool created;
+            // .NET Framework limits tray tooltips to 63 characters.
+            const string trayPrefix="khLink · Skydive mic · ";
+            const string noPhones="No phones have mic access";
             using(var ready=new EventWaitHandle(false,EventResetMode.ManualReset,MicService.Signal(),out created))
             using(var build=new EventWaitHandle(false,EventResetMode.ManualReset,MicService.Signal(digest)))
             using(var retire=new EventWaitHandle(false,EventResetMode.ManualReset,MicService.Retire()))
             using(var icon=TrayIcon())
-            using(var menu=new ContextMenuStrip { ShowImageMargin=false,Font=new Font("Microsoft YaHei UI",9f) })
-            using(var tray=new NotifyIcon { Icon=icon,Text="khLink · Skydive 开麦助手",ContextMenuStrip=menu })
+            using(var menu=new ContextMenuStrip { ShowImageMargin=false,Font=new Font("Segoe UI",9f) })
+            using(var tray=new NotifyIcon { Icon=icon,Text="khLink · Skydive mic helper",ContextMenuStrip=menu })
             using(var timer=new System.Windows.Forms.Timer { Interval=400 }) {
                 // A second start for this logon has nothing to do.
                 if(!created) return 0;
                 var phones=new List<MicPhone>();
                 var clock=Stopwatch.StartNew();
                 var end=new ShareEnd(StopStep,()=>clock.ElapsedMilliseconds);
-                var listed=menu.Items.Add("尚无已授权传音的手机");
+                var listed=menu.Items.Add(noPhones);
                 listed.Enabled=false;
-                var status=menu.Items.Add("等待手机连接");
+                var status=menu.Items.Add("Waiting for a phone");
                 status.Enabled=false;
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add("退出开麦助手（下次登录自动运行）",null,delegate {Application.Exit();});
+                menu.Items.Add("Quit mic helper until next sign-in",null,delegate {Application.Exit();});
                 tray.Visible=true;
                 timer.Tick+=delegate {
                     timer.Stop();
                     try {
                         if(retire.WaitOne(0) || MicService.Disabled()) {Application.Exit(); return;}
                         SyncPhones(phones,digest);
-                        listed.Text=phones.Count==0 ? "尚无已授权传音的手机" : "已授权手机  "+
-                            String.Join("、",phones.Select(p=>p.Grant.Phone.Substring(0,8)).Distinct());
+                        listed.Text=phones.Count==0 ? noPhones : "Authorised phones  "+
+                            String.Join(", ",phones.Select(p=>p.Grant.Phone.Substring(0,8)).Distinct());
                         foreach(var phone in phones) {
                             try { WatchShare(phone,end); } catch(IOException) {} catch(TimeoutException) {}
                         }
                         // Also behind the lock screen, where a share just ended.
                         var over=end.Tick();
-                        if(over!=null) { status.Text=over; tray.Text="khLink · Skydive 开麦助手 · "+over; }
+                        if(over!=null) { status.Text=over; tray.Text=trayPrefix+over; }
                         if(!Unlocked()) return;
                         foreach(var phone in phones.ToArray()) {
                             string result;
                             try { result=phone.Serve(); }
-                            catch { status.Text="未能确认开麦状态"; continue; }
+                            catch { status.Text="Could not confirm mic status"; continue; }
                             if(result==null) continue;
-                            status.Text=result=="invoked" ? "已请求开启听音" :
-                                result=="confirm" ? "请在 Skydive 中确认" : result=="permission" ? "未通过授权检查" :
-                                result=="route" ? "请检查屏幕和默认输入" : result=="inactive" ? "等待空闲小窗" : "未识别到可用的开麦按钮";
-                            tray.Text="khLink · Skydive 开麦助手 · "+status.Text;
+                            status.Text=result=="invoked" ? "Requested listening" :
+                                result=="confirm" ? "Confirm in Skydive" : result=="permission" ? "Permission check failed" :
+                                result=="route" ? "Check display and default input" : result=="inactive" ? "Waiting for idle panel" : "No available mic button";
+                            tray.Text=trayPrefix+status.Text;
                         }
-                    } catch { status.Text="暂时无法读取手机授权"; }
+                    } catch { status.Text="Cannot read phone permissions"; }
                     finally {timer.Start();}
                 };
                 SyncPhones(phones,digest);

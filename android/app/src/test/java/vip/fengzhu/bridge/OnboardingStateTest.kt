@@ -24,7 +24,7 @@ class OnboardingStateTest {
 
     @Test
     fun stepsRunInOrder() {
-        assertEquals(listOf("选一个主题", "智能体", "提醒与后台", "准备好了"), OnboardingStep.entries.map { it.title })
+        assertEquals(listOf("Choose a theme", "Agents", "Alerts and battery", "Ready"), OnboardingStep.entries.map { it.title })
         assertEquals(OnboardingStep.Agents, OnboardingStep.Theme.next)
         assertNull(OnboardingStep.Finish.next)
         assertNull(OnboardingStep.Theme.previous)

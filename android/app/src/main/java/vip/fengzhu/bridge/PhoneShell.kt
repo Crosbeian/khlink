@@ -105,11 +105,11 @@ fun parseShellRun(json: JSONObject): ShellRunView = ShellRunView(
 )
 
 fun shellStateText(view: ShellRunView): String = when (view.state) {
-    "running" -> "运行中"
-    "exited" -> if (view.exitCode == 0) "已完成" else "已结束 · 退出码 ${view.exitCode}"
-    "timeout" -> "超时已停止"
-    "cancelled" -> "已停止"
-    "failed" -> view.error ?: "没能启动"
+    "running" -> "Running"
+    "exited" -> if (view.exitCode == 0) "Completed" else "Finished · exit code ${view.exitCode}"
+    "timeout" -> "Stopped after timeout"
+    "cancelled" -> "Stopped"
+    "failed" -> view.error ?: "Could not start"
     else -> view.state
 }
 
@@ -160,12 +160,12 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
         step = try {
             val status = runner.status()
             when {
-                !status.enabled -> ShellStep.Blocked("电脑上没有开启「手机命令行」。\n\n在电脑上打开 khLink →「账号」→「手机命令行」开启，并允许这台手机。")
-                !status.allowed -> ShellStep.Blocked("这台手机还没有获得授权。\n\n请在电脑上打开 khLink →「账号」→「手机命令行」，在「请求授权的手机」里允许它。")
+                !status.enabled -> ShellStep.Blocked("Phone terminal is off.\n\nOn your PC, open khLink → Account → Phone terminal. Enable it and allow this phone.")
+                !status.allowed -> ShellStep.Blocked("This phone needs permission.\n\nOn your PC, open khLink → Account → Phone terminal and approve this phone.")
                 else -> ShellStep.Confirm(status, runner.check(command, language))
             }
         } catch (error: Exception) {
-            ShellStep.Failed(error.message ?: "电脑端没能处理")
+            ShellStep.Failed(error.message ?: "The PC could not finish the request.")
         }
     }
 
@@ -181,7 +181,7 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
                 view = current
             }
         } catch (error: Exception) {
-            step = ShellStep.Failed(error.message ?: "电脑端没能处理")
+            step = ShellStep.Failed(error.message ?: "The PC could not finish the request.")
         }
     }
 
@@ -191,9 +191,9 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
         title = {
             Text(
                 when (step) {
-                    is ShellStep.Running -> if (done) shellStateText(view!!) else "正在电脑上运行"
-                    is ShellStep.Confirm -> "在电脑上运行？"
-                    else -> "在电脑上运行"
+                    is ShellStep.Running -> if (done) shellStateText(view!!) else "Running on PC"
+                    is ShellStep.Confirm -> "Run on PC?"
+                    else -> "Run on PC"
                 },
                 fontWeight = FontWeight.SemiBold,
             )
@@ -203,48 +203,48 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
                 ShellStep.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("正在询问电脑…")
+                    Text("Checking with PC…")
                 }
                 is ShellStep.Blocked -> Text(s.message)
                 is ShellStep.Failed -> Text(s.message, color = Danger)
                 is ShellStep.Confirm -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("电脑：${runner.computerName}", style = MaterialTheme.typography.bodySmall, color = Muted)
-                    runner.cwd?.takeIf { it.isNotBlank() }?.let { Text("目录：$it", style = MaterialTheme.typography.bodySmall, color = Muted) }
+                    Text("PC · ${runner.computerName}", style = MaterialTheme.typography.bodySmall, color = Muted)
+                    runner.cwd?.takeIf { it.isNotBlank() }?.let { Text("Folder · $it", style = MaterialTheme.typography.bodySmall, color = Muted) }
                     Text(
-                        "用 ${if (s.status.platform == "win32") (if (language?.lowercase() in setOf("cmd", "bat", "batch")) "cmd" else "PowerShell") else "zsh"} 运行，最长 ${s.status.timeoutSec / 60} 分钟",
+                        "Run with ${if (s.status.platform == "win32") (if (language?.lowercase() in setOf("cmd", "bat", "batch")) "cmd" else "PowerShell") else "zsh"} · limit ${s.status.timeoutSec / 60} min",
                         style = MaterialTheme.typography.bodySmall, color = Muted,
                     )
                     if (s.status.platform == "win32" && language?.lowercase() in setOf("bash", "sh", "zsh")) {
-                        Text("这是 ${language} 命令，电脑上会用 PowerShell 运行，可能不兼容。", style = MaterialTheme.typography.bodySmall, color = Danger)
+                        Text("This ${language} command may be incompatible with PowerShell on this PC.", style = MaterialTheme.typography.bodySmall, color = Danger)
                     }
                     Box(
                         Modifier.fillMaxWidth().heightIn(max = 220.dp).background(P.codeBlock, RoundedCornerShape(6.dp))
                             .verticalScroll(rememberScrollState()).padding(8.dp),
                     ) { Text(command, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Ink) }
                     if (s.dangers.isNotEmpty()) {
-                        Text("高风险：${s.dangers.joinToString("、")}", color = Danger, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                        Text("High risk · ${s.dangers.joinToString(", ")}", color = Danger, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
                         Row(Modifier.clickable { dangerAck = !dangerAck }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(dangerAck, { dangerAck = it })
-                            Text("我看过这条命令，确定要运行", style = MaterialTheme.typography.bodySmall)
+                            Text("I reviewed this command and want to run it", style = MaterialTheme.typography.bodySmall)
                         }
                     } else {
-                        Text("请确认这正是你想在电脑上运行的命令。", style = MaterialTheme.typography.bodySmall, color = Muted)
+                        Text("Check the command before running it on your PC.", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
                 }
                 is ShellStep.Running -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (view?.truncated == true) Text("输出较长，只保留了最后一部分", style = MaterialTheme.typography.labelSmall, color = Muted)
+                    if (view?.truncated == true) Text("Long output. Only the last part is shown.", style = MaterialTheme.typography.labelSmall, color = Muted)
                     Box(
                         Modifier.fillMaxWidth().heightIn(min = 80.dp, max = 360.dp).background(Color(0xFF1E1E1E), RoundedCornerShape(6.dp))
                             .verticalScroll(rememberScrollState(), reverseScrolling = true).horizontalScroll(rememberScrollState()).padding(8.dp),
                     ) {
                         SelectionContainer {
-                            Text(output.ifEmpty { if (done) "（没有输出）" else "等待输出…" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFFE6E6E6), softWrap = false)
+                            Text(output.ifEmpty { if (done) "(No output)" else "Waiting for output…" }, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFFE6E6E6), softWrap = false)
                         }
                     }
                     if (!done) Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (stopping) "正在停止…" else "运行中", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        Text(if (stopping) "Stopping…" else "Running", style = MaterialTheme.typography.labelSmall, color = Muted)
                     }
                 }
             }
@@ -254,7 +254,7 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
                 is ShellStep.Confirm -> TextButton(
                     onClick = { step = ShellStep.Running(java.util.UUID.randomUUID().toString()) },
                     enabled = s.dangers.isEmpty() || dangerAck,
-                ) { Text("运行", color = if (s.dangers.isEmpty()) Accent else Danger, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Run", color = if (s.dangers.isEmpty()) Accent else Danger, fontWeight = FontWeight.SemiBold) }
                 is ShellStep.Running -> if (!done) TextButton(
                     onClick = {
                         val runId = view?.runId ?: return@TextButton
@@ -262,17 +262,17 @@ fun ShellRunDialog(runner: ShellRunner, code: String, language: String?, onClose
                         scope.launch { runCatching { runner.cancel(runId) } }
                     },
                     enabled = view != null && !stopping,
-                ) { Text("停止", color = Danger) } else TextButton(onClick = {
+                ) { Text("Stop", color = Danger) } else TextButton(onClick = {
                     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    clipboard?.setPrimaryClip(ClipData.newPlainText("khLink 命令输出", output))
-                    Toast.makeText(context, "已复制输出", Toast.LENGTH_SHORT).show()
-                }) { Text("复制输出") }
-                else -> TextButton(onClick = onClose) { Text("知道了") }
+                    clipboard?.setPrimaryClip(ClipData.newPlainText("khLink command output", output))
+                    Toast.makeText(context, "Output copied", Toast.LENGTH_SHORT).show()
+                }) { Text("Copy output") }
+                else -> TextButton(onClick = onClose) { Text("OK") }
             }
         },
         dismissButton = {
             when (step) {
-                is ShellStep.Confirm -> TextButton(onClick = onClose) { Text("取消") }
+                is ShellStep.Confirm -> TextButton(onClick = onClose) { Text("Cancel") }
                 is ShellStep.Running -> if (done) TextButton(onClick = onClose) { Text("关闭") }
                 else -> {}
             }

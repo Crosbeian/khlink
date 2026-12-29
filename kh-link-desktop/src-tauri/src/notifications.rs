@@ -291,29 +291,29 @@ fn thread_label(entry: &Value, thread_id: &str) -> String {
     }
     let backend = entry.get("backend").and_then(Value::as_str).unwrap_or("");
     match backend {
-        "codex" => return "Codex 会话".into(),
-        "claude" => return "Claude Code 会话".into(),
-        "antigravity" => return "反重力会话".into(),
-        "pi" => return "Pi 会话".into(),
-        "hermes" => return "Hermes 会话".into(),
-        "dsh" => return "DeepSeek 会话".into(),
+        "codex" => return "Codex chat".into(),
+        "claude" => return "Claude Code chat".into(),
+        "antigravity" => return "Antigravity chat".into(),
+        "pi" => return "Pi chat".into(),
+        "hermes" => return "Hermes chat".into(),
+        "dsh" => return "DeepSeek chat".into(),
         _ => {}
     }
     let lower = thread_id.to_ascii_lowercase();
     if lower.starts_with("claude:") {
-        "Claude Code 会话".into()
+        "Claude Code chat".into()
     } else if lower.starts_with("ag:") || lower.starts_with("antigravity:") {
-        "反重力会话".into()
+        "Antigravity chat".into()
     } else if lower.starts_with("pi:") {
-        "Pi 会话".into()
+        "Pi chat".into()
     } else if lower.starts_with("hermes:") {
-        "Hermes 会话".into()
+        "Hermes chat".into()
     } else if lower.starts_with("dsh:") {
-        "DeepSeek 会话".into()
+        "DeepSeek chat".into()
     } else if !thread_id.is_empty() {
-        "Codex 会话".into()
+        "Codex chat".into()
     } else {
-        "智能体会话".into()
+        "Agent chat".into()
     }
 }
 
@@ -393,8 +393,8 @@ impl TransitionTracker {
             if !was_waiting && Self::allow_notify(&mut self.last_notified, &wait_key, now) {
                 notices.push(ToastNotice {
                     thread_id: id.clone(),
-                    title: "khLink · 需要你确认".into(),
-                    body: format!("「{}」正在等待你的确认或回复", now_state.label),
+                    title: "khLink · Action needed".into(),
+                    body: format!("“{}” needs your approval or a reply.", now_state.label),
                 });
             }
         }
@@ -414,8 +414,8 @@ impl TransitionTracker {
             if !still_active && Self::allow_notify(&mut self.last_notified, &done_key, now) {
                 notices.push(ToastNotice {
                     thread_id: id.clone(),
-                    title: "khLink · 任务已完成".into(),
-                    body: format!("「{}」已完成当前轮次", prev_state.label),
+                    title: "khLink · Task complete".into(),
+                    body: format!("“{}” has finished this turn.", prev_state.label),
                 });
             }
         }
@@ -564,8 +564,8 @@ mod tests {
         });
         let notices = tracker.observe(&s1, t1);
         assert_eq!(notices.len(), 2);
-        assert!(notices.iter().any(|n| n.thread_id == "t-new" && n.title.contains("需要你确认") && n.body.contains("Codex")));
-        assert!(notices.iter().any(|n| n.thread_id == "t-run" && n.title.contains("任务已完成") && n.body.contains("重构引擎")));
+        assert!(notices.iter().any(|n| n.thread_id == "t-new" && n.title.contains("Action needed") && n.body.contains("Codex")));
+        assert!(notices.iter().any(|n| n.thread_id == "t-run" && n.title.contains("Task complete") && n.body.contains("重构引擎")));
 
         // Cooldown prevents repeat spam within 30s if t-new flaps.
         let t2 = t1 + 5_000;
@@ -654,15 +654,15 @@ mod tests {
         );
         assert_eq!(resumed.len(), 1);
         assert_eq!(resumed[0].thread_id, "t-muted");
-        assert!(resumed[0].title.contains("任务已完成"));
+        assert!(resumed[0].title.contains("Task complete"));
     }
 
     #[test]
     fn infers_agent_label_from_thread_id_prefix_when_status_omits_title() {
-        assert_eq!(thread_label(&json!({}), "claude:session-1"), "Claude Code 会话");
-        assert_eq!(thread_label(&json!({}), "ag:conv-2"), "反重力会话");
-        assert_eq!(thread_label(&json!({}), "hermes:h-3"), "Hermes 会话");
-        assert_eq!(thread_label(&json!({}), "019c1234-5678"), "Codex 会话");
+        assert_eq!(thread_label(&json!({}), "claude:session-1"), "Claude Code chat");
+        assert_eq!(thread_label(&json!({}), "ag:conv-2"), "Antigravity chat");
+        assert_eq!(thread_label(&json!({}), "hermes:h-3"), "Hermes chat");
+        assert_eq!(thread_label(&json!({}), "019c1234-5678"), "Codex chat");
         assert_eq!(thread_label(&json!({ "title": "我的任务" }), "claude:x"), "我的任务");
     }
 
@@ -690,7 +690,7 @@ mod tests {
             t1,
         );
         assert_eq!(wait_notices.len(), 1);
-        assert!(wait_notices[0].title.contains("需要你确认"));
+        assert!(wait_notices[0].title.contains("Action needed"));
 
         // User approves -> resumes running.
         let t2 = t1 + 4_000;
@@ -708,7 +708,7 @@ mod tests {
         let t3 = t2 + 6_000;
         let done_notices = tracker.observe(&json!({ "updatedAt": t3, "activeThreads": [] }), t3);
         assert_eq!(done_notices.len(), 1);
-        assert!(done_notices[0].title.contains("任务已完成"));
+        assert!(done_notices[0].title.contains("Task complete"));
     }
 
     #[test]

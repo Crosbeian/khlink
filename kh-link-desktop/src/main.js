@@ -90,11 +90,11 @@ function initials(name) {
 }
 
 function stateLabel(state) {
-  return ({ active: '有效', expiring: '即将到期', expired: '已到期', payment_pending: '支付处理中', account_exception: '账户异常', unavailable: '暂不可用' })[state] || '未开通';
+  return ({ active: 'Active', expiring: 'Expires soon', expired: 'Expired', payment_pending: 'Payment pending', account_exception: 'Account problem', unavailable: 'Unavailable' })[state] || 'Inactive';
 }
 
 function expiryLabel(value, fallback) {
-  return value ? `有效期至 ${new Date(value).toLocaleDateString('zh-CN')}` : fallback;
+  return value ? `Valid until ${new Date(value).toLocaleDateString('en-AU')}` : fallback;
 }
 
 async function load() {
@@ -124,7 +124,7 @@ function applyDesktopState(next) {
 function renderAccount() {
   const model = KhConnection.view(desktopState);
   const profile = accountData?.profile || desktopState?.profile || {};
-  const name = model.authenticated ? profile.displayName || 'khLink 用户' : '未登录账户';
+  const name = model.authenticated ? profile.displayName || 'khLink user' : 'Signed out';
   $('avatar').textContent = model.authenticated ? initials(name) : 'KH';
   $('sheet-avatar').textContent = $('avatar').textContent;
   $('account-name').textContent = name;
@@ -132,9 +132,9 @@ function renderAccount() {
   $('account-summary-name').textContent = name;
   $('settings-account-name').textContent = name;
   $('settings-avatar').textContent = $('avatar').textContent;
-  $('account-subject').textContent = model.authenticated ? `账号 ID ${profile.khQuantSubject || ''}` : '登录后可使用账户连接';
-  const detail = model.direct ? (model.authenticated ? '登录信息已保留，直连期间暂停账户服务。' : '当前为二维码直连，无需账户。') :
-    model.authenticated ? '手机登录同一 khLink 账号即可连接。' : model.online ? '后台连接继续运行，登录后管理账户与设备。' : '账户连接需要登录；二维码直连可直接使用。';
+  $('account-subject').textContent = model.authenticated ? `Account ID ${profile.khQuantSubject || ''}` : 'Sign in to use an account connection';
+  const detail = model.direct ? (model.authenticated ? 'You are still signed in. Account sync is paused while paired directly.' : 'Paired directly without an account.') :
+    model.authenticated ? 'Sign in to the same khLink account on your phone.' : model.online ? 'The background service is still connected. Sign in to manage devices.' : 'Sign in for an account connection or pair directly without signing in.';
   $('account-summary-detail').textContent = detail;
   $('sheet-account-status').textContent = detail;
   $('settings-account-detail').textContent = detail;
@@ -142,10 +142,10 @@ function renderAccount() {
   show('sheet-login-button', !model.authenticated || model.loginRequired);
   show('logout-button', model.authenticated);
   show('logout-note', model.authenticated);
-  $('logout-note').textContent = model.direct ? '退出桌面账户会清除桌面登录信息，当前直连继续运行。' : '退出桌面账户后，已绑定手机的后台连接继续运行。';
+  $('logout-note').textContent = model.direct ? 'Signing out clears your desktop sign-in details. Your direct connection stays active.' : 'After you sign out here, the background connection to paired phones stays active.';
   show('sheet-account-connect', model.direct && model.authenticated);
   show('account-connect-button', !model.authenticated || model.direct || model.loginRequired);
-  $('account-connect-button').textContent = model.authenticated && model.direct ? '恢复账户连接' : '登录 khLink 账号';
+  $('account-connect-button').textContent = model.authenticated && model.direct ? 'Reconnect account' : 'Sign in to khLink';
   show('membership-details', model.authenticated && !model.direct && Boolean(accountData));
   show('effective-badge', model.authenticated && !model.direct);
 }
@@ -155,52 +155,52 @@ function renderAccount() {
 // computer is gone (reinstalled, replaced, a throwaway sandbox).
 function waitingForKeyDetail() {
   const names = (desktopState?.keyHolders || []).filter(Boolean);
-  const which = names.length ? `“${names.join('”、“')}”` : '账号里的另一台电脑';
-  return `正在等${which}上的 khLink 在线后交出账户密钥。如果那台电脑已经不用了，在下方“账户设备”里解除它的绑定，这台电脑会自动接管。`;
+  const which = names.length ? `“${names.join('”, “')}”` : 'another PC on this account';
+  return `Waiting for khLink on ${which} to come online and send the account key. If you no longer use that PC, unpair it under Account devices. This PC will take over.`;
 }
 
 function renderConnector() {
   const connector = desktopState?.connector || {};
   const model = KhConnection.view(desktopState);
   const { direct, online } = model;
-  const version = String(connector.version || '未知版本');
+  const version = String(connector.version || 'unknown');
   const refreshError = connector.desktopRefresh?.lastError;
   const strip = $('connection-strip');
   const wasOnline = strip.classList.contains('online');
   strip.classList.toggle('online', online);
   $('connection-heading').textContent = model.title;
-  $('connection-mode-label').textContent = direct ? '二维码直连' : '账户连接';
-  $('transport-diagnostic').textContent = direct ? '二维码直连' : '账户连接';
-  $('server-label').textContent = direct ? '设备直接通信' : '账户服务';
+  $('connection-mode-label').textContent = direct ? 'Direct pairing' : 'Account connection';
+  $('transport-diagnostic').textContent = direct ? 'Direct pairing' : 'Account connection';
+  $('server-label').textContent = direct ? 'Direct connection' : 'Account service';
   $('refresh-button').textContent = model.action;
-  $('connector-detail').textContent = direct ? (online ? '消息、历史和文件通过两端加密通道传输。' : model.running ? '本机后台已准备好，配对手机后开始直连。' : '点击“配对手机”准备本机后台。') :
-    model.loginRequired ? (online ? '手机后台连接仍在运行，登录桌面账户后可管理账户与设备。' : '请登录 khLink 账号，手机也使用同一账号。') : online ? (refreshError ? `桌面刷新异常：${refreshError}` : '电脑已连接账户服务，手机可同步和控制工作区。') : model.waitingForKey ? waitingForKeyDetail() : '点击“重新连接”恢复账户连接。';
+  $('connector-detail').textContent = direct ? (online ? 'Your messages, history and files use an encrypted connection between devices.' : model.running ? 'The service is ready. Select Pair phone to connect.' : 'Select Pair phone to start the local service.') :
+    model.loginRequired ? (online ? 'The phone service is still connected. Sign in here to manage your devices.' : 'Sign in to the same khLink account on your PC and phone.') : online ? (refreshError ? `Could not refresh the desktop. ${refreshError}` : 'Connected. Your phone can sync and control this workspace.') : model.waitingForKey ? waitingForKeyDetail() : 'Select Reconnect to restore your account connection.';
   $('connector-diagnostic').textContent = model.running
-    ? (desktopState?.engineMode === 'bundled' ? `运行中 · 内置 v${version}` : `运行中 · v${version}`)
-    : '未运行';
+    ? (desktopState?.engineMode === 'bundled' ? `Running · built-in v${version}` : `Running · v${version}`)
+    : 'Stopped';
   $('settings-engine-status').textContent = $('connector-diagnostic').textContent;
-  $('relay-diagnostic').textContent = direct ? '直连期间停用' : online ? '已连接' : model.loginRequired ? '需要登录' : '等待连接';
+  $('relay-diagnostic').textContent = direct ? 'Off while paired directly' : online ? 'Connected' : model.loginRequired ? 'Sign-in required' : 'Waiting';
   $('account-mode-button').setAttribute('aria-pressed', String(!direct));
   $('direct-button').setAttribute('aria-pressed', String(direct));
-  $('devices-heading').textContent = direct ? '直连手机' : '账户设备';
-  $('device-hint').textContent = direct ? '手机扫描电脑连接码后自动连接。' : '手机登录同一账户即可连接；也可使用下方账户配对码。';
+  $('devices-heading').textContent = direct ? 'Paired phone' : 'Account devices';
+  $('device-hint').textContent = direct ? 'Scan the QR code with khLink on your phone.' : 'Sign in to the same account on your phone or use the pairing code below.';
   show('account-pairing-action', !direct && model.authenticated && !model.loginRequired);
   show('direct-device-actions', direct);
-  $('direct-repair-button').textContent = online ? '查看直连' : '配对手机';
-  $('direct-server-button').textContent = model.authenticated ? '恢复账户连接' : '登录并使用账户连接';
+  $('direct-repair-button').textContent = online ? 'View pairing' : 'Pair phone';
+  $('direct-server-button').textContent = model.authenticated ? 'Reconnect account' : 'Use account';
   $('autostart-toggle').checked = desktopState?.autostart || false;
   $('sheet-autostart-toggle').checked = desktopState?.autostart || false;
   const notifyOn = desktopState?.desktopNotifications !== false;
   $('notifications-toggle').checked = notifyOn;
   $('sheet-notifications-toggle').checked = notifyOn;
   if (direct) {
-    setDeviceText($('device-count'), online ? '1 台手机' : '等待手机');
-    showDeviceMessage(online ? '手机已通过加密通道直连，可在手机端操作工作区。' : '生成二维码，连接你的手机。');
+    setDeviceText($('device-count'), online ? '1 phone' : 'Waiting for phone');
+    showDeviceMessage(online ? 'To share this screen, select Skydive on your paired phone and check the code on this PC.' : 'Generate a QR code to connect your phone.');
   } else if (accountData) {
     renderDevices(accountData.devices || []);
   } else {
-    setDeviceText($('device-count'), model.authenticated ? '读取中' : '未登录');
-    showDeviceMessage(model.authenticated ? '正在读取账户设备…' : '登录账户后查看已绑定的手机。');
+    setDeviceText($('device-count'), model.authenticated ? 'Loading…' : 'Signed out');
+    showDeviceMessage(model.authenticated ? 'Loading account devices…' : 'Sign in to see paired phones.');
   }
   if (wasOnline !== online) animateStatusChange();
 }
@@ -226,27 +226,27 @@ function renderUpdate() {
   show('update-details', !updateBusy && notes.length > 0);
   if (updateBusy) {
     $('update-label').textContent = updateBusyKind === 'desktop'
-      ? (updateProgressText || '正在下载并校验桌面端更新…')
-      : '正在热更新内置引擎…';
+      ? (updateProgressText || 'Downloading and verifying desktop update…')
+      : 'Updating built-in service…';
     $('update-button').disabled = true;
     return;
   }
   $('update-button').disabled = false;
   if (desktop && connector) {
     $('update-label').textContent = updateInfo.desktop.current
-      ? `khLink 有完整更新 · ${updateInfo.desktop.current} → ${updateInfo.desktop.latest}（含内置引擎 ${updateInfo.latest}）`
-      : `khLink ${updateInfo.desktop.latest} 完整更新可用`;
-    $('update-button').textContent = '更新';
+      ? `khLink update · ${updateInfo.desktop.current} → ${updateInfo.desktop.latest} with service ${updateInfo.latest}`
+      : `khLink ${updateInfo.desktop.latest} available`;
+    $('update-button').textContent = 'Update';
   } else if (desktop) {
     $('update-label').textContent = updateInfo.desktop.current
-      ? `桌面端有更新 · ${updateInfo.desktop.current} → ${updateInfo.desktop.latest}`
-      : `桌面端 ${updateInfo.desktop.latest} 可更新`;
-    $('update-button').textContent = '更新';
+      ? `Desktop update · ${updateInfo.desktop.current} → ${updateInfo.desktop.latest}`
+      : `Desktop ${updateInfo.desktop.latest} available`;
+    $('update-button').textContent = 'Update';
   } else if (connector) {
-    $('update-label').textContent = `khLink 内置引擎有热更新 · ${updateInfo.installed} → ${updateInfo.latest}`;
-    $('update-button').textContent = '更新';
+    $('update-label').textContent = `Service update · ${updateInfo.installed} → ${updateInfo.latest}`;
+    $('update-button').textContent = 'Update';
   }
-  if (updateCheckFailed && (connector || desktop)) $('update-label').textContent += '（上次结果，检查失败）';
+  if (updateCheckFailed && (connector || desktop)) $('update-label').textContent += ' (last result, check failed)';
 }
 
 function updateNotes(text) {
@@ -267,7 +267,7 @@ function mergeUpdateNotes(primary, secondary) {
 
 async function checkUpdates(manual = false) {
   if (updateCheckBusy) {
-    if (manual) toast('正在检查更新，请稍候');
+    if (manual) toast('Checking for updates…');
     return;
   }
   updateCheckBusy = true;
@@ -275,21 +275,21 @@ async function checkUpdates(manual = false) {
   const controls = ['check-updates-button', 'settings-check-updates'].map($);
   for (const button of controls) {
     button.disabled = true;
-    button.textContent = '正在检查…';
+    button.textContent = 'Checking…';
   }
   try {
     updateInfo = await invoke('connector_update_check');
     updateCheckFailed = false;
-    if (manual) toast((updateInfo?.bundled && updateInfo.available) || (updateInfo?.desktop?.available && updateInfo.desktop.url) ? '发现可用更新' : '当前已是最新版本');
+    if (manual) toast((updateInfo?.bundled && updateInfo.available) || (updateInfo?.desktop?.available && updateInfo.desktop.url) ? 'Update available' : 'Up to date');
   } catch {
     // A transient outage must not silently discard an already found update.
     updateCheckFailed = true;
-    if (manual) toast('检查更新失败，请检查网络后重试');
+    if (manual) toast('Update check failed. Check your network and try again.');
   } finally {
     updateCheckBusy = false;
     for (const button of controls) {
       button.disabled = false;
-      button.textContent = '检查更新';
+      button.textContent = 'Check for updates';
     }
     renderUpdate();
   }
@@ -299,10 +299,10 @@ function handleDesktopUpdateProgress(payload) {
   if (!updateBusy || updateBusyKind !== 'desktop' || !payload) return;
   if (payload.stage === 'downloading') {
     updateProgressText = typeof payload.percent === 'number'
-      ? `正在下载桌面端更新… ${payload.percent}%`
-      : '正在下载并校验桌面端更新…';
+      ? `Downloading desktop update… ${payload.percent}%`
+      : 'Downloading and verifying desktop update…';
   } else if (payload.stage === 'launching') {
-    updateProgressText = '校验通过，正在启动自动覆盖安装…';
+    updateProgressText = 'Update verified. Starting installation…';
   }
   renderUpdate();
 }
@@ -324,18 +324,18 @@ async function runUpdate() {
     if (!updateInfo.desktop?.url) return;
     updateBusy = true;
     updateBusyKind = 'desktop';
-    updateProgressText = '正在下载并校验桌面端更新…';
+    updateProgressText = 'Downloading and verifying desktop update…';
     renderUpdate();
     let started = false;
     try {
       const result = await invoke('desktop_update_apply');
       if (result?.started) {
         started = true;
-        updateProgressText = '正在自动覆盖安装，完成后将自动重启 khLink…';
+        updateProgressText = 'Installing update. khLink will restart automatically…';
         renderUpdate();
-        toast(`已启动 ${result.version || updateInfo.desktop.latest} 自动覆盖安装，完成后将自动重启 khLink`);
+        toast(`Installing update ${result.version || updateInfo.desktop.latest}. khLink will restart automatically.`);
       } else {
-        toast('khLink 已是最新版本');
+        toast('khLink is up to date');
       }
     } catch (error) {
       toast(String(error));
@@ -354,7 +354,7 @@ async function runUpdate() {
   renderUpdate();
   try {
     const result = await invoke('connector_update_apply');
-    toast(result.updated ? `内置引擎已热更新到 ${result.installed}` : '内置引擎已是最新版本');
+    toast(result.updated ? `Service updated to ${result.installed}` : 'Service is up to date');
   } catch (error) {
     toast(String(error));
   } finally {
@@ -376,14 +376,14 @@ function startConnectorPolling() {
     try {
       applyDesktopState(await invoke('get_state'));
       // Polling only reflects the current state. Automatic recovery is
-      // intentionally disabled; use the explicit "重新连接" action when
+      // intentionally disabled; use the explicit "Reconnect" action when
       // the user wants to start the local connector. The one exception: a
       // computer that joined an account waits for its shared key and starts
       // its connector as soon as another computer has handed it over.
       if (desktopState?.awaitingSharedKey && Date.now() - sharedKeyCheckedAt > 15_000) {
         sharedKeyCheckedAt = Date.now();
         const result = await invoke('ensure_connector').catch(() => null);
-        if (result && !result.keyPending) { toast('账户连接已建立，这台电脑开始同步'); applyDesktopState(await invoke('get_state')); }
+        if (result && !result.keyPending) { toast('Account connected. Sync started on this PC.'); applyDesktopState(await invoke('get_state')); }
       }
     } catch {
       // Keep the last known state; the stale-heartbeat check will mark it offline.
@@ -403,14 +403,14 @@ async function refreshConnector() {
   if (model.loginRequired) { openLogin(); return; }
   const button = $('refresh-button');
   button.disabled = true;
-  button.textContent = '正在连接';
+  button.textContent = 'Connecting…';
   try {
     await invoke('ensure_connector');
     await new Promise((resolve) => setTimeout(resolve, 1_200));
     applyDesktopState(await invoke('get_state'));
   } catch (error) {
-    if (/401|revoked|尚未登录/i.test(String(error))) { await load(); openLogin('登录已过期，请重新授权。'); }
-    else toast(`后台引擎启动失败：${error}`);
+    if (/401|revoked|尚未登录/i.test(String(error))) { await load(); openLogin('Session expired. Authorise again.'); }
+    else toast(`Could not start the service. ${error}`);
   } finally {
     button.disabled = false;
     renderConnector();
@@ -424,17 +424,17 @@ async function restartEngine() {
   restartEngineBusy = true;
   const button = $('restart-engine-button');
   button.disabled = true;
-  button.textContent = '正在重启…';
+  button.textContent = 'Restarting…';
   try {
     const result = await invoke('restart_engine');
     applyDesktopState(await invoke('get_state'));
-    toast(result?.running ? '内置后台引擎已重启并上线' : '已触发引擎重启，正在等待上线');
+    toast(result?.running ? 'Service restarted and online' : 'Restart requested. Waiting for service…');
   } catch (error) {
-    toast(`重启后台引擎失败：${error}`);
+    toast(`Could not restart the service. ${error}`);
   } finally {
     restartEngineBusy = false;
     button.disabled = false;
-    button.textContent = '重启后台引擎';
+    button.textContent = 'Restart service';
   }
 }
 
@@ -449,12 +449,12 @@ async function loadAccount({ retry = true } = {}) {
     accountData = result;
     accountLoadAttempt = 0;
     const profile = accountData.profile || {};
-    const name = profile.displayName || 'khLink 用户';
+    const name = profile.displayName || 'khLink user';
     $('avatar').textContent = initials(name);
     $('sheet-avatar').textContent = initials(name);
     $('account-name').textContent = name;
   $('nav-account-name').textContent = name;
-    $('account-subject').textContent = `账号 ID ${profile.khQuantSubject || ''}`;
+    $('account-subject').textContent = `Account ID ${profile.khQuantSubject || ''}`;
     const entries = Object.fromEntries((accountData.entitlements || []).map((item) => [item.product, item]));
     const link = entries.kh_link || {};
     $('khlink-state').textContent = stateLabel(link.state === 'expired' && !link.expiresAt ? '' : link.state);
@@ -463,26 +463,26 @@ async function loadAccount({ retry = true } = {}) {
     // only for an account that still holds one.
     $('khlink-row').classList.toggle('hidden', !link.state);
     const effective = accountData.effectiveEntitlement || {};
-    $('effective-badge').textContent = effective.canWrite ? 'khLink 可用' : '当前只读';
+    $('effective-badge').textContent = effective.canWrite ? 'Available' : 'Read only';
     $('effective-badge').classList.toggle('inactive', !effective.canWrite);
     renderDevices(accountData.devices || []);
     renderAccount();
   } catch (error) {
     if (epoch !== accountEpoch) return;
-    $('device-count').textContent = '暂不可用';
-    $('effective-badge').textContent = '账户状态不可用';
+    $('device-count').textContent = 'Unavailable';
+    $('effective-badge').textContent = 'Account unavailable';
     $('effective-badge').classList.add('inactive');
-    // A revoked/expired session cannot be fixed by "重新连接" (that only restarts
+    // A revoked/expired session cannot be fixed by "Reconnect" (that only restarts
     // the local connector). Drop back to the login screen so the user can sign in
     // again instead of staring at a dead dashboard.
     if (/\b401\b|revoked|unauthorized|尚未登录/i.test(String(error))) {
       clearTimeout(accountRetryTimer); accountRetryTimer = null;
       accountLoadAttempt = 0;
       await load();
-      openLogin('登录已过期，请重新登录。');
+      openLogin('Session expired. Sign in again.');
       return;
     }
-    toast(`账户状态读取失败：${String(error)}`);
+    toast(`Could not check the account. ${String(error)}`);
     if (retry && accountLoadAttempt < 3) {
       accountLoadAttempt += 1;
       clearTimeout(accountRetryTimer);
@@ -523,12 +523,12 @@ function createDeviceRow(device, type) {
   if (['android', 'desktop', 'connector'].includes(type)) {
     const revoke = document.createElement('button');
     revoke.className = 'text-button';
-    revoke.textContent = '解除绑定';
+    revoke.textContent = 'Unpair';
     // Read the current device, not the object captured by an earlier poll.
     revoke.addEventListener('click', async () => {
       const current = record.device;
-      const kind = type === 'android' ? '手机' : '电脑';
-      if (!confirm(`解除 ${current.name} 的绑定后，这台${kind}需要重新登录或扫码才能连接。`)) return;
+      const kind = type === 'android' ? 'phone' : 'PC';
+      if (!confirm(`Unpair ${current.name}? This ${kind} will need to sign in or scan a code to reconnect.`)) return;
       try { await invoke('revoke_device', { deviceId: current.id }); await loadAccount(); } catch (error) { toast(String(error)); }
     });
     row.append(revoke);
@@ -547,8 +547,8 @@ function renderDevices(devices) {
       const local = device.local === true || id === localDesktopId || id === localConnectorId;
       return !device.revokedAt && !local && ['android', 'desktop', 'connector'].includes(type);
     });
-  setDeviceText($('device-count'), `${active.length} 个设备`);
-  if (!active.length) { showDeviceMessage('还没有已绑定设备'); return; }
+  setDeviceText($('device-count'), `${active.length} ${active.length === 1 ? 'device' : 'devices'}`);
+  if (!active.length) { showDeviceMessage('No paired devices yet'); return; }
   if (deviceListMode !== 'rows') { target.replaceChildren(); deviceRows.clear(); deviceListMode = 'rows'; }
   const previousOrder = new Map(Array.from(target.children, (row, index) => [row, index]));
   const occurrences = new Map();
@@ -573,16 +573,16 @@ function renderDevices(devices) {
     record.device = device;
     setDeviceText(record.icon, type === 'android' ? 'M' : 'C');
     setDeviceText(record.strong, device.name);
-    const typeLabel = type === 'android' ? 'Android 手机' : type === 'connector' ? '电脑（khLink）' : '桌面端';
+    const typeLabel = type === 'android' ? 'Android phone' : type === 'connector' ? 'PC (khLink)' : 'Desktop';
     const shortId = String(device.id || '').slice(-6);
-    setDeviceText(record.detail, `${typeLabel} · ${device.online === true ? '在线' : '已绑定'}${shortId ? ` · ${shortId}` : ''}`);
+    setDeviceText(record.detail, `${typeLabel} · ${device.online === true ? 'Online' : 'Paired'}${shortId ? ` · ${shortId}` : ''}`);
     if (target.children[index] !== record.row) target.insertBefore(record.row, target.children[index] || null);
   });
 }
 
 function formatTokens(value) {
   const number = Number(value || 0);
-  return number.toLocaleString('zh-CN');
+  return number.toLocaleString('en-AU');
 }
 
 function renderUsage(usageData) {
@@ -597,7 +597,7 @@ function renderUsage(usageData) {
   $('usage-output').textContent = output;
   $('usage-reasoning').textContent = reasoning;
   $('usage-cache').textContent = cache;
-  $('usage-sessions').textContent = `${formatTokens(values.sessionCount)} 个会话`;
+  $('usage-sessions').textContent = `Chats · ${formatTokens(values.sessionCount)}`;
   // No Codex session on this PC (Codex not installed or never used): the
   // usage cards would only show zeros, so leave them out.
   const none = usageData && Number(values.updatedAt || 0) > 0 && !Number(values.sessionCount || 0);
@@ -623,11 +623,11 @@ async function loadUsage() {
 
 function renderDiagnostics(data) {
   const current = data?.current || {};
-  const age = data?.heartbeatAgeMs == null ? '未知' : `${Math.max(0, Math.floor(Number(data.heartbeatAgeMs) / 1000))} 秒前`;
+  const age = data?.heartbeatAgeMs == null ? 'unknown' : `${Math.max(0, Math.floor(Number(data.heartbeatAgeMs) / 1000))} s ago`;
   const currentOnline = Boolean(current.connected || current.online) && Number(data?.heartbeatAgeMs ?? Number.MAX_SAFE_INTEGER) <= 15_000;
-  $('diagnostic-current').textContent = currentOnline ? `在线 · ${age}` : `异常 · ${age}`;
-  $('diagnostic-version').textContent = `v${current.version || '未知'} · ${current.lifecycle || '未知'}`;
-  $('diagnostic-threads').textContent = `${Array.isArray(current.activeThreads) ? current.activeThreads.length : 0} 个活动任务`;
+  $('diagnostic-current').textContent = currentOnline ? `Online · ${age}` : `Check connection · ${age}`;
+  $('diagnostic-version').textContent = `v${current.version || 'unknown'} · ${current.lifecycle || 'unknown'}`;
+  $('diagnostic-threads').textContent = `Active tasks · ${Array.isArray(current.activeThreads) ? current.activeThreads.length : 0}`;
   const checks = $('diagnostic-checks');
   checks.replaceChildren();
   (data?.checks || []).forEach((check) => {
@@ -647,16 +647,16 @@ function renderDiagnostics(data) {
   const entries = $('diagnostic-log');
   entries.replaceChildren();
   const list = (data?.entries || []).slice().reverse();
-  if (!list.length) entries.textContent = '暂时没有异常记录';
+  if (!list.length) entries.textContent = 'No recent errors';
   list.forEach((entry) => {
     const row = document.createElement('div');
     const level = ['info', 'warn', 'error'].includes(entry.level) ? entry.level : 'info';
     row.className = `diagnostic-entry ${level}`;
-    const at = entry.at ? new Date(Number(entry.at)).toLocaleString('zh-CN', { hour12: false }) : '';
+    const at = entry.at ? new Date(Number(entry.at)).toLocaleString('en-AU', { hour12: false }) : '';
     const timeEl = document.createElement('time');
     timeEl.textContent = at;
     const textEl = document.createElement('span');
-    textEl.textContent = String(entry.message || entry.kind || '连接状态变化');
+    textEl.textContent = String(entry.message || entry.kind || 'Connection changed');
     row.append(timeEl, textEl);
     entries.append(row);
   });
@@ -671,14 +671,14 @@ async function loadDiagnostics() {
     if (diagnosticsResult.status !== 'fulfilled') throw diagnosticsResult.reason;
     renderDiagnostics(diagnosticsResult.value);
     if (usageResult.status === 'fulfilled') renderUsage(usageResult.value);
-    else { renderUsage({}); toast('用量暂时不可用，诊断信息仍可查看'); }
+    else { renderUsage({}); toast('Usage unavailable. You can still view diagnostics.'); }
     show('diagnostics-dialog');
     animateReveal('diagnostics-dialog', '.diagnostics-dialog');
-  } catch (error) { toast(`诊断读取失败：${error}`); }
+  } catch (error) { toast(`Could not load diagnostics. ${error}`); }
   finally { diagnosticsLoadBusy = false; $('diagnostic-refresh').disabled = false; }
 }
 
-function openLogin(message = '账号密码只在 khsci.com 网页上填写。') {
+function openLogin(message = 'Only enter your account credentials on khsci.com.') {
   show('account-sheet', false);
   show('login-mode-note', KhConnection.view(desktopState).direct);
   if (!loginBusy) { $('login-status').textContent = message; $('login-button').disabled = false; }
@@ -706,8 +706,8 @@ async function useAccountConnection() {
     await load();
     if (!accountData) await loadAccount({ retry: false });
   } catch (error) {
-    if (/401|revoked|尚未登录/i.test(String(error))) { await load(); openLogin('账户登录已过期，请重新授权。'); }
-    else toast(`账户连接失败：${error}`);
+    if (/401|revoked|尚未登录/i.test(String(error))) { await load(); openLogin('Session expired. Authorise again.'); }
+    else toast(`Could not connect your account. ${error}`);
   } finally {
     accountConnectionBusy = false;
     for (const id of ['account-mode-button', 'account-connect-button', 'sheet-account-connect', 'direct-server-button']) $(id).disabled = false;
@@ -719,7 +719,7 @@ async function beginLogin() {
   loginBusy = true;
   const epoch = ++loginEpoch;
   $('login-button').disabled = true;
-  $('login-status').textContent = '正在打开授权页面…';
+  $('login-status').textContent = 'Opening sign-in page…';
   const fail = (error) => {
     if (epoch !== loginEpoch) return;
     clearTimeout(loginTimer); loginTimer = null; loginBusy = false;
@@ -728,7 +728,7 @@ async function beginLogin() {
   try {
     await invoke('begin_login');
     if (epoch !== loginEpoch) { await invoke('cancel_login'); return; }
-    $('login-status').textContent = '请在浏览器中完成授权，然后返回这里。';
+    $('login-status').textContent = 'Finish signing in via your browser, then return here.';
     const poll = async () => {
       if (epoch !== loginEpoch) return;
       try {
@@ -739,7 +739,7 @@ async function beginLogin() {
           show('login-view', false);
           accountEpoch++; accountData = null; accountLoadAttempt = 0;
           await load();
-          toast(result.connectorError ? `账户已登录，连接尚未恢复：${result.connectorError}` : '账户登录成功');
+          toast(result.connectorError ? `Signed in. Could not reconnect. ${result.connectorError}` : 'Signed in');
           return;
         }
         loginTimer = setTimeout(poll, 900);
@@ -753,7 +753,7 @@ async function createPairing() {
   try {
     pairing = await invoke('create_pairing');
     $('qr-code').innerHTML = pairing.qrSvg;
-    $('pairing-status').textContent = '等待手机扫描';
+    $('pairing-status').textContent = 'Waiting for scan…';
     $('confirm-pairing').disabled = false;
     show('pairing-request', false);
     show('pairing-dialog');
@@ -780,7 +780,7 @@ async function updatePairing() {
   updateCountdown();
   if (Date.now() >= pairing.expiresAt) {
     clearInterval(pairingTimer);
-    $('pairing-status').textContent = '二维码已失效，请重新生成';
+    $('pairing-status').textContent = 'Code expired. Generate another code.';
     return;
   }
   const requestedId = pairing.id;
@@ -789,13 +789,13 @@ async function updatePairing() {
     const status = await invoke('pairing_status', { id: requestedId });
     if (!pairing || pairing.id !== requestedId) return;
     if (status.status === 'pending') {
-      $('pairing-device').textContent = status.deviceName || 'Android 手机';
+      $('pairing-device').textContent = status.deviceName || 'Android phone';
       const wasHidden = $('pairing-request').classList.contains('hidden');
       show('pairing-request');
       if (wasHidden) animateReveal('pairing-request');
-      $('pairing-status').textContent = '请核对设备后确认';
+      $('pairing-status').textContent = 'Check the device before confirming';
     } else if (status.status === 'confirmed' || status.status === 'consumed') {
-      $('pairing-status').textContent = status.status === 'consumed' ? '手机已完成绑定' : '已确认，等待手机完成';
+      $('pairing-status').textContent = status.status === 'consumed' ? 'Phone paired' : 'Confirmed. Waiting for phone…';
       if (status.status === 'consumed') { closePairingDialog(); await loadAccount(); }
     }
   } catch (error) {
@@ -806,7 +806,7 @@ async function updatePairing() {
 
 function updateCountdown() {
   const seconds = Math.max(0, Math.ceil((pairing.expiresAt - Date.now()) / 1000));
-  $('pairing-countdown').textContent = `二维码将在 ${seconds} 秒后失效`;
+  $('pairing-countdown').textContent = `Code expires in ${seconds} s`;
 }
 
 async function setAutostart(enabled) {
@@ -841,7 +841,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.__TAURI__.app.getVersion().then((version) => {
     $('desktop-version').textContent = version;
     $('desktop-version-footer').textContent = version;
-    $('settings-desktop-version').textContent = '版本 ' + version;
+    $('settings-desktop-version').textContent = 'Version ' + version;
   }).catch(() => {});
   $('login-button').addEventListener('click', beginLogin);
   $('header-login-button').addEventListener('click', () => openLogin());
@@ -854,7 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('settings-diagnostics').addEventListener('click', loadDiagnostics);
   $('diagnostic-refresh').addEventListener('click', loadDiagnostics);
   $('diagnostic-clear').addEventListener('click', async () => {
-    try { await invoke('clear_diagnostics'); await loadDiagnostics(); toast('诊断日志已清空'); }
+    try { await invoke('clear_diagnostics'); await loadDiagnostics(); toast('Diagnostics log cleared'); }
     catch (error) { toast(String(error)); }
   });
   $('pair-button').addEventListener('click', createPairing);
@@ -870,8 +870,8 @@ document.addEventListener('DOMContentLoaded', () => {
   $('confirm-pairing').addEventListener('click', async () => {
     const button = $('confirm-pairing');
     button.disabled = true;
-    $('pairing-status').textContent = '正在确认设备';
-    try { await invoke('confirm_pairing', { id: pairing.id }); show('pairing-request', false); $('pairing-status').textContent = '已确认，等待手机完成绑定'; }
+    $('pairing-status').textContent = 'Confirming device…';
+    try { await invoke('confirm_pairing', { id: pairing.id }); show('pairing-request', false); $('pairing-status').textContent = 'Confirmed. Waiting for your phone to finish pairing…'; }
     catch (error) { toast(String(error)); }
     finally { button.disabled = false; }
   });

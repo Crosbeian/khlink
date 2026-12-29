@@ -369,8 +369,8 @@ object KhLinkSkinCatalog {
 
     val minimal = KhLinkSkin(
         id = "minimal",
-        name = "极简主题",
-        description = "黑白灰，平铺的列表和文档式对话",
+        name = "Minimal",
+        description = "A simple list and document-style conversations in black, white and grey.",
         palette = minimalPalette,
         shapes = Shapes(extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp),
             medium = RoundedCornerShape(8.dp), large = RoundedCornerShape(10.dp), extraLarge = RoundedCornerShape(12.dp)),
@@ -382,8 +382,8 @@ object KhLinkSkinCatalog {
 
     val wechat = minimal.copy(
         id = "wechat",
-        name = "聊天软件主题",
-        description = "像常用的聊天软件：底部导航、头像列表、绿色气泡",
+        name = "Chat",
+        description = "A familiar inbox with avatars, green bubbles and navigation along the bottom.",
         palette = wechatPalette,
         shapes = Shapes(extraSmall = RoundedCornerShape(2.dp), small = RoundedCornerShape(4.dp),
             medium = RoundedCornerShape(4.dp), large = RoundedCornerShape(8.dp), extraLarge = RoundedCornerShape(8.dp)),
@@ -394,8 +394,8 @@ object KhLinkSkinCatalog {
 
     val codex = minimal.copy(
         id = "codex",
-        name = "Codex 风格主题",
-        description = "浅色工作区、蓝色消息和紧凑的操作过程",
+        name = "Codex",
+        description = "A light workspace with blue messages and compact activity details.",
         palette = codexPalette,
         shapes = codexShapes,
         typography = codexTypography,

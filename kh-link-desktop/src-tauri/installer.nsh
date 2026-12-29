@@ -14,7 +14,7 @@ Var KhFreshInstall
   StrCpy $KhFreshInstall "1"
   IfFileExists "$INSTDIR\kh-link-desktop.exe" 0 +2
     StrCpy $KhFreshInstall "0"
-  DetailPrint "正在停止旧版 khLink 后台引擎……"
+  DetailPrint "Stopping the previous khLink service…"
   IfFileExists "$INSTDIR\connector\connector-task.ps1" 0 +2
     nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\connector\connector-task.ps1" -Action stop'
   ; An opted-in helper may still be mapped by Windows. Make room for the
@@ -35,8 +35,8 @@ Var KhFreshInstall
 
 !macro NSIS_HOOK_POSTINSTALL
   IfFileExists "$INSTDIR\connector\scripts\Skydive-Manage.cmd" 0 +2
-    CreateShortcut "$SMPROGRAMS\khLink - Skydive 手机授权.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -NonInteractive -WindowStyle Hidden -File "$INSTDIR\connector\scripts\skydive-share.ps1" -ManageTrust' "$INSTDIR\kh-link-desktop.exe" 0 SW_SHOWMINIMIZED
-  DetailPrint "正在配置 khLink 内置后台引擎……"
+    CreateShortcut "$SMPROGRAMS\khLink - Skydive phone access.lnk" "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" '-STA -NoProfile -NonInteractive -WindowStyle Hidden -File "$INSTDIR\connector\scripts\skydive-share.ps1" -ManageTrust' "$INSTDIR\kh-link-desktop.exe" 0 SW_SHOWMINIMIZED
+  DetailPrint "Setting up the khLink service…"
   StrCmp $KhFreshInstall "1" 0 kh_upgrade_autostart
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KHLink" '"$INSTDIR\kh-link-desktop.exe" --background'
     nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\connector\connector-task.ps1" -Action install'
@@ -52,16 +52,16 @@ Var KhFreshInstall
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
-  Delete "$SMPROGRAMS\khLink - Skydive 手机授权.lnk"
+  Delete "$SMPROGRAMS\khLink - Skydive phone access.lnk"
   ; The optional Skydive helper lives in Program Files, so removing it asks
   ; Windows once. If that is declined the helper is switched off and stays idle.
   ${If} $UpdateMode <> 1
   ${AndIfNot} ${Silent}
   ${AndIf} ${FileExists} "$PROGRAMFILES64\khLink Skydive\*.*"
-    DetailPrint "正在移除 Skydive 开麦助手……"
+    DetailPrint "Removing the Skydive mic helper…"
     nsExec::ExecToLog 'powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\connector\scripts\skydive-share.ps1" -RemoveMic'
   ${EndIf}
-  DetailPrint "正在清理 khLink 后台引擎与系统注册……"
+  DetailPrint "Removing the khLink service and system registrations…"
   IfFileExists "$INSTDIR\connector\connector-task.ps1" 0 +2
     nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\connector\connector-task.ps1" -Action remove'
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "KHLink"

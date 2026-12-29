@@ -71,7 +71,7 @@ test('diagnostics still opens when usage is unavailable', async () => {
   });
   await a.run('loadDiagnostics()');
   assert.equal(a.elements.get('diagnostics-dialog').classes.has('hidden'), false);
-  assert.match(a.elements.get('toast').textContent, /用量暂时不可用/);
+  assert.match(a.elements.get('toast').textContent, /Usage unavailable/);
   assert.equal(a.elements.get('diagnostic-version').textContent, 'v0.2.132 · running');
 });
 
@@ -82,21 +82,21 @@ test('desktop updates auto-download and launch in-place overwrite instead of ope
     desktop_update_apply: () => apply.promise,
   });
   await a.run('checkUpdates()');
-  assert.equal(a.elements.get('update-label').textContent, '桌面端有更新 · 0.3.0 → 0.3.1');
-  assert.equal(a.elements.get('update-button').textContent, '更新');
+  assert.equal(a.elements.get('update-label').textContent, 'Desktop update · 0.3.0 → 0.3.1');
+  assert.equal(a.elements.get('update-button').textContent, 'Update');
   const pending = a.run('runUpdate()');
   await tick();
-  assert.equal(a.elements.get('update-label').textContent, '正在下载并校验桌面端更新…');
+  assert.equal(a.elements.get('update-label').textContent, 'Downloading and verifying desktop update…');
   a.run('handleDesktopUpdateProgress({ stage: "downloading", percent: 64 })');
-  assert.equal(a.elements.get('update-label').textContent, '正在下载桌面端更新… 64%');
+  assert.equal(a.elements.get('update-label').textContent, 'Downloading desktop update… 64%');
   a.run('handleDesktopUpdateProgress({ stage: "launching", percent: 100 })');
-  assert.equal(a.elements.get('update-label').textContent, '校验通过，正在启动自动覆盖安装…');
+  assert.equal(a.elements.get('update-label').textContent, 'Update verified. Starting installation…');
   await a.run('runUpdate()');
   assert.equal(a.calls.filter((name) => name === 'desktop_update_apply').length, 1);
   assert.equal(a.calls.includes('open_external'), false);
   apply.resolve({ started: true, version: '0.3.1', fileName: 'khLink-Setup-0.3.1.exe' });
   await pending;
-  assert.match(a.elements.get('toast').textContent, /自动覆盖安装/);
+  assert.match(a.elements.get('toast').textContent, /Installing update/);
   assert.equal(a.elements.get('update-button').disabled, true);
 });
 
@@ -120,7 +120,7 @@ test('when both desktop and bundled engine have updates, one unified installer u
     desktop_update_apply: async () => ({ started: true, version: '0.3.26' }),
   });
   await a.run('checkUpdates()');
-  assert.match(a.elements.get('update-label').textContent, /khLink 有完整更新 · 0\.3\.25 → 0\.3\.26（含内置引擎 0\.3\.41）/);
+  assert.match(a.elements.get('update-label').textContent, /khLink update · 0\.3\.25 → 0\.3\.26 with service 0\.3\.41/);
   const notes = a.elements.get('update-notes').children.map((c) => c.textContent);
   assert.deepEqual(notes, ['桌面端一体化升级', '引擎热加载优化']);
   await a.run('runUpdate()');
@@ -137,11 +137,11 @@ test('bundled engine-only update applies as an in-app hotfix without reinstallin
     connector_update_apply: async () => ({ updated: true, installed: '0.3.41' }),
   });
   await a.run('checkUpdates()');
-  assert.equal(a.elements.get('update-label').textContent, 'khLink 内置引擎有热更新 · 0.3.40 → 0.3.41');
+  assert.equal(a.elements.get('update-label').textContent, 'Service update · 0.3.40 → 0.3.41');
   await a.run('runUpdate()');
   assert.equal(a.calls.filter((name) => name === 'connector_update_apply').length, 1);
   assert.equal(a.calls.includes('desktop_update_apply'), false);
-  assert.match(a.elements.get('toast').textContent, /内置引擎已热更新到 0\.3\.41/);
+  assert.match(a.elements.get('toast').textContent, /Service updated to 0\.3\.41/);
 });
 
 test('desktop notification toggle syncs both controls and persists via set_notifications', async () => {
@@ -174,7 +174,7 @@ test('manual update check replaces a stale offer and does not start overlapping 
   await pending;
   assert.match(a.elements.get('update-label').textContent, /0\.1\.37/);
   assert.equal(a.elements.get('check-updates-button').disabled, false);
-  assert.equal(a.elements.get('toast').textContent, '发现可用更新');
+  assert.equal(a.elements.get('toast').textContent, 'Update available');
 });
 
 test('failed manual update check identifies the previous offer as stale and allows retry', async () => {
@@ -186,12 +186,12 @@ test('failed manual update check identifies the previous offer as stale and allo
   } });
   await a.run('checkUpdates()');
   await a.run('checkUpdates(true)');
-  assert.match(a.elements.get('update-label').textContent, /0\.1\.27.*上次结果，检查失败/);
-  assert.match(a.elements.get('toast').textContent, /检查更新失败/);
+  assert.match(a.elements.get('update-label').textContent, /0\.1\.27.*last result, check failed/);
+  assert.match(a.elements.get('toast').textContent, /Update check failed/);
   assert.equal(a.elements.get('check-updates-button').disabled, false);
   await a.run('checkUpdates(true)');
   assert.equal(a.elements.get('update-row').classList.contains('hidden'), true);
-  assert.equal(a.elements.get('toast').textContent, '当前已是最新版本');
+  assert.equal(a.elements.get('toast').textContent, 'Up to date');
 });
 
 test('returning to the visible desktop refreshes an old update check with a cooldown', async () => {
@@ -221,7 +221,7 @@ test('a running connector is distinct from an authenticated account or a connect
 test('a computer waiting for the shared key says so instead of asking to reconnect', () => {
   const waiting = KhConnection.view(state({ authenticated: true, awaitingSharedKey: true, connector: {} }));
   assert.equal(waiting.waitingForKey, true);
-  assert.equal(waiting.title, '等待另一台电脑交出密钥');
+  assert.equal(waiting.title, 'Waiting for the key from another PC');
   const online = KhConnection.view(state({ authenticated: true, awaitingSharedKey: true, connector: { connected: true, updatedAt: Date.now() } }));
   assert.equal(online.waitingForKey, false);
 });
@@ -248,7 +248,7 @@ test('state polling and an explicit account refresh leave unchanged rows in plac
   const target = a.elements.get('device-list'); const first = target.children[0];
   assert.ok(first);
   a.context.next = next; a.run('applyDesktopState(next)'); await a.run('loadAccount()');
-  assert.equal(target.children[0], first); assert.equal(target.children[0].children[2].textContent, '解除绑定');
+  assert.equal(target.children[0], first); assert.equal(target.children[0].children[2].textContent, 'Unpair');
 });
 
 test('account view does not expose khQuant membership status or source', async () => {
@@ -256,7 +256,7 @@ test('account view does not expose khQuant membership status or source', async (
   const a = app({ account: () => ({ profile, devices: [], entitlements: [{ product: 'khquant', state: 'active', expiresAt: 1900000000000 }],
     effectiveEntitlement: { canWrite: true, source: 'khquant' } }) }, state({ authenticated: true, profile }));
   await a.run('load()'); await tick(); await a.run('loadAccount()');
-  assert.equal(a.elements.get('effective-badge').textContent, 'khLink 可用');
+  assert.equal(a.elements.get('effective-badge').textContent, 'Available');
   assert.equal(a.elements.has('khquant-state'), false);
   assert.equal(a.elements.has('khquant-expiry'), false);
 });
@@ -277,11 +277,11 @@ test('device changes update and reorder existing rows without replacing their co
   const target = a.elements.get('device-list'); const phone = target.children[0]; const computer = target.children[1]; const revoke = phone.children[2];
   a.run(`renderDevices([{ id:'desktop-1', name:'电脑', type:'connector', online:true }, { id:'phone-1', name:'新手机名', type:'android', online:false }])`);
   assert.equal(target.children[0], computer); assert.equal(target.children[1], phone); assert.equal(phone.children[2], revoke);
-  assert.match(phone.textContent, /新手机名/); assert.match(phone.textContent, /已绑定/); assert.match(computer.textContent, /在线/);
+  assert.match(phone.textContent, /新手机名/); assert.match(phone.textContent, /Paired/); assert.match(computer.textContent, /Online/);
   let confirmation = ''; a.context.confirm = (text) => { confirmation = text; return false; };
   await revoke.listeners.click(); assert.match(confirmation, /新手机名/); assert.equal(a.calls.includes('revoke_device'), false);
   a.run(`renderDevices([{ id:'desktop-1', name:'电脑', type:'connector', online:true }])`);
-  assert.deepEqual(target.children, [computer]); assert.equal(a.elements.get('device-count').textContent, '1 个设备');
+  assert.deepEqual(target.children, [computer]); assert.equal(a.elements.get('device-count').textContent, '1 device');
 });
 
 test('computer devices can be unbound from the desktop console', async () => {
@@ -289,11 +289,11 @@ test('computer devices can be unbound from the desktop console', async () => {
   a.run(`desktopState = ${JSON.stringify(state({ authenticated: true, deviceId: 'local' }))}; renderDevices([
     { id:'desktop-1', name:'另一台电脑', type:'connector', online:true }])`);
   const row = a.elements.get('device-list').children[0];
-  assert.equal(row.children[2].textContent, '解除绑定');
+  assert.equal(row.children[2].textContent, 'Unpair');
   let confirmation = ''; a.context.confirm = (text) => { confirmation = text; return false; };
   await row.children[2].listeners.click();
   assert.match(confirmation, /另一台电脑/);
-  assert.match(confirmation, /这台电脑/);
+  assert.match(confirmation, /This PC/);
   assert.equal(a.calls.includes('revoke_device'), false);
 });
 
@@ -325,7 +325,7 @@ test('saved account identity survives direct mode and returning uses the account
   const a = app({}, directState(true));
   await a.run('load()');
   assert.equal(a.elements.get('account-name').textContent, '原账户');
-  assert.equal(a.elements.get('account-connect-button').textContent, '恢复账户连接');
+  assert.equal(a.elements.get('account-connect-button').textContent, 'Reconnect account');
   assert.equal(a.calls.includes('account'), false);
   await a.run('useAccountConnection()');
   assert.equal(a.calls.filter((name) => name === 'ensure_connector').length, 1);
@@ -389,7 +389,7 @@ test('a phone answer arriving automatically refreshes the desktop and keeps acco
     get_state: () => connected ? directState() : state(),
   });
   await a.run('load()'); await a.run('openDirect()'); connected = true; await a.run('pollDirect()');
-  assert.match(a.elements.get('direct-status').textContent, /^已直连 测试手机/);
+  assert.match(a.elements.get('direct-status').textContent, /^Connected to 测试手机/);
   assert.equal(a.elements.get('header-login-button').classList.contains('hidden'), false);
   assert.equal(a.calls.includes('direct_answer'), false);
   await a.run('closeDirect()'); assert.equal(a.calls.includes('direct_cancel'), false);
@@ -427,4 +427,20 @@ test('connector polling pauses while window is hidden in tray and resumes immedi
   a.context.document.hidden = false;
   await a.run('pollConnectorNow()');
   assert.equal(a.calls.filter((name) => name === 'get_state').length, 2);
+});
+
+test('direct pairing gives English feedback and keeps verification separate from pairing', () => {
+  const a = app();
+  a.run("renderDirect({status: 'waiting', singleScan: true, expiresAt: Date.now() + 60000})");
+  assert.match(a.elements.get('direct-status').textContent, /Scan this code/);
+  assert.match(a.elements.get('direct-countdown').textContent, /^Code expires in \d+ s$/);
+  a.run("renderDirect({status: 'expired'})");
+  assert.match(a.elements.get('direct-status').textContent, /Code expired/);
+  const paired = directState();
+  paired.connector.directConnected = true;
+  a.context.paired = paired;
+  a.run('applyDesktopState(paired)');
+  assert.equal(a.elements.get('connection-heading').textContent, 'Phone paired');
+  assert.match(a.elements.get('device-list').textContent, /Skydive.*check the code/);
+  assert.equal(a.calls.length, 0);
 });

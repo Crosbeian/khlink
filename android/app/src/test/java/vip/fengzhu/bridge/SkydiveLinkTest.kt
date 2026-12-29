@@ -232,7 +232,7 @@ class SkydiveLinkTest {
     @Test fun onlyTransientFailuresRetryAndPersistentLossIsBounded() = runBlocking {
         for (retry in listOf(true, false)) {
             var attempts = 0
-            val reason = if (retry) "语音已断开" else "电脑连接已切换，请重新申请共享"
+            val reason = if (retry) "语音已断开" else "The PC connection changed. Request sharing again."
             val link = SkydiveLink { p ->
                 when (p.getString("op")) {
                     "begin" -> readyReply()
@@ -243,7 +243,7 @@ class SkydiveLinkTest {
             link.next()
             val failure = runCatching { link.streamVoiceRecovering({ true }, {}) { fail() } }.exceptionOrNull()
             assertEquals(if (retry) 4 else 1, attempts)
-            assertEquals(if (retry) "语音重连失败，请重新开启语音" else reason, failure?.message)
+            assertEquals(if (retry) "Voice could not reconnect. Start voice again." else reason, failure?.message)
             link.close()
         }
     }
@@ -251,30 +251,30 @@ class SkydiveLinkTest {
     @Test fun missingCompanionIsSpecificToThisPhoneAndClearsWhenReady() {
         val frame = JSONObject().put("listen", "restricted")
         assertEquals("restricted", skyListenCause(frame))
-        assertFalse(skyVoiceNote("input", "restricted", true, "visible").contains("Windows 限制"))
+        assertFalse(skyVoiceNote("input", "restricted", true, "visible").contains("Windows restrictions"))
         frame.put("helperMissing", true)
         assertEquals("helper", skyListenCause(frame))
         val hint = skyListenFeedback("input", skyListenCause(frame), true, false, true, "visible")
-        assertTrue(hint.contains("这台手机") && hint.contains("开麦助手"))
-        assertEquals("电脑已就绪", skyVoiceNote("ready", "helper", true, "visible"))
+        assertTrue(hint.contains("this phone") && hint.contains("Mic helper"))
+        assertEquals("PC ready", skyVoiceNote("ready", "helper", true, "visible"))
         assertEquals("route", skyListenCause(frame.put("listen", "route")))
     }
 
     @Test fun screenChangesDoNotPromiseAutomaticAccess() {
-        assertTrue(skyConsentNote(true, true).contains("分辨率"))
-        assertTrue(skyConsentNote(false, true).contains("这台手机"))
-        assertFalse(skyConsentNote(false, false).contains("记住"))
+        assertTrue(skyConsentNote(true, true).contains("resolution"))
+        assertTrue(skyConsentNote(false, true).contains("this phone"))
+        assertFalse(skyConsentNote(false, false).contains("Remember"))
     }
 
     @Test fun listenStatusDistinguishesOpenPanelFromAudioAndClearsWhenReady() {
         assertTrue(skyVoiceNote("input", "restricted", true, "visible").contains("Windows"))
-        assertTrue(skyVoiceNote("input", "manual", true, "visible").contains("小窗已打开"))
-        assertTrue(skyVoiceNote("panel", "manual", false, "unknown").contains("启动"))
-        assertTrue(skyVoiceNote("input", "manual", false, "elsewhere").contains("其他屏幕"))
-        assertTrue(skyVoiceNote("input", "starting", false, "elsewhere").contains("其他屏幕"))
-        assertTrue(skyVoiceNote("input", "confirm", true, "visible").contains("确认"))
-        assertTrue(skyVoiceNote("busy", "restricted", true, "visible").contains("占用"))
-        assertEquals("电脑已就绪", skyVoiceNote("ready", "restricted", false, "elsewhere"))
+        assertTrue(skyVoiceNote("input", "manual", true, "visible").contains("panel is open"))
+        assertTrue(skyVoiceNote("panel", "manual", false, "unknown").contains("Start Skydive"))
+        assertTrue(skyVoiceNote("input", "manual", false, "elsewhere").contains("another display"))
+        assertTrue(skyVoiceNote("input", "starting", false, "elsewhere").contains("another display"))
+        assertTrue(skyVoiceNote("input", "confirm", true, "visible").contains("confirmation"))
+        assertTrue(skyVoiceNote("busy", "restricted", true, "visible").contains("in use"))
+        assertEquals("PC ready", skyVoiceNote("ready", "restricted", false, "elsewhere"))
     }
 
     @Test fun voiceMeterTracksActualSignedPcmWithoutChangingIt() {
@@ -309,8 +309,8 @@ class SkydiveLinkTest {
             .put("secondary", JSONObject().put("windowDurationMins", 10080).put("usedPercent", 37.5))
         val data = JSONObject().put("accountState", "ready").put("snapshotAt", at).put("rateLimits", limits)
         val q = checkNotNull(skyQuotaFrom("pc", data))
-        assertTrue(q.label(at)!!.contains("5 小时剩余 0%"))
-        assertEquals("周剩余 62.5%", q.label(at + 60_000))
+        assertTrue(q.label(at)!!.contains("5 hours · 0% left"))
+        assertEquals("Weekly · 62.5% left", q.label(at + 60_000))
         assertNull(q.label(at + 181_000))
         assertNull(skyQuotaFrom("pc", data.put("accountState", "signed_out")))
     }
@@ -365,7 +365,7 @@ class SkydiveLinkTest {
         link.next()
         val err = runCatching { link.streamVoice { send -> repeat(97) { send("synthetic".toByteArray()) } } }.exceptionOrNull()
         assertEquals(96, sent)
-        assertTrue(err?.message.orEmpty().contains("网络延迟"))
+        assertTrue(err?.message.orEmpty().contains("Network delay"))
         assertEquals(1, stopped)
         gate.complete(Unit)
         link.close()

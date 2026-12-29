@@ -5,8 +5,12 @@ namespace KhLink {
         static readonly Color Ink=Color.FromArgb(18,32,48), Slate=Color.FromArgb(34,51,70),
             Mint=Color.FromArgb(108,232,206), Muted=Color.FromArgb(176,194,213),
             Raised=Color.FromArgb(52,72,94), White=Color.FromArgb(244,248,253), Coral=Color.FromArgb(255,161,166);
-        readonly SkyButton details = new SkyButton { Visible=false, AccessibleName="展开共享详情" };
-        readonly SkyButton micSettings = new SkyButton { Visible=false, Text="开麦助手", AccessibleName="当前手机的开麦助手" };
+        const string ShareScreenLabel="Share screen";
+        const string StopSharingLabel="Stop sharing";
+        const string ExpandLabel="Show sharing details";
+        const string DismissLabel="Got it";
+        readonly SkyButton details = new SkyButton { Visible=false, AccessibleName=ExpandLabel };
+        readonly SkyButton micSettings = new SkyButton { Visible=false, Text="Mic helper", AccessibleName="Mic helper for this phone" };
         Process micManager;
         readonly SkyButton picker = new SkyButton { ScreenChoice=true };
         readonly ContextMenuStrip monitors = new ContextMenuStrip { BackColor=Slate, ForeColor=White, ShowImageMargin=false, ShowCheckMargin=true, Renderer=new ToolStripProfessionalRenderer(new DarkMenu()) };
@@ -29,7 +33,7 @@ namespace KhLink {
         void UpdateCountdown(long elapsed) {
             if(granted) return;
             long seconds=Math.Max(0L,(ConsentMs-elapsed+999)/1000);
-            string remaining="剩余 "+seconds+" 秒";
+            string remaining="Expires in "+seconds+" s";
             if(countdown.Text==remaining) return;
             countdown.ForeColor=seconds<=10 ? Coral : Muted;
             countdown.Text=remaining;
@@ -135,7 +139,7 @@ namespace KhLink {
                 int status=Math.Min(Height,Width/6);
                 TextRenderer.DrawText(g,Text,Font,new Rectangle(0,0,Width-w-pad*3-status,Height),ForeColor,
                     TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine);
-                TextRenderer.DrawText(g,Checked ? "开" : "关",Font,
+                TextRenderer.DrawText(g,Checked ? "On" : "Off",Font,
                     new Rectangle(Width-w-pad*2-status,0,status,Height),Checked ? Mint : Muted,
                     TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
                 if(Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(g,ClientRectangle,White,Ink);
@@ -200,7 +204,7 @@ namespace KhLink {
                     TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
             if(granted) {
                 using(var dot=new SolidBrush(Mint)) g.FillEllipse(dot,Px(139),Px(29),Px(6),Px(6));
-                TextRenderer.DrawText(g,"共享中",Font,new Rectangle(Px(151),Px(14),Px(56),Px(36)),Mint,
+                TextRenderer.DrawText(g,"Sharing",Font,new Rectangle(Px(151),Px(14),Px(50),Px(36)),Mint,
                     TextFormatFlags.NoPadding|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine);
             }
         }
@@ -214,7 +218,7 @@ namespace KhLink {
             DoubleBuffered = true;
             BackColor=Ink; ForeColor=White;
             using(var g=CreateGraphics()) density=Math.Max(1f, g.DpiX/96f);
-            Font=new Font("Microsoft YaHei UI",Px(13),GraphicsUnit.Pixel);
+            Font=new Font("Segoe UI",Px(13),GraphicsUnit.Pixel);
             int extra=identity==null ? 0 : 46;
             Card(430,391+extra);
             foreach(var label in new[]{ info, route, note }) {
@@ -228,10 +232,10 @@ namespace KhLink {
             Place(countdown,160,20,118,36);
             UpdateCountdown(0);
             using(var path=RoundBox(badge.ClientRectangle,Px(10))) badge.Region=new Region(path);
-            info.Text="请核对手机上的数字。共享持续至断开。\n手机可看到所选屏幕上的窗口和通知。";
+            info.Text="Check the code on your phone. Until you disconnect,\nit can see all windows and alerts on this screen.";
             Place(info,22,66,384,48);
-            var choices=displays.Select((d,i) => "屏幕 "+(i+1)+"     "+d.Bounds.Width+" × "+d.Bounds.Height+
-                (d.Primary ? "     主屏幕" : "")).ToArray();
+            var choices=displays.Select((d,i) => "Screen "+(i+1)+"     "+d.Bounds.Width+" × "+d.Bounds.Height+
+                (d.Primary ? "     Main display" : "")).ToArray();
             selectedScreen=Math.Max(0,Array.FindIndex(displays,d=>d.Primary));
             picker.Text=choices[selectedScreen];
             monitors.Font=Font;
@@ -252,18 +256,19 @@ namespace KhLink {
             Place(picker,24,118,382,38);
             Place(enable,24,165,382,38);
             Place(mic,24,208,382,38);
-            const string cable="传音需要将 Skydive 输入设为 CABLE Output。\n请勿让其他应用同时监听虚拟麦克风。";
+            const string cable="Set the Skydive mic to CABLE Output.\nKeep other apps off this virtual mic.";
             route.Text=cable;
             bool offer=identity!=null && SkydiveTrust.OffersMic(MicHost);
             EventHandler hint=delegate {
                 if(!granted) route.Text=!offer || !enable.Checked || !mic.Checked ? cable : remember.Checked ?
-                    "点允许后，Windows 会弹出一次确认，请点「是」。\n传音需要将 Skydive 输入设为 CABLE Output。" :
-                    "打开「记住手机」后，手机可以直接开麦。\n传音需要将 Skydive 输入设为 CABLE Output。";
+                    "Windows will ask once to enable the mic helper.\nSet the Skydive mic to CABLE Output." :
+                    "Select Remember this phone for remote mic control.\nSet the Skydive mic to CABLE Output.";
             };
             enable.CheckedChanged+=hint; mic.CheckedChanged+=hint; remember.CheckedChanged+=hint;
             Place(route,22,250,386,54);
             if(identity!=null) {
-                remember.Text="记住手机 "+identity.Substring(0,8)+" · 仅此屏幕和分辨率";
+                remember.Text="Remember this phone "+identity.Substring(0,8)+" · fixed screen";
+                remember.AccessibleDescription="Only for this display and resolution.";
                 Place(remember,24,251,382,38);
                 Place(keepScreens,24,294,382,38);
                 Position(route,22,298,386,54);
@@ -273,7 +278,7 @@ namespace KhLink {
             Place(allow,260,327+extra,146,42);
             picker.TabIndex=0; enable.TabIndex=1; mic.TabIndex=2; remember.TabIndex=3;
             keepScreens.TabIndex=4; cancel.TabIndex=5; allow.TabIndex=6;
-            allow.AccessibleName="允许共享";
+            allow.AccessibleName=ShareScreenLabel;
             allow.BackColor=Mint; allow.ForeColor=Ink;
             Place(forget,0,0,110,36);
             forget.ForeColor=Coral;
@@ -294,7 +299,7 @@ namespace KhLink {
                     // manager. Never launch it in response to a phone request.
                     if(micManager!=null) micManager.Dispose();
                     micManager=Process.Start(ManagerStartInfo(trust.Id));
-                } catch { note.Text="未能打开开麦助手，请检查连接器安装。"; }
+                } catch { note.Text="Cannot open the mic helper. Check the connector."; }
             };
             Disposed+=delegate {if(micManager!=null) micManager.Dispose();};
             details.Arrow=true;
@@ -363,18 +368,18 @@ namespace KhLink {
             displayNumber=Array.FindIndex(displays,d => d.DeviceName==display.DeviceName)+1;
             density=Math.Min(density,Math.Min(work.Width/370f,work.Height/340f));
             badge.Visible=keepScreens.Visible=remember.Visible=route.Visible=picker.Visible=enable.Visible=allow.Visible=false;
-            cancel.Text="结束共享"; cancel.Stop=true;
+            cancel.Text=StopSharingLabel; cancel.Stop=true;
             cancel.BackColor=Color.FromArgb(66,43,58); cancel.ForeColor=Coral;
-            cancel.AccessibleName="结束共享";
+            cancel.AccessibleName=StopSharingLabel;
             var hints=new ToolTip();
-            hints.SetToolTip(cancel,"结束共享");
-            hints.SetToolTip(details,"共享详情");
+            hints.SetToolTip(cancel,StopSharingLabel);
+            hints.SetToolTip(details,"Sharing details");
             Disposed+=delegate { hints.Dispose(); };
             details.Visible=true;
             Position(info,15,49,274,27);
-            info.Font=new Font("Microsoft YaHei UI",Px(12),GraphicsUnit.Pixel);
+            info.Font=new Font("Segoe UI",Px(12),GraphicsUnit.Pixel);
             canSpeak=allowVoice;
-            mic.Text="允许手机传音";
+            mic.Text="Use phone mic";
             mic.CheckedChanged += delegate {
                 voiceAllowed=mic.Checked;
                 if (!voiceAllowed) { listenRequested=false; listen=null; CancelMicRequest(); }
@@ -382,7 +387,7 @@ namespace KhLink {
             };
             draft.Text="";
             note.Font=info.Font;
-            note.Text="结束共享后，手机用过的 Skydive 会自动停止。";
+            note.Text="If enabled, the mic helper stops Skydive on disconnect.";
             Expand(false);
             // Reserve all three maximized-window caption buttons at this DPI.
             // Manual dragging still uses the entire work area.
@@ -397,14 +402,14 @@ namespace KhLink {
             info.Visible=show;
             cancel.IconOnly=!show;
             if (show) {
-                Position(cancel,213,14,98,36);
+                Position(cancel,201,14,110,36);
                 Position(details,319,14,36,36);
             } else {
                 Position(details,36,3,28,28);
                 Position(cancel,67,3,28,28);
             }
             details.Open=show;
-            details.AccessibleName=show ? "收起共享详情" : "展开共享详情";
+            details.AccessibleName=show ? "Hide sharing details" : ExpandLabel;
             details.Invalidate();
             int top=94;
             mic.Visible=show && canSpeak;
@@ -417,7 +422,7 @@ namespace KhLink {
             }
             route.Visible=draft.Visible=show && control;
             if(control) {
-                route.Text="手机草稿"; route.ForeColor=White;
+                route.Text="Draft from phone"; route.ForeColor=White;
                 Position(route,16,top,330,26);
                 Position(draft,28,top+38,314,52);
                 top+=105;
@@ -431,7 +436,7 @@ namespace KhLink {
                 badge.Region=null;
                 badge.BackColor=Ink; badge.ForeColor=Muted; badge.Font=info.Font;
                 badge.TextAlign=ContentAlignment.MiddleLeft;
-                badge.Text="已记住手机   "+identity.Substring(0,8);
+                badge.Text="Remembered phone   "+identity.Substring(0,8);
                 Position(badge,15,top,210,36);
                 Position(forget,238,top,114,36);
                 top+=39;
@@ -453,16 +458,16 @@ namespace KhLink {
                 if(changed) Invalidate(expanded ? new Rectangle(Px(290),Px(50),Px(65),Px(26)) : new Rectangle(0,0,Px(35),Height));
             }
             micSettings.Enabled=voiceAllowed;
-            string voice=activeVoice ? "手机传音中" : !voiceAllowed ? "传音关闭" :
-                helperMissing ? "请启用开麦助手" :
-                listen=="restricted" ? "开麦受限" : listen=="confirm" ? "等待确认" :
-                listen=="manual" ? "尚未听音" : listen=="starting" ? "正在唤起" : "传音待机";
-            string line="屏幕 "+displayNumber+"  ·  "+(control ? "可操作" : "仅查看")+"  ·  "+voice;
+            string voice=activeVoice ? "Phone mic live" : !voiceAllowed ? "Mic off" :
+                helperMissing ? "Enable mic helper" :
+                listen=="restricted" ? "Mic restricted" : listen=="confirm" ? "Awaiting approval" :
+                listen=="manual" ? "Not listening" : listen=="starting" ? "Starting mic" : "Mic ready";
+            string line="Screen "+displayNumber+"  ·  "+(control ? "Control" : "View only")+"  ·  "+voice;
             // Don't create screen deltas on idle timer ticks.
             if (info.Text!=line) {
                 info.ForeColor=activeVoice ? Mint : Muted;
                 info.Text=line;
-                AccessibleDescription="正在共享，"+line;
+                AccessibleDescription="Sharing, "+line;
             }
         }
 
@@ -480,7 +485,7 @@ namespace KhLink {
                 FormBorderStyle=FormBorderStyle.FixedSingle;
                 MaximizeBox=false; DoubleBuffered=true;
                 using(var g=CreateGraphics()) density=Math.Max(1f,g.DpiX/96f);
-                Font=new Font("Microsoft YaHei UI",Px(13),GraphicsUnit.Pixel);
+                Font=new Font("Segoe UI",Px(13),GraphicsUnit.Pixel);
                 try {
                     Icon=Icon.ExtractAssociatedIcon(Path.Combine(Environment.GetFolderPath(
                         Environment.SpecialFolder.LocalApplicationData),"khLink","kh-link-desktop.exe"));
@@ -502,7 +507,7 @@ namespace KhLink {
             }
             protected Label Say(Control parent,string text,int size,Color color,int x,int y,int w,int h) {
                 return Put(parent,new Label {Text=text,ForeColor=color,BackColor=parent.BackColor,UseMnemonic=false,
-                    Font=new Font("Microsoft YaHei UI",Px(size),size>=16 ? FontStyle.Bold : FontStyle.Regular,GraphicsUnit.Pixel),
+                    Font=new Font("Segoe UI",Px(size),size>=16 ? FontStyle.Bold : FontStyle.Regular,GraphicsUnit.Pixel),
                     TextAlign=ContentAlignment.MiddleLeft},x,y,w,h);
             }
         }
@@ -548,8 +553,8 @@ namespace KhLink {
                 yes.Top=top;
                 if(danger) { yes.BackColor=Color.FromArgb(94,48,62); yes.ForeColor=Coral; }
                 else { yes.BackColor=Mint; yes.ForeColor=Ink; }
-                if(danger || ok!="知道了") {
-                    var no=Put(this,new SkyButton {Text="取消",DialogResult=DialogResult.Cancel},144,0,108,38);
+                if(danger || ok!=DismissLabel) {
+                    var no=Put(this,new SkyButton {Text="Cancel",DialogResult=DialogResult.Cancel},144,0,108,38);
                     no.Top=top; CancelButton=no; ActiveControl=no;
                 } else CancelButton=yes;
                 ClientSize=new Size(Px(400),top+Px(38+24));
@@ -558,9 +563,9 @@ namespace KhLink {
                 using(var dialog=new SkyDialog(title,body,ok,danger)) return dialog.ShowDialog(owner)==DialogResult.OK;
             }
         }
-        const string PairingSteps="1. 在手机上打开 Skydive，点「重新连接当前电脑」。\n"+
-            "2. 电脑弹出共享框后，核对两边的数字。\n"+
-            "3. 打开「记住手机」，点「允许共享」。";
+        const string PairingSteps="1. On your phone, open Skydive and tap Reconnect to PC.\n"+
+            "2. Check that both devices show the same code.\n"+
+            "3. Select Remember this phone, then Share screen.";
 
         // The local place to see, extend and revoke phones, and to switch the
         // shared helper. Every action sits on the phone it applies to, so a
@@ -572,28 +577,28 @@ namespace KhLink {
             readonly Label state, note, count;
             readonly SkyButton action=new SkyButton {Around=Slate};
             readonly Panel list=new Panel {AutoScroll=true};
-            readonly SkyButton add=new SkyButton {Text="添加手机"};
+            readonly SkyButton add=new SkyButton {Text="Add phone"};
             SkydiveTrust[] rows;
             bool working;
-            internal SkyManager(string micHost,string selected) : base("khLink · Skydive 手机授权") {
+            internal SkyManager(string micHost,string selected) : base("khLink · Skydive phone access") {
                 host=micHost; only=selected;
                 StartPosition=FormStartPosition.CenterScreen;
-                Say(this,"手机授权",18,White,24,20,300,28);
-                Say(this,"管理哪些手机可以使用这台电脑上的 Skydive",12,Muted,24,48,412,20);
+                Say(this,"Phone access",18,White,24,20,300,28);
+                Say(this,"Manage which phones can use Skydive on this PC.",12,Muted,24,48,412,20);
                 helper.Font=Font;
                 Put(this,helper,24,84,412,84);
                 Put(helper,dot,18,24,9,9);
-                state=Say(helper,"开麦助手",14,White,36,15,250,26);
+                state=Say(helper,"Mic helper",14,White,36,15,250,26);
                 note=Say(helper,"",12,Muted,36,42,272,28);
                 note.TextAlign=ContentAlignment.TopLeft;
                 Put(helper,action,316,25,80,34);
-                Say(this,String.IsNullOrEmpty(only) ? "已授权的手机" : "当前共享的手机",13,White,24,184,240,28);
+                Say(this,String.IsNullOrEmpty(only) ? "Authorised phones" : "Phone sharing this screen",13,White,24,184,240,28);
                 count=Say(this,"",12,Muted,336,184,100,28);
                 count.TextAlign=ContentAlignment.MiddleRight;
                 Put(this,list,24,216,412,64);
                 Put(this,add,24,0,412,40);
                 action.Click+=delegate { SwitchHelper(); };
-                add.Click+=delegate { SkyDialog.Ask(this,"添加手机",PairingSteps,"知道了",false); };
+                add.Click+=delegate { SkyDialog.Ask(this,"Add phone",PairingSteps,DismissLabel,false); };
                 RefreshHelper();
                 RefreshPhones();
             }
@@ -607,28 +612,28 @@ namespace KhLink {
                 action.Visible=button!=null;
                 action.Enabled=!working;
                 action.Text=button ?? "";
-                action.AccessibleName=button+"开麦助手";
+                action.AccessibleName=button+" mic helper";
                 action.BackColor=primary ? Mint : Raised;
                 action.ForeColor=primary ? Ink : White;
             }
             void RefreshHelper() {
                 if(working) return;
                 switch(HelperState()) {
-                    case "ready": Helper(Mint,"正在运行，允许传音的手机可以直接开麦",SwitchOffText,false); break;
-                    case "stopped": Helper(Muted,"已安装，这次登录还没有运行","启动",true); break;
-                    case "off": Helper(Muted,"已停用，需要在电脑上手动开麦","启用",true); break;
-                    case "update": Helper(Mint,"有新版本，Windows 会确认一次","更新",true); break;
-                    case "missing": Helper(Muted,"手机可以直接开麦，使用时可能消耗额度。\n启用时 Windows 会确认一次。","启用",true); break;
-                    default: Helper(Coral,"没有找到开麦助手，请更新 khLink",null,false); break;
+                    case "ready": Helper(Mint,"Running. Approved phones can start the mic.",SwitchOffText,false); break;
+                    case "stopped": Helper(Muted,"Installed. Not running this session.","Start",true); break;
+                    case "off": Helper(Muted,"Off. Start the mic on this PC.","Enable",true); break;
+                    case "update": Helper(Mint,"Update available. Windows will ask once.","Update",true); break;
+                    case "missing": Helper(Muted,"Remote listening uses your allowance.\nWindows will ask once to enable it.","Enable",true); break;
+                    default: Helper(Coral,"Mic helper missing. Update khLink.",null,false); break;
                 }
                 note.Height=Px(note.Text.Contains("\n") ? 36 : 20);
             }
-            const string SwitchOffText="停用";
+            const string SwitchOffText="Disable";
             void SwitchHelper() {
                 if(working) return;
                 var now=HelperState();
                 if(now=="ready") {
-                    try { MicService.SetDisabled(true); } catch { note.Text="停用失败，请重试"; return; }
+                    try { MicService.SetDisabled(true); } catch { note.Text="Could not disable the helper. Try again."; return; }
                     RefreshHelper();
                     return;
                 }
@@ -637,20 +642,20 @@ namespace KhLink {
             void EnableHelper(string now) {
                 bool asks=now=="missing" || now=="update";
                 if(now=="update" && SkydiveTrust.Sharing()) {
-                    SkyDialog.Ask(this,"请先结束共享","手机正在使用 Skydive。断开后再更新，当前连接不受影响。","知道了",false); return;
+                    SkyDialog.Ask(this,"Stop sharing first","Your phone is using Skydive. Disconnect before updating. The current session is still active.",DismissLabel,false); return;
                 }
                 if(asks && !SkydiveTrust.CanElevate()) {
-                    SkyDialog.Ask(this,"这个账户不能启用","开麦助手需要管理员账户。当前是 Windows 标准账户，请在电脑上手动点 Skydive 的麦克风。","知道了",false); return;
+                    SkyDialog.Ask(this,"Administrator required","The mic helper needs a Windows administrator account. On this standard account, start the microphone in Skydive on the PC.",DismissLabel,false); return;
                 }
                 working=true;
-                Helper(Muted,asks ? "请在 Windows 确认框中点「是」" : "正在启动",asks ? "等待确认" : "启动中",false);
+                Helper(Muted,asks ? "Choose Yes in the Windows prompt." : "Starting…",asks ? "Waiting" : "Starting",false);
                 // The prompt and the installer take a while. Keep the window alive.
                 var worker=new Thread(new ThreadStart(delegate {
                     string failure=null;
-                    try { if(!SkydiveTrust.EnableOffered(host)) failure="没有启动成功，请退出托盘里的旧助手后重试"; }
+                    try { if(!SkydiveTrust.EnableOffered(host)) failure="Quit the old helper in the tray and retry."; }
                     catch(System.ComponentModel.Win32Exception e) {
-                        failure=e.NativeErrorCode==1223 ? "已取消，没有做任何改动" : "启动失败，请重试";
-                    } catch { failure="启动失败，请重试"; }
+                        failure=e.NativeErrorCode==1223 ? "Cancelled. No changes made." : "Could not start. Try again.";
+                    } catch { failure="Could not start. Try again."; }
                     try { BeginInvoke(new Action(delegate {
                         working=false;
                         RefreshHelper();
@@ -663,8 +668,8 @@ namespace KhLink {
             }
             DateTime held;
             static string Describe(SkydiveTrust grant) {
-                var rights=(grant.Control ? grant.Voice ? "可操作和传音" : "可操作" : grant.Voice ? "可查看和传音" : "仅查看");
-                return grant.FollowPrimary ? rights+" · 跟随主屏 · "+grant.Created : rights+" · "+grant.Width+"×"+grant.Height;
+                var rights=(grant.Control ? grant.Voice ? "Control + mic" : "Control" : grant.Voice ? "View + mic" : "View only");
+                return grant.FollowPrimary ? rights+" · Main display · "+grant.Created : rights+" · "+grant.Width+"×"+grant.Height;
             }
             internal void RefreshPhones() {
                 var now=SkydiveTrust.ListedGrants(only);
@@ -679,20 +684,20 @@ namespace KhLink {
                     var grant=rows[i];
                     var row=Put(list,new SkyTile {Phone=true,Font=Font},0,i*step,width,62);
                     bool more=!grant.FollowPrimary;
-                    Say(row,"手机 "+grant.Phone.Substring(0,8),13,White,48,10,180,22);
+                    Say(row,"Phone "+grant.Phone.Substring(0,8),13,White,48,10,164,22);
                     Say(row,Describe(grant),12,Muted,48,32,more ? width-48-180 : width-48-90,20).AutoEllipsis=true;
-                    if(more) Put(row,new SkyButton {Text="全部授权",Around=Slate,BackColor=Raised},width-172,14,80,34)
+                    if(more) Put(row,new SkyButton {Text="Allow all",Around=Slate,BackColor=Raised},width-172,14,80,34)
                         .Click+=delegate { Extend(grant); };
-                    var revoke=Put(row,new SkyButton {Text="撤销",Around=Slate,ForeColor=Coral,BackColor=Raised,
-                        AccessibleName="撤销手机 "+grant.Phone.Substring(0,8)},width-84,14,68,34);
+                    var revoke=Put(row,new SkyButton {Text="Revoke",Around=Slate,ForeColor=Coral,BackColor=Raised,
+                        AccessibleName="Revoke phone "+grant.Phone.Substring(0,8)},width-84,14,68,34);
                     revoke.Click+=delegate { Revoke(grant); };
                 }
                 if(rows.Length==0) {
                     var empty=Put(list,new SkyTile {Font=Font},0,0,412,62);
-                    Say(empty,String.IsNullOrEmpty(only) ? "还没有记住的手机，点下方「添加手机」查看步骤" :
-                        "这台手机的授权已失效，请在手机上重新连接",13,Muted,18,10,376,42);
+                    Say(empty,String.IsNullOrEmpty(only) ? "No saved phones. Select Add phone for instructions." :
+                        "Permission expired. Reconnect from the phone.",13,Muted,18,10,376,42);
                 }
-                count.Text=rows.Length>1 ? rows.Length+" 台" : "";
+                count.Text=rows.Length>1 ? rows.Length+" phones" : "";
                 list.Height=Px(shown*step-8);
                 add.Top=list.Bottom+Px(16);
                 ClientSize=new Size(Px(460),add.Bottom+Px(24));
@@ -700,22 +705,22 @@ namespace KhLink {
             }
             void Changed() {
                 RefreshPhones();
-                SkyDialog.Ask(this,"授权已变更","这台手机的授权刚刚改过，请核对更新后的列表。","知道了",false);
+                SkyDialog.Ask(this,"Permissions changed","Permissions for this phone just changed. Check the updated list.",DismissLabel,false);
             }
             void Revoke(SkydiveTrust grant) {
-                if(!SkyDialog.Ask(this,"撤销手机 "+grant.Phone.Substring(0,8)+"？",
-                    "这台手机会立即断开，再次连接要在电脑上同意。","撤销",true)) return;
+                if(!SkyDialog.Ask(this,"Revoke phone "+grant.Phone.Substring(0,8)+"?",
+                    "The phone will disconnect immediately. You must approve its next connection on this PC.","Revoke",true)) return;
                 if(!grant.Forget()) { Changed(); return; }
                 RefreshPhones();
             }
             void Extend(SkydiveTrust grant) {
                 if(!grant.Bound()) { Changed(); return; }
-                if(!SkyDialog.Ask(this,"全部授权手机 "+grant.Phone.Substring(0,8)+"？",
-                    "电脑解锁时，这台手机可以：\n\n"+
-                    "·  查看主屏幕，包括以后更换的显示器\n"+
-                    "·  操作 Skydive、传送语音和直接开麦\n"+
-                    "·  重试或继续任务，可能消耗额度\n\n"+
-                    "原来的屏幕设置会被替换，可以随时撤销。","全部授权",false)) return;
+                if(!SkyDialog.Ask(this,"Allow all for phone "+grant.Phone.Substring(0,8)+"?",
+                    "While the PC is unlocked, this phone can\n\n"+
+                    "· See the main display, even if you replace it\n"+
+                    "· Control Skydive, send audio and start listening\n"+
+                    "· Retry or resume tasks and use your allowance\n\n"+
+                    "This replaces earlier display permissions. You can revoke access at any time.","Allow all",false)) return;
                 SkydiveTrust next=null;
                 try { next=grant.AuthorizePrimary(); } catch(TimeoutException) {}
                 if(next==null) { Changed(); return; }

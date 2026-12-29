@@ -466,13 +466,13 @@ private fun BridgeApp(vm: BridgeViewModel = viewModel(), deepLink: Uri? = null, 
 private fun DirectAccountSuggestionDialog(useAccount: () -> Unit, keepWaiting: () -> Unit) {
     AlertDialog(
         onDismissRequest = keepWaiting,
-        title = { Text("直连一直连不上") },
+        title = { Text("Still trying to connect") },
         text = {
-            Text("已经重试了好几次，还是连不上电脑。可能是电脑重启过、换了网络，或者当前网络不支持直连。\n\n" +
-                "建议改用 khLink 账号登录，通过官方服务器中继连接，在哪儿都能连上，更稳定。每月有免费流量。")
+            Text("The PC may have restarted, changed networks or lost direct connectivity.\n\n" +
+                "If you prefer, sign in to use the khLink relay. It includes a monthly data allowance.")
         },
-        confirmButton = { TextButton(useAccount) { Text("用账号登录", color = Accent, fontWeight = FontWeight.SemiBold) } },
-        dismissButton = { TextButton(keepWaiting) { Text("继续等待直连") } },
+        confirmButton = { TextButton(useAccount) { Text("Sign in", color = Accent, fontWeight = FontWeight.SemiBold) } },
+        dismissButton = { TextButton(keepWaiting) { Text("Keep trying") } },
     )
 }
 
@@ -506,8 +506,8 @@ private fun StartupRecoveryScreen() {
                 contentScale = ContentScale.Fit,
             )
             CircularProgressIndicator(color = Accent)
-            Text("正在恢复 khLink 连接", style = MaterialTheme.typography.titleMedium)
-            Text("正在验证本机安全密钥，请稍候", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Reconnecting to khLink", style = MaterialTheme.typography.titleMedium)
+            Text("Checking this device’s security key…", color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -529,7 +529,7 @@ private fun OnboardingScreen(vm: BridgeViewModel) {
             }
             // Kept in place (invisible) on the last step so the title does not jump.
             val last = step == OnboardingStep.Finish
-            TextButton({ vm.finishOnboarding() }, Modifier.alpha(if (last) 0f else 1f), enabled = !last) { Text("跳过", color = Muted) }
+            TextButton({ vm.finishOnboarding() }, Modifier.alpha(if (last) 0f else 1f), enabled = !last) { Text("Skip", color = Muted) }
         }
         Text(step.title, Modifier.padding(top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Ink)
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -547,10 +547,10 @@ private fun OnboardingScreen(vm: BridgeViewModel) {
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             step.previous?.let { back ->
-                OutlinedButton({ step = back }, Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("上一步", color = Ink) }
+                OutlinedButton({ step = back }, Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) { Text("Back", color = Ink) }
             }
             Button({ step.next?.let { step = it } ?: vm.finishOnboarding() }, Modifier.weight(1f).height(48.dp), shape = RoundedCornerShape(12.dp)) {
-                Text(if (step.next == null) "开始使用" else "下一步", fontWeight = FontWeight.SemiBold)
+                Text(if (step.next == null) "Get started" else "Next", fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -559,7 +559,7 @@ private fun OnboardingScreen(vm: BridgeViewModel) {
 @Composable
 private fun OnboardingTheme(tryIt: () -> Unit) {
     val context = LocalContext.current
-    Text("点一下就能看到效果，之后也可以在“我 → 主题”里换。", color = Muted, style = MaterialTheme.typography.bodyMedium)
+    Text("Tap to preview. You can switch themes later in Settings.", color = Muted, style = MaterialTheme.typography.bodyMedium)
     KhLinkSkinCatalog.all.chunked(2).forEach { pair ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             pair.forEach { skin ->
@@ -586,45 +586,45 @@ private fun OnboardingTheme(tryIt: () -> Unit) {
     // The real app, not a drawing of it: the home list and any conversation,
     // in whichever theme is picked on the bar at the bottom.
     OutlinedButton(tryIt, Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Accent)) {
-        Text("看看实际效果", color = Accent, fontWeight = FontWeight.SemiBold)
+        Text("Try this theme", color = Accent, fontWeight = FontWeight.SemiBold)
     }
-    Text("会打开真实的首页，也可以点进对话看看；底部可以切换主题，看完点“完成”。", color = Muted, style = MaterialTheme.typography.bodySmall)
+    Text("Open a conversation or switch themes at the bottom. Tap Done to return.", color = Muted, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable
 private fun ThemePreviewChat() {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = P.paper, border = BorderStroke(1.dp, P.divider)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("效果预览", color = P.muted, style = MaterialTheme.typography.labelMedium)
+            Text("Preview", color = P.muted, style = MaterialTheme.typography.labelMedium)
             // A row of the conversation list, with a running task.
             Surface(shape = RoundedCornerShape(12.dp), color = P.runningContainer, border = BorderStroke(1.dp, P.runningBorder)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("整理周末出游计划", color = P.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                        Text("正在查看天气和路线…", color = P.muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Plan a weekend hike", color = P.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                        Text("Checking weather and routes…", color = P.muted, style = MaterialTheme.typography.bodySmall)
                     }
                     Surface(shape = RoundedCornerShape(50), color = P.runningChip) {
-                        Text("运行中", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = P.runningInk, style = MaterialTheme.typography.labelSmall)
+                        Text("Running", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = P.runningInk, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
             // A short exchange inside a conversation.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Surface(shape = RoundedCornerShape(14.dp, 4.dp, 14.dp, 14.dp), color = P.userBubble) {
-                    Text("周六想去爬山，帮我看看天气", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = P.ink, style = MaterialTheme.typography.bodyMedium)
+                    Text("What’s the forecast for a Saturday hike?", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = P.ink, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Row(Modifier.fillMaxWidth()) {
                 Surface(Modifier.fillMaxWidth(0.85f), shape = RoundedCornerShape(4.dp, 14.dp, 14.dp, 14.dp), color = P.surface, border = BorderStroke(0.5.dp, P.divider)) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text("周六晴，最高 22℃，适合爬山。", color = P.ink, style = MaterialTheme.typography.bodyMedium)
-                        Text("建议早上八点前出发，带一件薄外套。", color = P.ink, style = MaterialTheme.typography.bodyMedium)
+                        Text("Sunny on Saturday with a high of 22°C.", color = P.ink, style = MaterialTheme.typography.bodyMedium)
+                        Text("Leave before 8 am and take a light jacket.", color = P.ink, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Surface(shape = RoundedCornerShape(14.dp, 4.dp, 14.dp, 14.dp), color = P.userBubble) {
-                    Text("好，那就定周六", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = P.ink, style = MaterialTheme.typography.bodyMedium)
+                    Text("Saturday it is!", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = P.ink, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -656,12 +656,12 @@ private fun ThemeTryOut(vm: BridgeViewModel, back: () -> Unit) {
                         val on = skin.id == KhThemeState.current.id
                         Surface(Modifier.clickable { KhThemeState.select(context, skin) }, shape = RoundedCornerShape(10.dp),
                             color = if (on) P.selected else SurfaceBase, border = BorderStroke(if (on) 1.5.dp else 1.dp, if (on) Accent else Divider)) {
-                            Text(skin.name.removeSuffix("主题").removeSuffix(" 风格"), Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Ink, style = MaterialTheme.typography.labelLarge)
+                            Text(skin.name, Modifier.padding(horizontal = 10.dp, vertical = 7.dp), color = Ink, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
                 Spacer(Modifier.width(6.dp))
-                Button(back, Modifier.height(38.dp), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("完成", fontWeight = FontWeight.SemiBold) }
+                Button(back, Modifier.height(38.dp), shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 14.dp)) { Text("Done", fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -674,16 +674,16 @@ private fun OnboardingAgents(vm: BridgeViewModel) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = SurfaceBase, border = BorderStroke(1.dp, Divider)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Claude 远程控制", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Claude remote control", Modifier.weight(1f), fontWeight = FontWeight.SemiBold, color = Ink)
                 Switch(consent.enabled, { vm.setClaudeConsent(it) })
             }
             Text(CLAUDE_REMOTE_NOTICE, color = Muted, style = MaterialTheme.typography.bodySmall)
-            Text(if (consent.enabled) "已开启：可以在手机上查看和操作电脑上的 Claude。" else "未开启：不显示也不操作 Claude，其他智能体不受影响。",
+            Text(if (consent.enabled) "On · View and control Claude on your PC from this phone." else "Off · Claude stays hidden and cannot be controlled. Other agents are unaffected.",
                 color = if (consent.enabled) Accent else Muted, style = MaterialTheme.typography.bodySmall)
         }
     }
-    Text("首页显示的智能体", Modifier.padding(top = 4.dp), fontWeight = FontWeight.SemiBold, color = Ink)
-    Text("只留你在用的，切换更快；最多 $MAX_HOME_AGENTS 个，至少 1 个。", color = Muted, style = MaterialTheme.typography.bodySmall)
+    Text("Agents on the home screen", Modifier.padding(top = 4.dp), fontWeight = FontWeight.SemiBold, color = Ink)
+    Text("Pick between 1 and $MAX_HOME_AGENTS agents.", color = Muted, style = MaterialTheme.typography.bodySmall)
     HOME_AGENT_IDS.forEach { id ->
         val on = id in visible
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
@@ -697,7 +697,7 @@ private fun OnboardingAgents(vm: BridgeViewModel) {
 }
 
 private fun onboardingAgentName(id: String) = when (id) {
-    "codex" -> "Codex"; "claude" -> "Claude"; "dsh" -> "DeepSeek Harness"; "hermes" -> "Hermes"; "pi" -> "Pi"; "antigravity" -> "反重力"; else -> id
+    "codex" -> "Codex"; "claude" -> "Claude"; "dsh" -> "DeepSeek Harness"; "hermes" -> "Hermes"; "pi" -> "Pi"; "antigravity" -> "Antigravity"; else -> id
 }
 
 @Composable
@@ -716,13 +716,13 @@ private fun OnboardingAlerts(vm: BridgeViewModel) {
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notifications = notificationsOn() }
     val light by vm.lightMode.collectAsState()
-    OnboardingSettingRow("任务提醒", "智能体请求批准、向你提问或跑完一轮时通知你。", if (notifications) "已开启" else null, "开启") {
+    OnboardingSettingRow("Task alerts", "Get notified when an agent needs approval, asks a question or finishes a task.", if (notifications) "On" else null, "Enable") {
         if (Build.VERSION.SDK_INT >= 33 && context.eventAlerts() == EventAlerts.APP_DISABLED) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else runCatching { context.startActivity(context.eventSettingsIntent(context.eventAlerts())) }
     }
     val vendorStep = background && showPowerGuide
-    OnboardingSettingRow("后台运行", if (vendorStep) POWER_GUIDE else "离开 khLink 后仍能收到提醒、发出排队的消息。",
-        if (background && !vendorStep) "已允许" else null, if (vendorStep) "去检查" else "允许") {
+    OnboardingSettingRow("Run in background", if (vendorStep) POWER_GUIDE else "Receive alerts and send queued messages while khLink is in the background.",
+        if (background && !vendorStep) "Allowed" else null, if (vendorStep) "Review" else "Allow") {
         if (vendorStep) {
             runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))) }
             return@OnboardingSettingRow
@@ -735,8 +735,8 @@ private fun OnboardingAlerts(vm: BridgeViewModel) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = SurfaceBase, border = BorderStroke(1.dp, Divider)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("轻量模式", fontWeight = FontWeight.SemiBold, color = Ink)
-                Text("命令、工具输出和截图留在电脑上，点开时再取回，省流量。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Data saver", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Keep commands, tool output and screenshots on the PC until you open them.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(10.dp))
             Switch(light, { vm.saveLightMode(it) })
@@ -746,8 +746,8 @@ private fun OnboardingAlerts(vm: BridgeViewModel) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = SurfaceBase, border = BorderStroke(1.dp, Divider)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("后台下载更新", fontWeight = FontWeight.SemiBold, color = Ink)
-                Text("发现新版本时在后台自动下载，下好后提醒你安装。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Download updates in background", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Download new versions automatically and notify me when they are ready to install.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.width(10.dp))
             Switch(autoUpdate, { vm.saveAutoDownloadUpdates(it) })
@@ -773,8 +773,8 @@ private fun OnboardingSettingRow(title: String, text: String, doneLabel: String?
 @Composable
 private fun OnboardingFinish() {
     Image(painterResource(R.drawable.khlink_logo), "khLink", Modifier.size(72.dp).padding(top = 8.dp), contentScale = ContentScale.Fit)
-    Text("设置好了。电脑上正在跑的会话会出现在首页，点开就能接着聊、批准操作、回答问题。", color = Ink, style = MaterialTheme.typography.bodyLarge)
-    Text("主题、智能体、提醒、轻量模式和后台下载更新以后都能在“我”页面里改。", color = Muted, style = MaterialTheme.typography.bodyMedium)
+    Text("Open any session on the home screen to keep chatting, approve actions or answer questions.", color = Ink, style = MaterialTheme.typography.bodyLarge)
+    Text("You can change your theme, agents, notifications, data use and updates in Settings.", color = Muted, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -800,18 +800,18 @@ private fun LegalConsentScreen(vm: BridgeViewModel) {
                 Spacer(Modifier.width(12.dp))
                 KhLinkWordmark(30.sp)
             }
-            Text("使用前请阅读并同意以下文件。诊断与产品分析可单独选择，默认不会启用。", color = Muted)
-            ConsentRow("我已阅读并同意《khLink 用户协议》", agreement, change = { agreement = it }, open = { document = "agreement" })
-            ConsentRow("我已阅读并同意《khLink 隐私政策》", privacy, change = { privacy = it }, open = { document = "privacy" })
-            ConsentRow("允许发送脱敏崩溃诊断", diagnostics, change = { diagnostics = it }, open = {})
-            ConsentRow("允许匿名产品分析", analytics, change = { analytics = it }, open = {})
-            Text("协议和隐私政策已内置在 App 中，版本更新时会在启动阶段提示重新确认。", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Read both documents before you agree. Crash reports and analytics are optional and off by default.", color = Muted)
+            ConsentRow("I have read and agree to the khLink User Agreement", agreement, change = { agreement = it }, open = { document = "agreement" })
+            ConsentRow("I have read and agree to the khLink Privacy Policy", privacy, change = { privacy = it }, open = { document = "privacy" })
+            ConsentRow("Share redacted crash reports", diagnostics, change = { diagnostics = it }, open = {})
+            ConsentRow("Share anonymous usage analytics", analytics, change = { analytics = it }, open = {})
+            Text("Both documents are in the app. You will be asked to review changes on startup.", color = Muted, style = MaterialTheme.typography.bodySmall)
             Button(
                 onClick = { vm.acceptLegal(agreement, privacy, diagnostics, analytics) },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = agreement && privacy,
                 shape = RoundedCornerShape(12.dp),
-            ) { Text("继续") }
+            ) { Text("Continue") }
         }
     }
     document?.let { LegalDocumentDialog(it) { document = null } }
@@ -822,16 +822,16 @@ private fun ConsentRow(text: String, checked: Boolean, change: (Boolean) -> Unit
     Row(Modifier.fillMaxWidth().clickable { change(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Checkbox(checked = checked, onCheckedChange = change)
         Spacer(Modifier.width(8.dp)); Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(open) { Text("查看") }
+        TextButton(open) { Text("Read") }
     }
 }
 
 @Composable
 private fun LegalDocumentDialog(kind: String, close: () -> Unit) {
     val title = when {
-        kind == "agreement" -> "khLink 用户协议"
-        kind == "privacy" -> "khLink 隐私政策"
-        else -> "隐私、协议与支持"
+        kind == "agreement" -> "khLink User Agreement"
+        kind == "privacy" -> "khLink Privacy Policy"
+        else -> "Privacy, terms and support"
     }
     val text = when (kind) {
         "agreement" -> LegalCopy.agreement
@@ -850,7 +850,7 @@ private fun LegalDocumentDialog(kind: String, close: () -> Unit) {
                 Spacer(Modifier.height(12.dp))
                 Text(text, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), style = MaterialTheme.typography.bodySmall, lineHeight = 19.sp, color = Ink)
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(close) { Text("关闭") } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { TextButton(close) { Text("Close") } }
             }
         }
     }
@@ -878,9 +878,9 @@ private fun LoginScreen(vm: BridgeViewModel) {
                 Column(Modifier.padding(24.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     CircularProgressIndicator(Modifier.size(32.dp), color = Accent)
-                    Text("正在直连 ${connecting.pcName}", color = Ink, fontWeight = FontWeight.SemiBold)
-                    Text("扫码已完成，手机正在自动连接电脑。", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    TextButton(vm::resetPairing) { Text("取消连接") }
+                    Text("Connecting to ${connecting.pcName}", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Code scanned. Connecting directly to your PC…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    TextButton(vm::resetPairing) { Text("Cancel") }
                 }
             }
         }
@@ -917,13 +917,13 @@ private fun LoginScreen(vm: BridgeViewModel) {
                 Spacer(Modifier.width(14.dp))
                 Column {
                     KhLinkWordmark(28.sp)
-                    Text("连接你的桌面工作区", color = Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text("Connect your PC", color = Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                if (BuildConfig.ACCOUNT_LOGIN) "登录 khLink 账号即可使用官方服务（免费，每月有免费流量），也可以使用自己的服务器。电脑端 khLink 连接器需保持运行。"
-                else "用自己的服务器地址和密码登录，或扫描电脑上的二维码。电脑端 khLink 连接器需保持运行。",
+                if (BuildConfig.ACCOUNT_LOGIN) "Sign in to use the khLink relay with a monthly data allowance, or use your own server. Keep the PC connector running."
+                else "Scan the code on your PC or enter your own server details. Keep the PC connector running.",
                 color = Muted,
                 lineHeight = MaterialTheme.typography.bodyMedium.lineHeight,
                 style = MaterialTheme.typography.bodyMedium,
@@ -943,12 +943,12 @@ private fun LoginScreen(vm: BridgeViewModel) {
                 enabled = !busy,
                 shape = RoundedCornerShape(12.dp),
             ) {
-                Text("登录 khLink 账号", fontWeight = FontWeight.SemiBold)
+                Text("Sign in to khLink", fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = {
                     vm.resetPairing()
-                    scanner.launch(ScanOptions().setPrompt("扫描电脑上的 khLink 二维码").setBeepEnabled(false).setOrientationLocked(false))
+                    scanner.launch(ScanOptions().setPrompt("Scan the khLink code on your PC").setBeepEnabled(false).setOrientationLocked(false))
                 },
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 enabled = !busy,
@@ -957,7 +957,7 @@ private fun LoginScreen(vm: BridgeViewModel) {
             ) {
                 Icon(Icons.Default.QrCodeScanner, null, tint = Accent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("扫描电脑二维码（账户／直连）", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Scan PC QR code", color = Ink, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = {
@@ -971,28 +971,28 @@ private fun LoginScreen(vm: BridgeViewModel) {
             ) {
                 Icon(Icons.Default.PhotoLibrary, null, tint = Accent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
-                Text("从相册选择二维码", color = Ink, fontWeight = FontWeight.SemiBold)
+                Text("Choose QR image", color = Ink, fontWeight = FontWeight.SemiBold)
             }
             AnimatedContent(targetState = pairing, label = "pairing-state") { state ->
                 when (state) {
-                    is PairingLoginState.Claiming -> Text("正在准备登录…", color = Accent, fontWeight = FontWeight.Medium)
-                    is PairingLoginState.WaitingForDesktop -> Text("登录成功，正在从电脑接收密钥…", color = Accent, fontWeight = FontWeight.Medium)
-                    is PairingLoginState.DirectConnecting -> Text("扫码已完成，正在自动连接电脑…", color = Accent)
-                    is PairingLoginState.Complete -> Text("已连接 ${state.displayName}", color = Accent, fontWeight = FontWeight.Medium)
+                    is PairingLoginState.Claiming -> Text("Signing in…", color = Accent, fontWeight = FontWeight.Medium)
+                    is PairingLoginState.WaitingForDesktop -> Text("Signed in. Receiving the key from your PC…", color = Accent, fontWeight = FontWeight.Medium)
+                    is PairingLoginState.DirectConnecting -> Text("Scanned. Connecting to your PC…", color = Accent)
+                    is PairingLoginState.Complete -> Text("Connected to ${state.displayName}", color = Accent, fontWeight = FontWeight.Medium)
                     is PairingLoginState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(state.message, color = Danger, style = MaterialTheme.typography.bodySmall)
                         if (PairingErrorMessage.needsMembership(state.message)) TextButton({
                             runCatching { loginContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PairingErrorMessage.MEMBERSHIP_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }) { Text("查看流量说明", color = Accent, fontWeight = FontWeight.SemiBold) }
+                        }) { Text("Data allowance", color = Accent, fontWeight = FontWeight.SemiBold) }
                     }
-                    PairingLoginState.Idle -> Text("账户主密钥只在你的设备之间加密传递。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    PairingLoginState.Idle -> Text("Your account master key is encrypted in transit between your devices.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (vm.directMode()) TextButton({ vm.restoreServerConnection() }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text("返回原账户连接", color = Accent)
+                Text("Return to saved account", color = Accent)
             }
             TextButton({ pasteMode = !pasteMode }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (pasteMode) "收起配对链接" else "无法扫码？粘贴配对链接", color = Accent)
+                Text(if (pasteMode) "Hide link" else "Can’t scan? Paste a pairing link", color = Accent)
             }
             AnimatedVisibility(
                 visible = pasteMode,
@@ -1004,7 +1004,7 @@ private fun LoginScreen(vm: BridgeViewModel) {
                         pairingLink,
                         { pairingLink = it },
                         Modifier.fillMaxWidth(),
-                        label = { Text("配对链接") },
+                        label = { Text("Pairing link") },
                         shape = RoundedCornerShape(10.dp),
                         minLines = 2,
                         maxLines = 3,
@@ -1014,12 +1014,12 @@ private fun LoginScreen(vm: BridgeViewModel) {
                         Modifier.fillMaxWidth(),
                         enabled = pairingLink.isNotBlank() && !busy,
                         shape = RoundedCornerShape(10.dp),
-                    ) { Text("继续配对") }
+                    ) { Text("Continue pairing") }
                 }
             }
             // A self-hosted relay's password login (v1). Without account login it is the way in, so it is always shown.
             if (BuildConfig.ACCOUNT_LOGIN) TextButton({ ownServer = !ownServer }, Modifier.align(Alignment.CenterHorizontally)) {
-                Text(if (ownServer) "收起自己的服务器" else "使用自己的服务器", color = Muted)
+                Text(if (ownServer) "Hide server settings" else "Use my own server", color = Muted)
             }
             AnimatedVisibility(
                 visible = ownServer,
@@ -1032,7 +1032,7 @@ private fun LoginScreen(vm: BridgeViewModel) {
                         server,
                         { server = it },
                         Modifier.fillMaxWidth(),
-                        label = { Text("服务器地址") },
+                        label = { Text("Server address") },
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true,
                     )
@@ -1040,7 +1040,7 @@ private fun LoginScreen(vm: BridgeViewModel) {
                         password,
                         { password = it },
                         Modifier.fillMaxWidth(),
-                        label = { Text("服务器密码") },
+                        label = { Text("Server password") },
                         shape = RoundedCornerShape(10.dp),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
@@ -1053,7 +1053,7 @@ private fun LoginScreen(vm: BridgeViewModel) {
                         shape = RoundedCornerShape(10.dp),
                     ) {
                         if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Text("登录")
+                        else Text("Sign in")
                     }
                 }
             }
@@ -1405,14 +1405,14 @@ private fun HomeScreen(vm: BridgeViewModel) {
     val swipeActionsFor: (ThreadSummary) -> List<SwipeAction> = { thread ->
         val tabForThread = backendTab(thread.backend)
         listOfNotNull(
-            if (thread.archived) null else SwipeAction(if (thread.pinned) "取消置顶" else "置顶", Icons.Default.PushPin, Color(0xFF8A8F98)) {
+            if (thread.archived) null else SwipeAction(if (thread.pinned) "Unpin" else "Pin", Icons.Default.PushPin, Color(0xFF8A8F98)) {
                 haptics.tick()
                 vm.forgetCustomThreadOrderForThread(connectorId, tabForThread, thread.id)
                 vm.pin(thread.id, !thread.pinned)
-                Toast.makeText(homeContext, if (thread.pinned) "正在电脑端取消置顶…" else "正在电脑端置顶…", Toast.LENGTH_SHORT).show()
+                Toast.makeText(homeContext, if (thread.pinned) "Unpinning on PC…" else "Pinning on PC…", Toast.LENGTH_SHORT).show()
             },
-            SwipeAction("重命名", Icons.Default.Edit, Color(0xFF3D7BF7)) { haptics.tick(); renameThread = thread },
-            SwipeAction(if (thread.archived) "取消归档" else "归档", Icons.Default.Archive, Color(0xFFE0663A)) {
+            SwipeAction("Rename", Icons.Default.Edit, Color(0xFF3D7BF7)) { haptics.tick(); renameThread = thread },
+            SwipeAction(if (thread.archived) "Unarchive" else "Archive", Icons.Default.Archive, Color(0xFFE0663A)) {
                 haptics.tick(); vm.archiveThreads(listOf(thread), !thread.archived)
             },
         )
@@ -1430,7 +1430,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
         } else if (!showWorkbench && (ChatLayout || CodexLayout) && selecting) {
             val chosen = allThreads.filter { it.id in selectedIds }
             val bringBack = chosen.isNotEmpty() && chosen.all { it.archived }
-            ChatSelectionBar(chosen.size, if (bringBack) "取消归档" else "归档",
+            ChatSelectionBar(chosen.size, if (bringBack) "Unarchive" else "Archive",
                 cancel = { selecting = false; selectedIds = emptySet() }) {
                 vm.archiveThreads(chosen.filter { it.archived == bringBack }, !bringBack)
                 selecting = false; selectedIds = emptySet()
@@ -1453,8 +1453,8 @@ private fun HomeScreen(vm: BridgeViewModel) {
                                     KhLinkWordmark(18.sp)
                                 }
                                 Row(Modifier.align(Alignment.CenterEnd)) {
-                                    IconButton({ listAction = WorkbenchListAction.Search }) { Icon(Icons.Default.Search, "搜索会话", tint = Ink) }
-                                    IconButton({ showWorkbenchCreation = true }) { Icon(Icons.Outlined.AddCircleOutline, "新建", tint = Ink) }
+                                    IconButton({ listAction = WorkbenchListAction.Search }) { Icon(Icons.Default.Search, "Search sessions", tint = Ink) }
+                                    IconButton({ showWorkbenchCreation = true }) { Icon(Icons.Outlined.AddCircleOutline, "New", tint = Ink) }
                                 }
                             }
                         } else {
@@ -1471,9 +1471,9 @@ private fun HomeScreen(vm: BridgeViewModel) {
                                 actions = {
                                     if (!CodexLayout) {
                                         skyEntry(SkyEntryStyle.Compact)
-                                        IconButton({ listAction = WorkbenchListAction.Search }, Modifier.size(38.dp)) { Icon(Icons.Default.Search, "搜索会话", Modifier.size(20.dp), tint = Ink) }
+                                        IconButton({ listAction = WorkbenchListAction.Search }, Modifier.size(38.dp)) { Icon(Icons.Default.Search, "Search sessions", Modifier.size(20.dp), tint = Ink) }
                                     }
-                                    IconButton({ showWorkbenchCreation = true }, Modifier.size(38.dp)) { Icon(Icons.Default.Add, "新建", Modifier.size(22.dp), tint = Ink) }
+                                    IconButton({ showWorkbenchCreation = true }, Modifier.size(38.dp)) { Icon(Icons.Default.Add, "New", Modifier.size(22.dp), tint = Ink) }
                                 },
                                 avatar = { UserAvatar(account?.displayName ?: "KH", account?.avatarUrl, 30) },
                             ) { accountSheet = true }
@@ -1501,13 +1501,13 @@ private fun HomeScreen(vm: BridgeViewModel) {
                     // stay hidden until the title is tapped (tap again to hide).
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp)
                         .clickable(interactionSource = null, indication = null) { haptics.tick(); header.toggleTools() }
-                        .semantics { contentDescription = if (header.tools.fraction >= 0.5f) "收起额度和电脑负载" else "显示额度和电脑负载" },
+                        .semantics { contentDescription = if (header.tools.fraction >= 0.5f) "Hide allowance and PC load" else "Show allowance and PC load" },
                         verticalAlignment = Alignment.CenterVertically) {
                         val attention = attentionCount(threads, liveStatuses, homeBackend, failedThreadIds, mutedThreadIds)
                         val suffix = when (connection) {
                             ConnectionState.Online -> if (attention > 0) "($attention)" else ""
-                            ConnectionState.Connecting -> "(连接中…)"
-                            ConnectionState.Offline -> "(未连接)"
+                            ConnectionState.Connecting -> "(Connecting…)"
+                            ConnectionState.Offline -> "(Offline)"
                         }
                         // Keep the title centered even when pinned conversations need a sort control.
                         Row(Modifier.width(96.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1517,7 +1517,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                                     onClick = { haptics.tick(); completionSortEnabled = !completionSortEnabled },
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.Sort,
-                                        if (completionSortEnabled) "恢复置顶原顺序" else "置顶按完成时间排序",
+                                        if (completionSortEnabled) "Restore pin order" else "Sort pins by completion",
                                         Modifier.size(20.dp), tint = if (completionSortEnabled) Accent else Muted)
                                 }
                             }
@@ -1526,14 +1526,14 @@ private fun HomeScreen(vm: BridgeViewModel) {
                             color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                         Row {
                             // No refresh button, as WeChat has none: the list updates live.
-                            IconButton(openChatSearch, Modifier.size(38.dp)) { Icon(Icons.Default.Search, "搜索对话", tint = Ink) }
-                            IconButton({ create = true }, Modifier.size(38.dp)) { Icon(Icons.Outlined.AddCircleOutline, "新任务", tint = Ink) }
+                            IconButton(openChatSearch, Modifier.size(38.dp)) { Icon(Icons.Default.Search, "Search chats", tint = Ink) }
+                            IconButton({ create = true }, Modifier.size(38.dp)) { Icon(Icons.Outlined.AddCircleOutline, "New task", tint = Ink) }
                             Box {
-                                IconButton({ homeMenu = true }, Modifier.size(38.dp)) { Icon(Icons.Default.MoreHoriz, "列表更多", tint = Ink) }
+                                IconButton({ homeMenu = true }, Modifier.size(38.dp)) { Icon(Icons.Default.MoreHoriz, "More options", tint = Ink) }
                                 DropdownMenu(homeMenu, { homeMenu = false }) {
-                                    DropdownMenuItem({ Text("全机 Token 总览") }, { homeMenu = false; showTokenDashboard = true },
+                                    DropdownMenuItem({ Text("PC token usage") }, { homeMenu = false; showTokenDashboard = true },
                                         leadingIcon = { Icon(Icons.Default.BarChart, null) })
-                                    DropdownMenuItem({ Text("对话 Token 用量") }, { homeMenu = false; openUsage() },
+                                    DropdownMenuItem({ Text("Chat token usage") }, { homeMenu = false; openUsage() },
                                         leadingIcon = { Icon(Icons.Default.PieChart, null) })
                                 }
                             }
@@ -1584,10 +1584,10 @@ private fun HomeScreen(vm: BridgeViewModel) {
                     actions = {
                         if (!CodexLayout) skyEntry(SkyEntryStyle.Compact)
                         if (!CodexLayout) IconButton(openChatSearch, Modifier.size(38.dp)) {
-                            Icon(Icons.Default.Search, "搜索对话", Modifier.size(20.dp), tint = Ink)
+                            Icon(Icons.Default.Search, "Search chats", Modifier.size(20.dp), tint = Ink)
                         }
-                        IconButton(openUsage, Modifier.size(38.dp)) { Icon(Icons.Default.PieChart, "对话 Token 用量", Modifier.size(20.dp), tint = Ink) }
-                        IconButton({ create = true }, Modifier.size(38.dp)) { Icon(Icons.Default.Add, "新任务", Modifier.size(22.dp), tint = Ink) }
+                        IconButton(openUsage, Modifier.size(38.dp)) { Icon(Icons.Default.PieChart, "Chat token usage", Modifier.size(20.dp), tint = Ink) }
+                        IconButton({ create = true }, Modifier.size(38.dp)) { Icon(Icons.Default.Add, "New task", Modifier.size(22.dp), tint = Ink) }
                     },
                     pinnedSortActive = if (CodexLayout && pinsToRead.isNotEmpty()) completionSortEnabled else null,
                     onTogglePinnedSort = {
@@ -1596,7 +1596,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                         completionSortEnabled = next
                         android.widget.Toast.makeText(
                             toastContext,
-                            if (next) "置顶已按完成时间排序" else "已恢复置顶原顺序",
+                            if (next) "Pins sorted by completion" else "Pin order restored",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     },
@@ -1637,7 +1637,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                     MobileWorkbenchScreen(
                         vm = vm,
                         computer = connectorId ?: computers.singleOrNull()?.id,
-                        selfName = account?.displayName ?: "我",
+                        selfName = account?.displayName ?: "Me",
                         selfAvatarUrl = account?.avatarUrl,
                         onDetailChange = { workbenchInDetail = it },
                         onListSearchChange = { workbenchSearching = it },
@@ -1875,7 +1875,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                                 if (move != null) {
                                     vm.reorderPinnedThreads(connectorId, tab, move)
                                     if (tab != "dsh") {
-                                        Toast.makeText(homeContext, "正在同步排序到电脑端…", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(homeContext, "Syncing order to PC…", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             }
@@ -1918,7 +1918,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(13.dp), tint = Accent)
                         Spacer(Modifier.width(5.dp))
-                        Text("置顶已按完成时间排序", color = Accent, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        Text("Pins sorted by completion", color = Accent, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.weight(1f))
                         PinnedSortButton(active = true, describePins = false) { haptics.tick(); completionSortEnabled = false }
                     }
@@ -2012,7 +2012,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                             if (move != null) {
                                 vm.reorderPinnedThreads(connectorId, tab, move)
                                 if (tab != "dsh") {
-                                    Toast.makeText(homeContext, "正在同步排序到电脑端…", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(homeContext, "Syncing order to PC…", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         }
@@ -2041,7 +2041,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                 }
             }
             if (displayedRecentRows.isNotEmpty()) {
-                item { ThreadSection("最近", Icons.Default.Schedule, displayedRecentRows.size) }
+                item { ThreadSection("Recent", Icons.Default.Schedule, displayedRecentRows.size) }
                 itemsIndexed(displayedRecentRows, key = { _, thread -> "recent-${thread.id}" }) { index, thread ->
                     val itemKey = "recent-${thread.id}"
                     val draggingSelf = dragController.isItemActivelyDragging(itemKey) || dragController.isItemSettling(itemKey)
@@ -2060,7 +2060,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
             }
             if (displayedPinned.isNotEmpty()) {
                 item {
-                    ThreadSection("置顶", Icons.Default.PushPin, displayedPinned.size) {
+                    ThreadSection("Pin", Icons.Default.PushPin, displayedPinned.size) {
                         PinnedSortButton(completionSortEnabled) { haptics.tick(); completionSortEnabled = !completionSortEnabled }
                     }
                 }
@@ -2081,7 +2081,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
                 }
             }
             if (displayedRecentChats.isNotEmpty()) {
-                item { ThreadSection("最近对话", Icons.Default.Forum, displayedRecentChats.size) }
+                item { ThreadSection("Recent chats", Icons.Default.Forum, displayedRecentChats.size) }
                 itemsIndexed(displayedRecentChats, key = { _, thread -> thread.id }) { index, thread ->
                     val draggingSelf = dragController.isItemActivelyDragging(thread.id) || dragController.isItemSettling(thread.id)
                     Box(
@@ -2194,11 +2194,11 @@ private fun HomeScreen(vm: BridgeViewModel) {
                         listPane()
                     } else androidx.compose.runtime.CompositionLocalProvider(
                         LocalAgentBackend provides target.backend,
-                        LocalAgentName provides when (target.backend) { "claude" -> "Claude"; "pi" -> "Pi"; "antigravity" -> "反重力"; "dsh" -> "DeepSeek"; "hermes" -> "Hermes"; else -> "Codex" },
+                        LocalAgentName provides when (target.backend) { "claude" -> "Claude"; "pi" -> "Pi"; "antigravity" -> "Antigravity"; "dsh" -> "DeepSeek"; "hermes" -> "Hermes"; else -> "Codex" },
                         // Kept per session: a new instance each time the thread list
                         // changed made every part of the open conversation recompose.
                         LocalToolImages provides remember(target.id) { ToolImageSource(target.id, vm) },
-                        LocalSelfAvatar provides ((account?.displayName ?: "我") to account?.avatarUrl),
+                        LocalSelfAvatar provides ((account?.displayName ?: "Me") to account?.avatarUrl),
                         LocalChatPeer provides (target.id to target.title),
                         LocalComputerFiles provides remember(target.id, target.cwd) { ComputerFileSource(target.id, target.cwd, vm) },
                         LocalShellRunner provides remember(target.id, target.cwd, target.connectorId) { vm.shellRunner(target.id, target.cwd) },
@@ -2296,7 +2296,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
         if (skyTarget != pinned || wasDirect != repo.directMode() ||
             (!wasDirect && pinned != null && pinned !in computerIds)) {
             LaunchedEffect(Unit) { skyRequest = 0 }
-        } else SkydiveDialog(computers.firstOrNull { it.id == pinned }?.name ?: "Windows 电脑",
+        } else SkydiveDialog(computers.firstOrNull { it.id == pinned }?.name ?: "Windows PC",
             wasDirect, { if (wasDirect) repo.skydiveLink() else repo.accountSkydiveLink(pinned) },
             temporary = repo::temporarySkydive, dismiss = { skyRequest = 0 }, autoStart = true,
             listenOnConnect = skyAutoListen && !wasDirect, quota = quota?.takeIf { !wasDirect && it.pc == pinned },
@@ -2349,7 +2349,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
             }
             if (changes.isNotEmpty()) {
                 vm.pinSelection(changes)
-                Toast.makeText(homeContext, "正在把置顶选择同步到 DSH 桌面端…", Toast.LENGTH_SHORT).show()
+                Toast.makeText(homeContext, "Syncing pins to DSH desktop…", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2358,7 +2358,7 @@ private fun HomeScreen(vm: BridgeViewModel) {
             renameThread = null
             if (name != thread.title) {
                 vm.rename(thread.id, name)
-                Toast.makeText(homeContext, "正在电脑端改名…", Toast.LENGTH_SHORT).show()
+                Toast.makeText(homeContext, "Renaming on PC…", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -2390,23 +2390,23 @@ private fun CodexNavigationRail(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         IconButton(home, Modifier.size(48.dp).background(P.selected, RoundedCornerShape(12.dp))) {
-            Icon(Icons.Default.Home, "会话列表", Modifier.size(21.dp), tint = Ink)
+            Icon(Icons.Default.Home, "Sessions", Modifier.size(21.dp), tint = Ink)
         }
         Spacer(Modifier.height(8.dp))
         if (showSearch) {
             IconButton(search, Modifier.size(48.dp).background(if (searching) P.selected else Color.Transparent, RoundedCornerShape(12.dp))) {
-                Icon(Icons.Default.Search, "搜索会话", Modifier.size(20.dp), tint = if (searching) Ink else Muted)
+                Icon(Icons.Default.Search, "Search sessions", Modifier.size(20.dp), tint = if (searching) Ink else Muted)
             }
         }
         if (create != null) {
-            IconButton(create, Modifier.size(48.dp)) { Icon(Icons.Outlined.Edit, "新建对话", Modifier.size(20.dp), tint = Muted) }
+            IconButton(create, Modifier.size(48.dp)) { Icon(Icons.Outlined.Edit, "New chat", Modifier.size(20.dp), tint = Muted) }
         }
-        IconButton(devices, Modifier.size(48.dp)) { Icon(Icons.Outlined.Devices, "电脑和设备", Modifier.size(20.dp), tint = Muted) }
+        IconButton(devices, Modifier.size(48.dp)) { Icon(Icons.Outlined.Devices, "Computers and devices", Modifier.size(20.dp), tint = Muted) }
         skydive()
         // Account and settings: only the avatar at the bottom (2026-11-05:
         // a gear here and an avatar at the top right did the same).
         Spacer(Modifier.weight(1f))
-        IconButton(settings, Modifier.size(48.dp).semantics { contentDescription = "账户和设置" }) { avatar() }
+        IconButton(settings, Modifier.size(48.dp).semantics { contentDescription = "Account and settings" }) { avatar() }
     }
 }
 
@@ -2414,11 +2414,11 @@ private fun CodexNavigationRail(
 private fun WeeklyQuotaStrip(caps: CapabilityState) {
     val remaining = caps.weeklyRemainingPercent
     val quotaLabel = when {
-        caps.quotaAccountState == "signed_out" -> "未登录"
-        remaining == null && caps.quotaState == "loading" -> "读取中"
-        remaining == null -> "暂不可用"
-        caps.quotaState == "cached" -> "缓存 $remaining%"
-        else -> "剩余 $remaining%"
+        caps.quotaAccountState == "signed_out" -> "Signed out"
+        remaining == null && caps.quotaState == "loading" -> "Loading"
+        remaining == null -> "Unavailable"
+        caps.quotaState == "cached" -> "Cached $remaining%"
+        else -> "$remaining% left"
     }
     val quotaLabelColor = when {
         remaining == null -> Muted
@@ -2440,10 +2440,10 @@ private fun WeeklyQuotaStrip(caps: CapabilityState) {
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("周额度", style = MaterialTheme.typography.labelMedium, color = Ink, fontWeight = FontWeight.SemiBold)
+            Text("Weekly limit", style = MaterialTheme.typography.labelMedium, color = Ink, fontWeight = FontWeight.SemiBold)
             capsResetLabel(caps)?.let { reset ->
                 Spacer(Modifier.width(6.dp))
-                Text("重置 $reset", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
+                Text("Resets $reset", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
             }
             Spacer(Modifier.width(10.dp))
             QuotaBar(remaining, caps.quotaState == "loading", Modifier.weight(1f))
@@ -2486,7 +2486,7 @@ private fun DshQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) {
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("余额", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
+            Text("Balance", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
             Spacer(Modifier.width(4.dp))
             Text(
                 if (online) dshBalanceText(usage) else "—",
@@ -2498,7 +2498,7 @@ private fun DshQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) {
             Spacer(Modifier.width(10.dp))
             Box(Modifier.width(1.dp).height(13.dp).background(Divider))
             Spacer(Modifier.width(10.dp))
-            Text("今日", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
+            Text("Today", style = MaterialTheme.typography.labelSmall, color = Muted, maxLines = 1)
             Spacer(Modifier.width(4.dp))
             Text(
                 if (online) dshSpentText(usage) else "—",
@@ -2509,7 +2509,7 @@ private fun DshQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) {
             )
             Spacer(Modifier.weight(1f))
             Text(
-                if (online) dshSpentLabel(usage) else "离线",
+                if (online) dshSpentLabel(usage) else "Offline",
                 style = MaterialTheme.typography.labelSmall,
                 color = Muted,
                 maxLines = 1,
@@ -2547,9 +2547,9 @@ private fun ClaudeQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) {
     }
     if (refreshHelp) AlertDialog(
         onDismissRequest = { refreshHelp = false },
-        title = { Text("额度没有更新") },
-        text = { Text(usage?.refreshHelp(now) ?: "暂时无法获取新的 Claude 额度。") },
-        confirmButton = { TextButton(onClick = { refreshHelp = false }) { Text("知道了") } },
+        title = { Text("Usage not updated") },
+        text = { Text(usage?.refreshHelp(now) ?: "Claude usage is unavailable right now.") },
+        confirmButton = { TextButton(onClick = { refreshHelp = false }) { Text("OK") } },
     )
     LaunchedEffect(refreshingSince) { if (refreshingSince > 0) { delay(60_000); refreshingSince = 0L } }
     val refreshing = refreshingSince > 0
@@ -2562,22 +2562,22 @@ private fun ClaudeQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    usage?.freshnessLabel(now) ?: "暂时无法获取",
+                    usage?.freshnessLabel(now) ?: "Unavailable",
                     style = MaterialTheme.typography.labelSmall,
                     // An old figure kept as an upper bound is still useful: only
                     // flag red when a stale window has no figure at all.
                     color = if (listOfNotNull(usage?.fiveHour, usage?.sevenDay).any { it.stale && it.remainingPercent == null }) Danger else Muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = usage?.freshnessLabel(now) ?: "暂时无法获取" },
+                    modifier = Modifier.semantics { contentDescription = usage?.freshnessLabel(now) ?: "Unavailable" },
                 )
-                ClaudeQuotaRow("5小时", usage?.fiveHour, fiveHourResetLabel(usage?.fiveHour?.resetsAt, now, usage?.fiveHour?.remainingPercent, usage?.fiveHour?.resetEstimated == true), usage == null, now)
-                ClaudeQuotaRow("本周", usage?.sevenDay, weeklyResetLabel(usage?.sevenDay?.resetsAt, now, usage?.sevenDay?.resetEstimated == true), usage == null, now)
+                ClaudeQuotaRow("5h", usage?.fiveHour, fiveHourResetLabel(usage?.fiveHour?.resetsAt, now, usage?.fiveHour?.remainingPercent, usage?.fiveHour?.resetEstimated == true), usage == null, now)
+                ClaudeQuotaRow("Weekly", usage?.sevenDay, weeklyResetLabel(usage?.sevenDay?.resetsAt, now, usage?.sevenDay?.resetEstimated == true), usage == null, now)
             }
             IconButton(
                 onClick = { if (!refreshing) { refreshResultBefore = usage?.refreshResultAt ?: 0L; refreshingSince = System.currentTimeMillis(); vm.refreshClaudeUsage() } },
                 enabled = connection == ConnectionState.Online && !refreshing && usage?.accountState != "switching",
-                modifier = Modifier.size(40.dp).semantics { contentDescription = "刷新 Claude 额度" },
+                modifier = Modifier.size(40.dp).semantics { contentDescription = "Refresh Claude usage" },
             ) {
                 if (refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
                 else Icon(Icons.Default.Refresh, null, Modifier.size(18.dp), tint = Accent)
@@ -2614,9 +2614,9 @@ private fun AntigravityQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) 
     }
     if (refreshHelp) AlertDialog(
         onDismissRequest = { refreshHelp = false },
-        title = { Text("反重力用量未更新") },
-        text = { Text(usage?.refreshHelp() ?: "暂时无法读取反重力剩余用量。") },
-        confirmButton = { TextButton(onClick = { refreshHelp = false }) { Text("知道了") } },
+        title = { Text("Antigravity usage not updated") },
+        text = { Text(usage?.refreshHelp() ?: "Cannot read the remaining Antigravity allowance.") },
+        confirmButton = { TextButton(onClick = { refreshHelp = false }) { Text("OK") } },
     )
     LaunchedEffect(refreshingSince) { if (refreshingSince > 0) { delay(60_000); refreshingSince = 0L } }
     val refreshing = refreshingSince > 0
@@ -2632,11 +2632,11 @@ private fun AntigravityQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) 
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                val freshness = usage?.freshnessLabel(now) ?: "点右侧刷新获取反重力用量"
+                val freshness = usage?.freshnessLabel(now) ?: "Tap Refresh to check usage"
                 val headerText = buildString {
                     append(freshness)
                     val credits = usage?.credits
-                    if (credits != null && credits > 0) append(" · 积分 $credits")
+                    if (credits != null && credits > 0) append(" · Credits $credits")
                 }
                 Text(
                     headerText,
@@ -2648,7 +2648,7 @@ private fun AntigravityQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) 
                 )
                 if (groups.isEmpty()) {
                     Text(
-                        if (refreshing) "正在从电脑反重力窗口读取剩余用量…" else "Gemini 与 Claude / GPT 剩余用量",
+                        if (refreshing) "Checking usage in Antigravity on your PC…" else "Remaining Gemini and Claude / GPT usage",
                         style = MaterialTheme.typography.bodySmall,
                         color = Muted,
                         maxLines = 1,
@@ -2666,10 +2666,10 @@ private fun AntigravityQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) 
                             overflow = TextOverflow.Ellipsis,
                         )
                         group.fiveHour?.let { fh ->
-                            AntigravityQuotaRow("5小时", fh, fiveHourResetLabel(fh.resetsAt, now, fh.remainingPercent, false), now)
+                            AntigravityQuotaRow("5h", fh, fiveHourResetLabel(fh.resetsAt, now, fh.remainingPercent, false), now)
                         }
                         group.sevenDay?.let { sd ->
-                            AntigravityQuotaRow("本周", sd, weeklyResetLabel(sd.resetsAt, now, false), now)
+                            AntigravityQuotaRow("Weekly", sd, weeklyResetLabel(sd.resetsAt, now, false), now)
                         }
                     }
                 }
@@ -2683,7 +2683,7 @@ private fun AntigravityQuotaStrip(vm: BridgeViewModel, inCard: Boolean = false) 
                     }
                 },
                 enabled = connection == ConnectionState.Online && !refreshing,
-                modifier = Modifier.size(40.dp).semantics { contentDescription = "刷新反重力用量" },
+                modifier = Modifier.size(40.dp).semantics { contentDescription = "Refresh Antigravity usage" },
             ) {
                 if (refreshing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
                 else Icon(Icons.Default.Refresh, null, Modifier.size(18.dp), tint = Accent)
@@ -2751,7 +2751,7 @@ private fun WorkbenchChromeGuard(overlay: WorkbenchOverlay, dismiss: () -> Unit,
         content()
         if (blocked) {
             Box(Modifier.matchParentSize().background(workbenchScrim(overlay))
-                .clickable(interactionSource = null, indication = null, onClickLabel = "收起菜单", onClick = dismiss))
+                .clickable(interactionSource = null, indication = null, onClickLabel = "Close menu", onClick = dismiss))
         }
     }
 }
@@ -2795,7 +2795,7 @@ private fun HomeTitleBar(
                 ) {
                     Icon(
                         Icons.AutoMirrored.Filled.Sort,
-                        contentDescription = if (active) "恢复置顶原顺序" else "置顶按完成时间排序",
+                        contentDescription = if (active) "Restore pinned order" else "Sort pins by finish time",
                         modifier = Modifier.size(19.dp),
                         tint = if (active) Accent else Ink,
                     )
@@ -2807,7 +2807,7 @@ private fun HomeTitleBar(
                 val spin = rememberInfiniteTransition(label = "home-refresh")
                 spin.animateFloat(0f, 360f, infiniteRepeatable(tween(800), RepeatMode.Restart), label = "rotation")
             } else null
-            Icon(Icons.Default.Refresh, if (refreshing) "正在刷新" else "刷新",
+            Icon(Icons.Default.Refresh, if (refreshing) "Refreshing" else "Refresh",
                 Modifier.size(20.dp).graphicsLayer { rotationZ = rotation?.value ?: 0f }, tint = Ink)
         }
         actions()
@@ -2821,7 +2821,7 @@ private fun HomeTitleBar(
 private fun FoldedHomeBar(agent: String, count: Int, computer: String?, connection: ConnectionState, expand: () -> Unit,
     skydive: @Composable () -> Unit, create: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(44.dp).clickable(onClickLabel = "展开顶部") { expand() }.padding(start = 14.dp, end = 4.dp),
+        Modifier.fillMaxWidth().height(44.dp).clickable(onClickLabel = "Expand header") { expand() }.padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The computer's name gets all the room left of the buttons, not half of it.
@@ -2839,7 +2839,7 @@ private fun FoldedHomeBar(agent: String, count: Int, computer: String?, connecti
         }
         Icon(Icons.Default.UnfoldMore, null, Modifier.size(18.dp), tint = Muted)
         skydive()
-        IconButton(create, Modifier.size(40.dp)) { Icon(Icons.Default.Add, "新任务", Modifier.size(22.dp), tint = Ink) }
+        IconButton(create, Modifier.size(40.dp)) { Icon(Icons.Default.Add, "New task", Modifier.size(22.dp), tint = Ink) }
     }
 }
 
@@ -2901,7 +2901,7 @@ private fun FoldAway(state: HomeListHeaderState, key: String, content: @Composab
 }
 
 private data class RailQuota(val label: String, val remaining: Int?, val reset: String?, val color: Color, val remainingText: String? = null) {
-    val displayRemaining: String get() = remainingText ?: "剩余 ${remaining?.let { "$it%" } ?: "—"}"
+    val displayRemaining: String get() = remainingText ?: "Left ${remaining?.let { "$it%" } ?: "—"}"
 }
 
 /** Conversation quota at the left edge. Every theme opens the same quota details. */
@@ -2921,24 +2921,24 @@ internal fun QuotaRail(vm: BridgeViewModel, tab: String, caps: CapabilityState, 
     val agPrimary = if (tab == "antigravity") preferredAntigravityGroup(agUsage, model) else null
     val bars = when (tab) {
         "claude" -> listOf(
-            RailQuota("5小时", usage?.fiveHour?.remainingPercent, fiveHourResetLabel(usage?.fiveHour?.resetsAt, now, usage?.fiveHour?.remainingPercent, usage?.fiveHour?.resetEstimated == true), Warm, usage?.fiveHour.remainingLabel(now)),
-            RailQuota("本周", usage?.sevenDay?.remainingPercent, weeklyResetLabel(usage?.sevenDay?.resetsAt, now, usage?.sevenDay?.resetEstimated == true), P.info, usage?.sevenDay.remainingLabel(now)),
+            RailQuota("5h", usage?.fiveHour?.remainingPercent, fiveHourResetLabel(usage?.fiveHour?.resetsAt, now, usage?.fiveHour?.remainingPercent, usage?.fiveHour?.resetEstimated == true), Warm, usage?.fiveHour.remainingLabel(now)),
+            RailQuota("Weekly", usage?.sevenDay?.remainingPercent, weeklyResetLabel(usage?.sevenDay?.resetsAt, now, usage?.sevenDay?.resetEstimated == true), P.info, usage?.sevenDay.remainingLabel(now)),
         )
         "antigravity" -> listOf(
-            RailQuota("5小时", agPrimary?.fiveHour?.remainingPercent, fiveHourResetLabel(agPrimary?.fiveHour?.resetsAt, now, agPrimary?.fiveHour?.remainingPercent, false), Warm, agPrimary?.fiveHour.remainingLabel(now)),
-            RailQuota("本周", agPrimary?.sevenDay?.remainingPercent, weeklyResetLabel(agPrimary?.sevenDay?.resetsAt, now, false), P.info, agPrimary?.sevenDay.remainingLabel(now)),
+            RailQuota("5h", agPrimary?.fiveHour?.remainingPercent, fiveHourResetLabel(agPrimary?.fiveHour?.resetsAt, now, agPrimary?.fiveHour?.remainingPercent, false), Warm, agPrimary?.fiveHour.remainingLabel(now)),
+            RailQuota("Weekly", agPrimary?.sevenDay?.remainingPercent, weeklyResetLabel(agPrimary?.sevenDay?.resetsAt, now, false), P.info, agPrimary?.sevenDay.remainingLabel(now)),
         )
-        "codex" -> listOf(RailQuota("本周", caps.weeklyRemainingPercent, capsResetLabel(caps)?.let { "重置 $it" }, P.info))
+        "codex" -> listOf(RailQuota("Weekly", caps.weeklyRemainingPercent, capsResetLabel(caps)?.let { "Resets $it" }, P.info))
         else -> return
     }
     val popupBars = if (tab == "antigravity" && !agUsage?.groups.isNullOrEmpty()) {
         agUsage!!.groups.flatMap { group ->
             buildList {
                 group.fiveHour?.let { fh ->
-                    add(RailQuota("${group.name} 5小时", fh.remainingPercent, fiveHourResetLabel(fh.resetsAt, now, fh.remainingPercent, false), Warm, fh.remainingLabel(now)))
+                    add(RailQuota("${group.name} 5h", fh.remainingPercent, fiveHourResetLabel(fh.resetsAt, now, fh.remainingPercent, false), Warm, fh.remainingLabel(now)))
                 }
                 group.sevenDay?.let { sd ->
-                    add(RailQuota("${group.name} 本周", sd.remainingPercent, weeklyResetLabel(sd.resetsAt, now, false), P.info, sd.remainingLabel(now)))
+                    add(RailQuota("${group.name} weekly", sd.remainingPercent, weeklyResetLabel(sd.resetsAt, now, false), P.info, sd.remainingLabel(now)))
                 }
             }
         }
@@ -2947,8 +2947,8 @@ internal fun QuotaRail(vm: BridgeViewModel, tab: String, caps: CapabilityState, 
     val density = androidx.compose.ui.platform.LocalDensity.current
     var details by remember { mutableStateOf(false) }
     Box(modifier.width(railWidth).heightIn(min = 48.dp)
-        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "查看剩余额度") { details = !details }
-        .semantics { contentDescription = bars.joinToString("，") { "${it.label}额度 ${it.displayRemaining}" } },
+        .clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "View remaining allowance") { details = !details }
+        .semantics { contentDescription = bars.joinToString(", ") { "${it.label} · ${it.displayRemaining}" } },
         contentAlignment = Alignment.Center,
     ) {
         val gauges: @Composable () -> Unit = {
@@ -2966,8 +2966,8 @@ internal fun QuotaRail(vm: BridgeViewModel, tab: String, caps: CapabilityState, 
             ) {
                 Surface(shape = RoundedCornerShape(14.dp), color = Paper, shadowElevation = 6.dp, border = BorderStroke(0.5.dp, Divider)) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (tab == "claude") Text(usage?.freshnessLabel(now) ?: "暂时无法获取", style = MaterialTheme.typography.labelSmall, color = Muted)
-                        if (tab == "antigravity") Text(agUsage?.freshnessLabel(now) ?: "暂未读取", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        if (tab == "claude") Text(usage?.freshnessLabel(now) ?: "Unavailable", style = MaterialTheme.typography.labelSmall, color = Muted)
+                        if (tab == "antigravity") Text(agUsage?.freshnessLabel(now) ?: "Not checked yet", style = MaterialTheme.typography.labelSmall, color = Muted)
                         popupBars.forEach { bar ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(8.dp).background(bar.color, CircleShape))
@@ -3072,7 +3072,7 @@ private fun ComputerLockedBar(vm: BridgeViewModel, connectorId: String? = null) 
             Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.NotificationsActive, null, Modifier.size(18.dp), tint = WaitingInk)
                 Spacer(Modifier.width(8.dp))
-                Text("电脑已锁屏 · 部分桌面操作需要解锁", color = WaitingInk, style = MaterialTheme.typography.bodySmall)
+                Text("PC locked · Unlock for desktop actions", color = WaitingInk, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -3083,9 +3083,9 @@ private fun ComputerLockedBar(vm: BridgeViewModel, connectorId: String? = null) 
 private fun PcLoadBar(vm: BridgeViewModel, connection: ConnectionState) {
     val load = freshPcLoad(vm, connection)
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        listOf("CPU" to load?.cpu, "GPU" to load?.gpu, "内存" to load?.mem).forEachIndexed { index, (label, value) ->
+        listOf("CPU" to load?.cpu, "GPU" to load?.gpu, "RAM" to load?.mem).forEachIndexed { index, (label, value) ->
             Row(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "电脑$label 占用 ${value?.let { "$it%" } ?: "未知"}" },
+                Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "PC $label usage ${value?.let { "$it%" } ?: "unknown"}" },
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -3158,16 +3158,16 @@ private fun StatsHairline() = HorizontalDivider(Modifier.padding(start = 12.dp),
 @Composable
 private fun StatsComputerRow(name: String?, connection: ConnectionState) {
     val (label, color) = when (connection) {
-        ConnectionState.Online -> "在线" to P.success
-        ConnectionState.Connecting -> "连接中" to P.warm
-        ConnectionState.Offline -> "离线" to Muted
+        ConnectionState.Online -> "Online" to P.success
+        ConnectionState.Connecting -> "Connecting" to P.warm
+        ConnectionState.Offline -> "Offline" to Muted
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).clip(RoundedCornerShape(6.dp)).background(Accent), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Computer, null, Modifier.size(14.dp), tint = Color.White)
         }
         Spacer(Modifier.width(8.dp))
-        Text(computerLabel(name) ?: "这台电脑", Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(computerLabel(name) ?: "This PC", Modifier.weight(1f), color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.size(6.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(5.dp))
         Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
@@ -3198,7 +3198,7 @@ private fun StatsComputerPicker(vm: BridgeViewModel, computers: List<DeviceEntry
                 Surface(
                     (if (scroll) Modifier else Modifier.weight(1f)).heightIn(min = 26.dp).clip(RoundedCornerShape(6.dp))
                         .clickable { if (!chosen) { haptics.tick(); vm.selectConnectorForAgent(agent, pc.id, agents) } }
-                        .semantics { contentDescription = "电脑 ${pc.name} ${computerPresenceLabel(presence)}${if (chosen) "，当前" else ""}" },
+                        .semantics { contentDescription = "PC ${pc.name} · ${computerPresenceLabel(presence)}${if (chosen) ", selected" else ""}" },
                     shape = RoundedCornerShape(6.dp),
                     color = if (chosen) SurfaceBase else Color.Transparent,
                     shadowElevation = if (chosen) 1.dp else 0.dp,
@@ -3219,8 +3219,8 @@ private fun StatsComputerPicker(vm: BridgeViewModel, computers: List<DeviceEntry
 @Composable
 private fun StatsLoadRow(load: PcLoad?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        listOf("CPU" to load?.cpu, "GPU" to load?.gpu, "内存" to load?.mem).forEachIndexed { index, (label, value) ->
-            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "电脑$label 占用 ${value?.let { "$it%" } ?: "未知"}" }) {
+        listOf("CPU" to load?.cpu, "GPU" to load?.gpu, "RAM" to load?.mem).forEachIndexed { index, (label, value) ->
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "PC $label usage ${value?.let { "$it%" } ?: "unknown"}" }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.weight(1f), color = Muted, fontSize = 12.sp, maxLines = 1)
                     Text(value?.let { "$it%" } ?: "—", color = if (value != null) Ink else Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
@@ -3247,11 +3247,11 @@ private fun StatsCapsule(value: Int?, color: Color, height: androidx.compose.ui.
 private fun StatsCodexQuota(caps: CapabilityState) {
     val remaining = caps.weeklyRemainingPercent
     val label = when {
-        caps.quotaAccountState == "signed_out" -> "未登录"
-        remaining == null && caps.quotaState == "loading" -> "读取中"
-        remaining == null -> "暂不可用"
-        caps.quotaState == "cached" -> "缓存 $remaining%"
-        else -> "剩余 $remaining%"
+        caps.quotaAccountState == "signed_out" -> "Signed out"
+        remaining == null && caps.quotaState == "loading" -> "Loading"
+        remaining == null -> "Unavailable"
+        caps.quotaState == "cached" -> "Cached $remaining%"
+        else -> "$remaining% left"
     }
     val color = when {
         remaining == null -> Muted
@@ -3261,8 +3261,8 @@ private fun StatsCodexQuota(caps: CapabilityState) {
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("本周额度", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-            Text(capsResetLabel(caps)?.let { " · $it 重置" }.orEmpty(), Modifier.weight(1f), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Weekly", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(capsResetLabel(caps)?.let { " · Resets $it" }.orEmpty(), Modifier.weight(1f), color = Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         Spacer(Modifier.height(5.dp))
@@ -3346,10 +3346,10 @@ private fun ThreadSection(label: String, image: ImageVector, count: Int, trailin
 @Composable
 private fun PinnedSortButton(active: Boolean, describePins: Boolean = false, onClick: () -> Unit) {
     val label = when {
-        active && describePins -> "恢复置顶原顺序"
-        active -> "恢复原顺序"
-        describePins -> "置顶按完成时间"
-        else -> "按完成时间"
+        active && describePins -> "Restore pin order"
+        active -> "Restore order"
+        describePins -> "Pins by finish time"
+        else -> "By finish time"
     }
     Row(
         Modifier
@@ -3367,7 +3367,7 @@ private fun PinnedSortButton(active: Boolean, describePins: Boolean = false, onC
 
 @Composable
 private fun PinnedSortHint() {
-    Text("没有完成时间的对话暂排在后面", Modifier.padding(start = 12.dp, bottom = 6.dp), fontSize = 11.sp, color = Muted)
+    Text("Chats without a finish time appear last.", Modifier.padding(start = 12.dp, bottom = 6.dp), fontSize = 11.sp, color = Muted)
 }
 
 @Composable
@@ -3405,7 +3405,7 @@ private fun NewTaskDialog(
     // Hermes in WSL works in Linux folders; Hermes's Windows install in Windows ones.
     val hermesLocal = system?.hermesLocal == true
     fun unixPaths(agent: String) = unixComputer || (agent == "hermes" && !hermesLocal)
-    val agents = listOf("codex" to "Codex", "dsh" to "DSH", "claude" to "Claude", "hermes" to "Hermes", "pi" to "Pi", "antigravity" to "反重力")
+    val agents = listOf("codex" to "Codex", "dsh" to "DSH", "claude" to "Claude", "hermes" to "Hermes", "pi" to "Pi", "antigravity" to "Antigravity")
         .filter { (id, _) -> id !in hiddenAgents && !(unixComputer && id == "antigravity" && system?.antigravityNew != true) &&
             !(unixComputer && id == "claude" && system?.claudeDesktop != true) }
     val initialTab = backendTab(initialBackend)
@@ -3494,10 +3494,10 @@ private fun NewTaskDialog(
     }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("新建任务", fontWeight = FontWeight.Bold, color = Ink) },
+        title = { Text("New task", fontWeight = FontWeight.Bold, color = Ink) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("智能体", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Agent", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     agents.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3530,14 +3530,14 @@ private fun NewTaskDialog(
                     val projectOptions = effectiveAgProjects.map { project ->
                         val key = project.id.ifBlank { "cwd:${project.cwd}" }
                         SettingOption(key, project.name)
-                    } + SettingOption(ANTIGRAVITY_STANDALONE_PROJECT_ID, "不绑定项目（临时对话）")
+                    } + SettingOption(ANTIGRAVITY_STANDALONE_PROJECT_ID, "Temporary chat without a project")
                     val selectedLabel = when {
-                        standaloneSelected -> "不绑定项目（临时对话）"
+                        standaloneSelected -> "Temporary chat without a project"
                         selectedProject != null -> selectedProject.name
                         agSelectedCwd.isNotBlank() -> folderName(agSelectedCwd)
-                        else -> "选择反重力项目"
+                        else -> "Choose an Antigravity project"
                     }
-                    Choice("反重力项目", selectedLabel, projectOptions) { key ->
+                    Choice("Antigravity project", selectedLabel, projectOptions) { key ->
                         if (key == ANTIGRAVITY_STANDALONE_PROJECT_ID) {
                             agSelectedProjectId = ANTIGRAVITY_STANDALONE_PROJECT_ID
                             agSelectedCwd = ""
@@ -3570,18 +3570,18 @@ private fun NewTaskDialog(
                             color = if (standaloneSelected) P.selected else Color.Transparent,
                             border = BorderStroke(0.5.dp, if (standaloneSelected) Accent else Divider),
                         ) {
-                            Text("临时对话", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = if (standaloneSelected) Accent else Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                            Text("Temporary chat", Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = if (standaloneSelected) Accent else Ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
                     }
                     if (agProjectsError) {
-                        TextButton({ agProjectsRetry++ }) { Text("重新读取反重力项目") }
+                        TextButton({ agProjectsRetry++ }) { Text("Reload Antigravity projects") }
                     }
                 } else {
                     OutlinedTextField(
                         cwd,
                         { cwd = it },
                         Modifier.fillMaxWidth(),
-                        label = { Text("工作目录") },
+                        label = { Text("Working directory") },
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true,
                     )
@@ -3604,77 +3604,77 @@ private fun NewTaskDialog(
                     prompt,
                     { prompt = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text("第一条指令") },
+                    label = { Text("First instruction") },
                     shape = RoundedCornerShape(10.dp),
                     minLines = 3,
                     maxLines = 7,
                 )
                 if (backend == "claude") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { Choice("模型", claudeModelLabel(model, claudeModels), claudeModelOptions(claudeModels)) { model = it; if (claudeEffort.isNotBlank() && claudeEffort !in claudeEffortsFor(it, claudeModels)) claudeEffort = "" } }
-                        Box(Modifier.weight(1f)) { Choice("强度", claudeEffortLabel(claudeEffort), claudeEffortOptions(model, claudeModels)) { claudeEffort = it } }
+                        Box(Modifier.weight(1f)) { Choice("Model", claudeModelLabel(model, claudeModels), claudeModelOptions(claudeModels)) { model = it; if (claudeEffort.isNotBlank() && claudeEffort !in claudeEffortsFor(it, claudeModels)) claudeEffort = "" } }
+                        Box(Modifier.weight(1f)) { Choice("Effort", claudeEffortLabel(claudeEffort), claudeEffortOptions(model, claudeModels)) { claudeEffort = it } }
                     }
-                    if (claudeModels.any { it.source == "desktop-session" }) Text("“桌面会话”表示最近在电脑用过，实际可用性以 Claude 桌面端为准。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    if (claudeModels.any { it.source == "desktop-session" }) Text("“Desktop session” means recently used on the PC. Check Claude Desktop for availability.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 } else if (backend == "antigravity") {
                     val list = agModels.orEmpty()
                     val chosenModel = list.firstOrNull { it.id == model }
                     if (list.isNotEmpty()) {
-                        val modelChoices = listOf(SettingOption("", "使用电脑默认模型")) + list.map { SettingOption(it.id, it.label) }
+                        val modelChoices = listOf(SettingOption("", "PC default")) + list.map { SettingOption(it.id, it.label) }
                         val effortChoices = chosenModel?.efforts.orEmpty()
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Box(Modifier.weight(1f)) {
-                                Choice("模型", modelChoices.firstOrNull { it.id == model }?.label ?: "使用电脑默认模型", modelChoices) { picked ->
+                                Choice("Model", modelChoices.firstOrNull { it.id == model }?.label ?: "PC default", modelChoices) { picked ->
                                     model = picked
                                     val nextModel = list.firstOrNull { it.id == picked }
                                     agEffort = if (nextModel != null && nextModel.efforts.any { it.first == agEffort }) agEffort else (nextModel?.defaultEffort ?: "")
                                 }
                             }
                             if (effortChoices.isNotEmpty()) {
-                                val eOpts = listOf(SettingOption("", "默认")) + effortChoices.map { SettingOption(it.first, it.second) }
+                                val eOpts = listOf(SettingOption("", "Default")) + effortChoices.map { SettingOption(it.first, it.second) }
                                 Box(Modifier.weight(1f)) {
-                                    Choice("思考强度", eOpts.firstOrNull { it.id == agEffort }?.label ?: "默认", eOpts) { agEffort = it }
+                                    Choice("Reasoning effort", eOpts.firstOrNull { it.id == agEffort }?.label ?: "Default", eOpts) { agEffort = it }
                                 }
                             }
                         }
                     } else if (agModelsLoading) {
-                        Text("正在读取模型 · 可直接使用电脑默认模型开始", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Loading models… You can start with the PC default.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     } else {
-                        TextButton({ agModelsRefreshReq++ }) { Text(if (agModelsError) "使用电脑默认模型 · 重试读取模型" else "使用电脑默认模型 · 从电脑读取模型") }
+                        TextButton({ agModelsRefreshReq++ }) { Text(if (agModelsError) "PC default · Retry loading models" else "PC default · Load models") }
                     }
                 } else {
                     val options = if (backend == "codex") codexModels.map { it to it } else models.orEmpty()
                     val canChoose = backend == "codex" || models != null
                     if (canChoose) {
                         val custom = "__custom__"
-                        val choices = listOf(SettingOption("", "使用电脑默认模型")) + options.distinctBy { it.first }.filter { it.first.isNotBlank() && it.first != custom }.map { SettingOption(it.first, it.second) } + SettingOption(custom, "输入模型 ID…")
-                        NewTaskModelChoice(if (customModel) "输入模型 ID…" else choices.firstOrNull { it.id == model }?.label ?: model, choices) {
+                        val choices = listOf(SettingOption("", "PC default")) + options.distinctBy { it.first }.filter { it.first.isNotBlank() && it.first != custom }.map { SettingOption(it.first, it.second) } + SettingOption(custom, "Enter model ID…")
+                        NewTaskModelChoice(if (customModel) "Enter model ID…" else choices.firstOrNull { it.id == model }?.label ?: model, choices) {
                             customModel = it == custom
                             model = if (customModel) "" else it
                         }
                         if (customModel) OutlinedTextField(model, { model = it.trim() }, Modifier.fillMaxWidth(),
-                            label = { Text(if (backend == "dsh" || backend == "pi") "供应商/模型 ID" else "模型 ID") }, singleLine = true)
+                            label = { Text(if (backend == "dsh" || backend == "pi") "Provider/model ID" else "Model ID") }, singleLine = true)
                     } else if (catalogError) {
-                        TextButton({ retry++ }) { Text("使用电脑默认模型 · 重新读取模型") }
-                    } else Text("正在读取模型 · 可使用电脑默认模型开始", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        TextButton({ retry++ }) { Text("PC default · Reload models") }
+                    } else Text("Loading models… You can start with the PC default.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
-                if (backend == "hermes" && !hermesLocal) Text("Hermes 使用 Linux 工作目录。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                if (backend == "hermes" && !hermesLocal) Text("Hermes uses a Linux working directory.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 if (backend == "codex" || backend == "claude" || backend == "antigravity") PermissionModePicker(backend, mode) { mode = it; modePrefs.edit().putString("mode.$backend", it).apply() }
                 if (backend == "antigravity") {
                     Text(
-                        "新对话按设置中的反重力运行方式启动。前台模式需要电脑窗口可用。",
+                        "New chats follow your Antigravity settings. Foreground mode needs the PC window available.",
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
                 if (backend == "codex" && codexSandboxBlocked && mode != "yolo") Text(
-                    "这台电脑的 PowerShell 是微软商店版，Codex 在沙箱里启动不了它：选这个模式时命令会一直卡住。请选「完全访问权限」，或在电脑上安装 PowerShell 的安装包版（msi）。",
+                    "Codex cannot start the Microsoft Store version of PowerShell in the sandbox. Commands will hang. Install PowerShell from the MSI on the PC. Full access also works but removes sandbox protection.",
                     color = Danger, style = MaterialTheme.typography.bodySmall,
                 )
                 // Claude Code has no plan/execute collaboration mode; only Codex exposes it.
                 if (backend == "codex") {
-                    Text("工作模式", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+                    Text("Mode", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("default" to "执行", "plan" to "计划").forEach { (id, label) ->
+                        listOf("default" to "Run", "plan" to "Plan").forEach { (id, label) ->
                             val isSelected = collaborationMode == id
                             OutlinedButton(
                                 onClick = { collaborationMode = id },
@@ -3686,11 +3686,11 @@ private fun NewTaskDialog(
                             }
                         }
                     }
-                    if (collaborationMode == "plan") Text("计划模式会先整理方案，确认后再执行。", color = Accent, style = MaterialTheme.typography.bodySmall)
+                    if (collaborationMode == "plan") Text("In Plan mode, review and approve the plan before work starts.", color = Accent, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
-        dismissButton = { TextButton(close) { Text("取消", color = Muted) } },
+        dismissButton = { TextButton(close) { Text("Cancel", color = Muted) } },
         confirmButton = {
             val canStart = if (backend == "antigravity") {
                 prompt.isNotBlank() && (agSelectedProjectId == ANTIGRAVITY_STANDALONE_PROJECT_ID || agSelectedProjectId.isNotBlank() || agSelectedCwd.isNotBlank())
@@ -3707,7 +3707,7 @@ private fun NewTaskDialog(
                 },
                 enabled = canStart,
                 shape = RoundedCornerShape(10.dp),
-            ) { Text("开始") }
+            ) { Text("Start") }
         },
     )
 }
@@ -3718,8 +3718,8 @@ private fun NewTaskDialog(
 private fun AgentNotInstalledState(agent: String) {
     val name = homeTabLabel(agent, 4)
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("这台电脑还没有安装 $name", fontWeight = FontWeight.SemiBold)
-        Text("在电脑上装好 $name 后，khLink 会自动接上；也可以在设置里换成别的 Agent。",
+        Text("$name is not installed on this PC", fontWeight = FontWeight.SemiBold)
+        Text("Install $name on your PC and khLink will connect automatically. You can also choose another agent in Settings.",
             color = Color.Gray, style = MaterialTheme.typography.bodySmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp))
     }
@@ -3730,14 +3730,14 @@ private fun EmptyState(connection: ConnectionState) {
     Column(Modifier.fillMaxWidth().padding(vertical = 80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val connecting = connection == ConnectionState.Connecting
         Text(when (connection) {
-            ConnectionState.Online -> "还没有同步到任务"
-            ConnectionState.Connecting -> "正在连接电脑"
-            ConnectionState.Offline -> "电脑当前离线"
+            ConnectionState.Online -> "No tasks synced yet"
+            ConnectionState.Connecting -> "Connecting to PC"
+            ConnectionState.Offline -> "PC offline"
         }, fontWeight = FontWeight.SemiBold)
         Text(when (connection) {
-            ConnectionState.Online -> "桌面任务会在这里出现"
-            ConnectionState.Connecting -> "正在恢复实时同步，请稍候"
-            ConnectionState.Offline -> "唤醒电脑后会自动重连"
+            ConnectionState.Online -> "Desktop tasks will appear here."
+            ConnectionState.Connecting -> "Restoring live sync…"
+            ConnectionState.Offline -> "Your phone will reconnect when the PC wakes up."
         }, color = Color.Gray, style = MaterialTheme.typography.bodySmall)
         if (connecting) CircularProgressIndicator(Modifier.padding(top = 12.dp).size(20.dp), strokeWidth = 2.dp, color = Accent)
     }
@@ -3746,11 +3746,11 @@ private fun EmptyState(connection: ConnectionState) {
 @Composable
 private fun ArchivedThreadsHeader(count: Int, expanded: Boolean, toggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = toggle)
-        .semantics { contentDescription = if (expanded) "收起已归档的会话" else "显示已归档的会话" }
+        .semantics { contentDescription = if (expanded) "Hide archived chats" else "Show archived chats" }
         .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.Archive, null, Modifier.size(18.dp), tint = Muted)
         Spacer(Modifier.width(8.dp))
-        Text("已归档（$count）", Modifier.weight(1f), color = Muted, fontSize = 14.sp)
+        Text("Archived ($count)", Modifier.weight(1f), color = Muted, fontSize = 14.sp)
         Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, Modifier.size(18.dp), tint = Muted)
     }
 }
@@ -3840,7 +3840,7 @@ private fun ThreadRow(thread: ThreadSummary, status: String, position: GroupPos 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     Text(
-                        thread.title.ifBlank { "未命名任务" },
+                        thread.title.ifBlank { "Untitled task" },
                         (if (shared) Modifier.sharedThreadTitle(thread.id) else Modifier),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -3884,19 +3884,19 @@ private fun ThreadRow(thread: ThreadSummary, status: String, position: GroupPos 
                     Text(sendFailure!!.label, color = Danger, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 } else if (sending) {
                     Spacer(Modifier.width(8.dp))
-                    Text("发送中", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    Text("Sending", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 } else if (!muted && !running && !waiting && (background || unknown || status.contains("failed", true) || status.contains("stopped", true))) {
                     Spacer(Modifier.width(8.dp))
                     Text(statusLabel(status), color = statusColor(status), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 if (muted) {
                     Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Outlined.NotificationsOff, "已关闭更新提醒", Modifier.size(13.dp), tint = Muted.copy(alpha = 0.72f))
+                    Icon(Icons.Outlined.NotificationsOff, "Notifications muted", Modifier.size(13.dp), tint = Muted.copy(alpha = 0.72f))
                 }
                 // Not in the pinned section itself, where every row would carry one.
                 if (thread.pinned && showPin) {
                     Spacer(Modifier.width(6.dp))
-                    Icon(Icons.Default.PushPin, "置顶", Modifier.size(12.dp), tint = Muted.copy(alpha = 0.7f))
+                    Icon(Icons.Default.PushPin, "Pinned", Modifier.size(12.dp), tint = Muted.copy(alpha = 0.7f))
                 }
                 // Status as a light only, no words: running, background task and waiting breathe,
                 // finished-and-unseen stays lit (green, as the desktop shows it).
@@ -3919,7 +3919,7 @@ private fun ThreadRow(thread: ThreadSummary, status: String, position: GroupPos 
                                 .size(8.dp)
                                 // Same colour as the desktop app's dot: Claude amber, Codex blue.
                                 .background(if (thread.backend == "claude") P.unreadClaude else P.unreadCodex, CircleShape)
-                                .semantics { contentDescription = "未读" }
+                                .semantics { contentDescription = "Unread" }
                         )
                     }
                 }
@@ -4362,7 +4362,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
     val codexOpenAnswer = pendingCodexQuestion?.questions?.singleOrNull()?.takeIf { thread.backend == "codex" }
     val submitInstruction: (Boolean) -> Boolean = { sendNow ->
         if (hermesImageCannotSteer(thread.backend, turnBusy, sendNow, uploadedAttachments)) {
-            android.widget.Toast.makeText(context, "Hermes 运行中请使用排队发送图片", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(context, "Queue images while Hermes is running.", android.widget.Toast.LENGTH_LONG).show()
             false
         } else when {
             // Codex waiting on one question: what is typed is the answer. As a
@@ -4381,7 +4381,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
         if (backendHasThreadSettings(thread.backend)) vm.loadSettings(thread.id, refresh = thread.backend == "antigravity")
     }
     val shownDurationMs = (if (thread.backend == "claude" || thread.backend == "pi") lastTurnDurationFromHistory(displayMessages) else null) ?: turnDuration?.durationMs ?: 0L
-    val studioSpeedText = outputSpeed?.let { "最近请求${outputSpeedLabel(it)}" } ?: liveTextRate
+    val studioSpeedText = outputSpeed?.let { "Last request · ${outputSpeedLabel(it)}" } ?: liveTextRate
     Scaffold(Modifier.sharedThreadCard(thread.id), containerColor = Paper, topBar = {
         Column(Modifier.fillMaxWidth().background(if (ChatLayout) Paper else SurfaceBase).statusBarsPadding()) {
             Row(
@@ -4389,8 +4389,8 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!CodexLayout) IconButton(back, Modifier.size(48.dp)) {
-                    if (ChatLayout) Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "返回", Modifier.size(20.dp), tint = Ink)
-                    else Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回", tint = Ink)
+                    if (ChatLayout) Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", Modifier.size(20.dp), tint = Ink)
+                    else Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Ink)
                 }
                 // WeChat's title bar is the name alone, centered. The line with
                 // the connection and the model stays folded until the title is
@@ -4403,7 +4403,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 Box(
                     Modifier.weight(1f).then(
                         if (ChatLayout || CodexLayout) Modifier.clickable(interactionSource = null, indication = null) { haptics.tick(); headerDetails = !headerDetails }
-                            .semantics { contentDescription = if (headerDetails) "收起连接和模型" else "显示连接和模型" }
+                            .semantics { contentDescription = if (headerDetails) "Hide connection and model" else "Show connection and model" }
                         else Modifier
                     ),
                     contentAlignment = if (ChatLayout) Alignment.Center else Alignment.CenterStart,
@@ -4420,15 +4420,15 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                         )
                         if (isMuted) {
                             Spacer(Modifier.width(5.dp))
-                            Icon(Icons.Outlined.NotificationsOff, "已关闭更新提醒", Modifier.size(15.dp), tint = Muted.copy(alpha = 0.75f))
+                            Icon(Icons.Outlined.NotificationsOff, "Notifications muted", Modifier.size(15.dp), tint = Muted.copy(alpha = 0.75f))
                         }
                         if (ChatLayout || CodexLayout) { Spacer(Modifier.width(6.dp)); HeaderLight(connection, taskStatus) }
                     }
                 }
                 val collaborationLabel = when (currentSettings.modeSyncState) {
-                    "pending" -> if (currentSettings.desiredCollaborationMode == "plan") "计划待同步" else "执行待同步"
-                    "failed" -> "模式同步失败"
-                    else -> if (currentSettings.effectiveCollaborationMode == "plan") "计划" else null
+                    "pending" -> if (currentSettings.desiredCollaborationMode == "plan") "Plan pending" else "Run pending"
+                    "failed" -> "Mode sync failed"
+                    else -> if (currentSettings.effectiveCollaborationMode == "plan") "Plan" else null
                 }
                 if (collaborationLabel != null) {
                     Spacer(Modifier.width(6.dp))
@@ -4441,45 +4441,45 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 }
 
                 Box {
-                    IconButton({ more = true }, Modifier.size(48.dp)) { Icon(if (ChatLayout || CodexLayout) Icons.Default.MoreHoriz else Icons.Default.MoreVert, "更多", tint = Ink) }
+                    IconButton({ more = true }, Modifier.size(48.dp)) { Icon(if (ChatLayout || CodexLayout) Icons.Default.MoreHoriz else Icons.Default.MoreVert, "More", tint = Ink) }
                     DropdownMenu(more, { more = false }) {
                     DropdownMenuItem(
-                        { Text(if (isMuted) "开启更新提醒" else "不再提醒更新") },
+                        { Text(if (isMuted) "Unmute updates" else "Mute updates") },
                         {
                             val nextMuted = !isMuted
                             vm.setThreadMuted(thread.id, nextMuted)
                             more = false
-                            vm.showToast(if (nextMuted) "已关闭此对话的更新提醒" else "已开启此对话的更新提醒")
+                            vm.showToast(if (nextMuted) "Chat updates muted" else "Chat updates enabled")
                         },
                         leadingIcon = {
                             Icon(if (isMuted) Icons.Filled.NotificationsActive else Icons.Outlined.NotificationsOff, null)
                         },
                     )
-                    DropdownMenuItem({ Text("Token 用量") }, { showTokenUsage = true; more = false }, leadingIcon = { Icon(Icons.Default.BarChart, null) })
+                    DropdownMenuItem({ Text("Token usage") }, { showTokenUsage = true; more = false }, leadingIcon = { Icon(Icons.Default.BarChart, null) })
                     if (thread.backend == "codex" || thread.backend == "claude") {
                         val mode = if (thread.backend == "claude") claudePermissionValue(activeMode) else activeMode.ifBlank { "manual" }
                         val label = permissionModeOptions(thread.backend).firstOrNull { it.id == mode }?.label
-                        DropdownMenuItem({ Text(label?.let { "权限 · $it" } ?: "权限模式") },
+                        DropdownMenuItem({ Text(label?.let { "Permissions · $it" } ?: "Permission mode") },
                             { more = false; openThreadSettings() }, leadingIcon = { Icon(Icons.Default.Security, null) })
                     }
                     if (thread.backend == "antigravity") {
-                        DropdownMenuItem({ Text("重新同步对话") }, { vm.open(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                        DropdownMenuItem({ Text("Resync chat") }, { vm.open(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
                     // Claude Code and Antigravity expose none of Codex's context/fork/rollback ops.
                     if (thread.backend == "codex") {
-                        DropdownMenuItem({ Text("Codex 运行方式") }, { more = false; showCodexDriver = true },
+                        DropdownMenuItem({ Text("How Codex runs") }, { more = false; showCodexDriver = true },
                             leadingIcon = { Icon(Icons.Default.Devices, null) })
-                        DropdownMenuItem({ Text("整理上下文") }, { vm.compact(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Compress, null) })
-                        DropdownMenuItem({ Text("分叉任务") }, { vm.fork(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.CallSplit, null) })
-                        DropdownMenuItem({ Text("回滚一轮") }, { vm.rollback(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
+                        DropdownMenuItem({ Text("Compact context") }, { vm.compact(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Compress, null) })
+                        DropdownMenuItem({ Text("Fork task") }, { vm.fork(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.CallSplit, null) })
+                        DropdownMenuItem({ Text("Undo last turn") }, { vm.rollback(thread.id); more = false }, leadingIcon = { Icon(Icons.Default.Refresh, null) })
                     }
                     if (thread.backend != "antigravity") {
-                    DropdownMenuItem({ Text("重命名") }, { rename = true; more = false }, leadingIcon = { Icon(Icons.Default.Edit, null) })
-                    DropdownMenuItem({ Text(if (thread.archived) "取消归档" else "归档") }, {
+                    DropdownMenuItem({ Text("Rename") }, { rename = true; more = false }, leadingIcon = { Icon(Icons.Default.Edit, null) })
+                    DropdownMenuItem({ Text(if (thread.archived) "Unarchive" else "Archive") }, {
                         val archiving = !thread.archived
                         vm.archive(thread.id, archiving, thread.title); more = false
                         // The computer confirms (or says why not) a moment later; go back to the list meanwhile.
-                        if (archiving) { vm.showToast("正在归档「${thread.title.take(20)}」…"); back() }
+                        if (archiving) { vm.showToast("Archiving “${thread.title.take(20)}”…"); back() }
                     }, leadingIcon = { Icon(Icons.Default.Archive, null) })
                     }
                     }
@@ -4512,9 +4512,9 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 Text(
                     when (thread.backend) {
                         "claude" -> claudeSettingsSummary(currentSettings, claudeModels)
-                        "pi" -> "Pi · " + shortModelName(thread.model.substringAfter('/')).ifBlank { "默认模型" }
-                        "antigravity" -> "反重力 · " + antigravityModelLabel(currentSettings, thread.model).ifBlank { "电脑上的模型设置" }
-                        "dsh" -> "DeepSeek · " + shortModelName(thread.model.substringAfter('/')).ifBlank { "电脑上的模型设置" }
+                        "pi" -> "Pi · " + shortModelName(thread.model.substringAfter('/')).ifBlank { "Default model" }
+                        "antigravity" -> "Antigravity · " + antigravityModelLabel(currentSettings, thread.model).ifBlank { "PC model settings" }
+                        "dsh" -> "DeepSeek · " + shortModelName(thread.model.substringAfter('/')).ifBlank { "PC model settings" }
                         "hermes" -> "Hermes · " + hermesModelLabel(currentSettings.model ?: thread.model)
                         else -> taskSettingsSummary(currentSettings, caps)
                     },
@@ -4530,16 +4530,16 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                         onClick = { dshAnswerOpen = true; vm.loadDshPending(thread.id) },
                         contentPadding = PaddingValues(horizontal = 6.dp),
                         modifier = Modifier.height(30.dp),
-                    ) { Text("回答", color = if (ChatLayout) Muted else Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
+                    ) { Text("Answer", color = if (ChatLayout) Muted else Accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold) }
                 }
                 // Sent, not yet answered by the computer: say so until the result dialog.
                 if (switching) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = Accent)
                     Spacer(Modifier.width(6.dp))
-                    Text("切换中…", color = Accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text("Switching…", color = Accent, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                     Spacer(Modifier.width(4.dp))
                 }
-                Icon(Icons.Default.ExpandMore, "设置模型、强度和速度", Modifier.size(20.dp), tint = if (ChatLayout) Muted else Accent)
+                Icon(Icons.Default.ExpandMore, "Set model, effort and speed", Modifier.size(20.dp), tint = if (ChatLayout) Muted else Accent)
                 AnimatedVisibility(
                     visible = showTaskStatusInToolbar(taskStatus),
                     enter = fadeIn(tween(160)) + scaleIn(KhMotion.pop(), initialScale = 0.7f),
@@ -4550,7 +4550,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 if (!taskExecuting && shownDurationMs > 0L) {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "本轮 ${formatTurnDuration(shownDurationMs)}",
+                        "This turn · ${formatTurnDuration(shownDurationMs)}",
                         color = Muted,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
@@ -4577,10 +4577,10 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                         Icon(Icons.Default.NotificationsActive, null, Modifier.size(20.dp), tint = Warm)
                         Spacer(Modifier.width(8.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("等待你回答${if (pending.questions.size > 1) " · ${pending.questions.size} 个问题" else ""}", style = MaterialTheme.typography.labelMedium, color = Ink)
+                            Text("Awaiting your answer${if (pending.questions.size > 1) " · ${pending.questions.size} questions" else ""}", style = MaterialTheme.typography.labelMedium, color = Ink)
                             Text(pending.questions.first().question, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Muted)
                         }
-                        TextButton({ showQuestionCard() }) { Text("回答") }
+                        TextButton({ showQuestionCard() }) { Text("Answer") }
                     }
                 }
             }
@@ -4598,9 +4598,9 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 DesktopWaitingBanner(
                     if (isDesktopApprovalStatus(taskStatus)) {
                         when {
-                            phoneApproval != null && thread.backend == "dsh" -> "DeepSeek 正在等待批准"
-                            phoneApproval != null -> "${phoneApproval.tool.ifBlank { "Codex" }} 正在等待批准"
-                            else -> "电脑端正在等待批准，请在电脑上处理。"
+                            phoneApproval != null && thread.backend == "dsh" -> "DeepSeek needs approval"
+                            phoneApproval != null -> "${phoneApproval.tool.ifBlank { "Codex" }} needs approval"
+                            else -> "Approve this request on your PC."
                         }
                     } else thread.note,
                     if (isDesktopApprovalStatus(taskStatus)) phoneApproval else thread.waiting, thread.id in answering,
@@ -4670,12 +4670,12 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 val antigravity = thread.backend == "antigravity"
                 val failure = first.state in setOf("uncertain", "failed")
                 val label = when {
-                    first.state == "uncertain" -> "需确认"
-                    failure -> "发送失败"
-                    steeringHere -> "正在发送…"
+                    first.state == "uncertain" -> "Check status"
+                    failure -> "Failed"
+                    steeringHere -> "Sending…"
                     first.codexQueueStatus() != null -> first.codexQueueStatus().orEmpty()
-                    first.origin == "desktop" -> "电脑待发"
-                    else -> "待发送"
+                    first.origin == "desktop" -> "PC queue"
+                    else -> "Queued"
                 }
                 Surface(
                     Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -4691,35 +4691,35 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                             ) {
                                 Icon(if (failure) Icons.Default.Error else Icons.Default.ScheduleSend, null, Modifier.size(15.dp), tint = if (failure) Danger else Accent)
                                 Spacer(Modifier.width(6.dp))
-                                Text(label + if (queued.size > 1) " · ${queued.size} 条" else "", style = MaterialTheme.typography.labelMedium, color = if (failure) Danger else Muted)
+                                Text(label + if (queued.size > 1) " · ${queued.size}" else "", style = MaterialTheme.typography.labelMedium, color = if (failure) Danger else Muted)
                             }
                             if (steeringHere) {
                                 CircularProgressIndicator(Modifier.padding(horizontal = 10.dp).size(16.dp), color = Accent, strokeWidth = 2.dp)
                             } else if (steerableQueued.size > 1 || !queuedExpanded && first in steerableQueued) {
-                                val action = if (antigravity) "立即发送" else "立即引导"
+                                val action = if (antigravity) "Send now" else "Steer now"
                                 QueueActionIcon(if (antigravity) Icons.AutoMirrored.Filled.Send else Icons.Default.AltRoute,
-                                    if (steerableQueued.size > 1) "全部$action" else action) { steer(steerableQueued) }
+                                    if (steerableQueued.size > 1) "$action (all)" else action) { steer(steerableQueued) }
                             } else if (!queuedExpanded && first.canSendViaCodexWindow(thread.backend, connectorVersion)) {
-                                QueueActionText("直接发送") { sendViaWindow(first) }
+                                QueueActionText("Send directly") { sendViaWindow(first) }
                             }
                             // A message queued while Codex waits on a question can go as its answer.
                             val answerText = queuedInstructionBody(first).trim()
                             if (codexOpenAnswer != null && !failure && !steeringHere && first.attachments.isEmpty() && answerText.isNotBlank()) {
-                                QueueActionIcon(Icons.AutoMirrored.Filled.Reply, "作为回答发送") {
+                                QueueActionIcon(Icons.AutoMirrored.Filled.Reply, "Send as reply") {
                                     haptics.tick()
                                     if (vm.answerCodexQuestion(thread, codexOpenAnswer, answerText)) vm.removeQueued(thread.id, first.id)
                                 }
                             }
                             if (!queuedExpanded && canRetryQueuedInstruction(first)) {
-                                QueueActionIcon(Icons.Default.Refresh, "重新发送", first.id !in retryingQueuedIds && !accountSwitching) { retryFailedInstruction(first) }
+                                QueueActionIcon(Icons.Default.Refresh, "Resend", first.id !in retryingQueuedIds && !accountSwitching) { retryFailedInstruction(first) }
                             }
                             if (!queuedExpanded && first.state == "failed") {
-                                QueueActionIcon(Icons.Default.Close, "关闭发送提示", first.id !in retryingQueuedIds) {
+                                QueueActionIcon(Icons.Default.Close, "Dismiss notice", first.id !in retryingQueuedIds) {
                                     vm.removeQueued(thread.id, first.id)
                                 }
                             }
                             QueueActionIcon(if (queuedExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                if (queuedExpanded) "收起待发送" else "展开待发送") { queuedExpanded = !queuedExpanded }
+                                if (queuedExpanded) "Hide queue" else "Show queue") { queuedExpanded = !queuedExpanded }
                         }
                         val maxQueueHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.32f).coerceAtMost(300.dp)
                         LazyColumn(Modifier.fillMaxWidth().heightIn(max = maxQueueHeight)) {
@@ -4743,25 +4743,25 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                                         color = if (instruction.state in setOf("uncertain", "failed")) Danger else Muted,
                                         style = MaterialTheme.typography.bodySmall, maxLines = if (queuedExpanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                                     if (queuedExpanded) Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                                        QueueActionIcon(Icons.Default.ContentCopy, "复制待发送 ${index + 1}") {
+                                        QueueActionIcon(Icons.Default.ContentCopy, "Copy queued message ${index + 1}") {
                                             copyQueuedText(context, displayText.ifBlank { queuedInstructionDisplay(instruction) })
                                         }
                                         val retrying = instruction.id in retryingQueuedIds || instruction.id in steering
                                         if (canRetryQueuedInstruction(instruction)) {
-                                            QueueActionIcon(Icons.Default.Refresh, if (retrying) "重新发送中" else "重新发送 ${index + 1}", !retrying && !accountSwitching) {
+                                            QueueActionIcon(Icons.Default.Refresh, if (retrying) "Resending" else "Resend message ${index + 1}", !retrying && !accountSwitching) {
                                                 retryFailedInstruction(instruction)
                                             }
                                         }
                                         if (instruction in steerableQueued) {
                                             QueueActionIcon(if (antigravity) Icons.AutoMirrored.Filled.Send else Icons.Default.AltRoute,
-                                                if (antigravity) "立即发送 ${index + 1}" else "立即引导 ${index + 1}", !steeringHere) {
+                                                if (antigravity) "Send message ${index + 1} now" else "Steer with message ${index + 1}", !steeringHere) {
                                                 steer(listOf(instruction))
                                             }
                                         } else if (viaWindow) {
-                                            QueueActionText("直接发送", !steeringHere) { sendViaWindow(instruction) }
+                                            QueueActionText("Send directly", !steeringHere) { sendViaWindow(instruction) }
                                         }
                                         if (instruction.origin != "desktop" || antigravity || instruction.state in setOf("failed", "uncertain")) {
-                                            QueueActionIcon(Icons.Default.Close, if (instruction.state in setOf("failed", "uncertain")) "关闭发送提示 ${index + 1}" else "取消待发送 ${index + 1}", !retrying) {
+                                            QueueActionIcon(Icons.Default.Close, if (instruction.state in setOf("failed", "uncertain")) "Dismiss notice ${index + 1}" else "Cancel queued message ${index + 1}", !retrying) {
                                                 vm.removeQueued(thread.id, instruction.id)
                                             }
                                         }
@@ -4778,18 +4778,18 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                                 onClick = { haptics.tick(); draftClearTarget = draftBlocked },
                                 enabled = draftBlocked.id !in retryingQueuedIds && !accountSwitching,
                                 contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier.padding(bottom = 4.dp).semantics { contentDescription = "清除电脑草稿并发送" },
+                                modifier = Modifier.padding(bottom = 4.dp).semantics { contentDescription = "Clear PC draft and send" },
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.Send, null, Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("清除电脑草稿并发送", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+                                Text("Clear PC draft and send", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
                             }
                         }
                         draftClearTarget?.let { target ->
                             AlertDialog(
                                 onDismissRequest = { draftClearTarget = null },
-                                title = { Text("清除电脑上的草稿？") },
-                                text = { Text("电脑上这个会话的输入框里还有没发出的内容。清除后那段草稿会丢失，然后发送你这条消息。") },
+                                title = { Text("Clear the draft on your PC?") },
+                                text = { Text("This chat has an unsent draft on the PC. Clearing it will permanently discard the draft and send this message.") },
                                 confirmButton = {
                                     TextButton({
                                         draftClearTarget = null
@@ -4801,17 +4801,17 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                                             onDispatched = { requestJumpToLatest() },
                                             replaceDesktopDraft = true,
                                         )
-                                    }) { Text("清除并发送", color = Danger) }
+                                    }) { Text("Clear and send", color = Danger) }
                                 },
-                                dismissButton = { TextButton({ draftClearTarget = null }) { Text("取消") } },
+                                dismissButton = { TextButton({ draftClearTarget = null }) { Text("Cancel") } },
                             )
                         }
                     }
                 }
             }
             val canSend = (text.isNotBlank() || uploadedAttachments.isNotEmpty()) && !hasUploadingAttachment && !accountSwitching
-            if (stopping) Text("正在停止…", color = Muted, style = MaterialTheme.typography.labelMedium)
-            if (accountSwitching) Text("电脑正在切换 Claude 账号，草稿已保留", color = Muted, style = MaterialTheme.typography.labelMedium)
+            if (stopping) Text("Stopping…", color = Muted, style = MaterialTheme.typography.labelMedium)
+            if (accountSwitching) Text("Switching Claude accounts on the PC. Draft saved.", color = Muted, style = MaterialTheme.typography.labelMedium)
             // Running (or Antigravity has queued messages) and something to send: choose how it goes.
             AnimatedVisibility(
                 visible = queueModeActive && canSend,
@@ -4824,16 +4824,16 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 val sendNow = queueModeActive && steerMode
                 val modelLabel = when (thread.backend) {
                     "claude" -> claudeSettingsSummary(currentSettings, claudeModels)
-                    "pi" -> shortModelName(thread.model.substringAfter('/')).ifBlank { "默认模型" }
-                    "antigravity" -> antigravityModelLabel(currentSettings, thread.model).ifBlank { "电脑上的模型" }
-                    "dsh" -> shortModelName(thread.model.substringAfter('/')).ifBlank { "电脑上的模型" }
+                    "pi" -> shortModelName(thread.model.substringAfter('/')).ifBlank { "Default model" }
+                    "antigravity" -> antigravityModelLabel(currentSettings, thread.model).ifBlank { "PC model" }
+                    "dsh" -> shortModelName(thread.model.substringAfter('/')).ifBlank { "PC model" }
                     "hermes" -> hermesModelLabel(currentSettings.model ?: thread.model)
                     else -> taskSettingsSummary(currentSettings, caps).split(" · ").take(2).joinToString(" · ")
                 }
                 CodexComposer(
                     text = text,
                     onTextChange = { value -> text = value; if (draftLoaded) vm.saveDraft(thread.id, value) },
-                    hint = if (activeNextSteps.isNotEmpty() && !turnBusy) "输入你的反馈…" else "和 ${LocalAgentName.current} 一起工作",
+                    hint = if (activeNextSteps.isNotEmpty() && !turnBusy) "Share your feedback…" else "Work with ${LocalAgentName.current}",
                     model = modelLabel,
                     modelEnabled = true,
                     openModel = openThreadSettings,
@@ -4859,17 +4859,17 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                 var attachMenu by remember { mutableStateOf(false) }
                 val attachButton: @Composable () -> Unit = { Box {
                     IconButton({ attachMenu = true }, enabled = !hasUploadingAttachment, modifier = Modifier.size(40.dp)) {
-                        if (ChatLayout) Icon(Icons.Outlined.AddCircleOutline, "添加图片或文件", Modifier.size(28.dp), tint = Ink)
-                        else Icon(Icons.Default.Add, "添加图片或文件", tint = Accent)
+                        if (ChatLayout) Icon(Icons.Outlined.AddCircleOutline, "Add images or files", Modifier.size(28.dp), tint = Ink)
+                        else Icon(Icons.Default.Add, "Add images or files", tint = Accent)
                     }
                     DropdownMenu(attachMenu, { attachMenu = false }) {
                         DropdownMenuItem(
-                            { Text("图片") },
+                            { Text("Images") },
                             { attachMenu = false; imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                             leadingIcon = { Icon(Icons.Outlined.Image, null, tint = Accent) },
                         )
                         DropdownMenuItem(
-                            { Text("文件") },
+                            { Text("Files") },
                             { attachMenu = false; attachment.launch(arrayOf("*/*")) },
                             leadingIcon = { Icon(Icons.Default.AttachFile, null, tint = Accent) },
                         )
@@ -4884,7 +4884,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                         text = it
                         if (draftLoaded) vm.saveDraft(thread.id, it)
                     },
-                    modifier = Modifier.weight(1f).semantics { contentDescription = "输入消息" },
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Enter message" },
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink, lineHeight = 22.sp),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                     minLines = 1,
@@ -4903,7 +4903,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                     shape = RoundedCornerShape(if (ChatLayout) 4.dp else 20.dp),
-                    placeholder = { if (!ChatLayout) Text(if (activeNextSteps.isNotEmpty() && !turnBusy) "直接输入你的反馈…" else if (turnBusy) "输入下一条指令…" else "输入消息…", color = Muted.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium) },
+                    placeholder = { if (!ChatLayout) Text(if (activeNextSteps.isNotEmpty() && !turnBusy) "Share your feedback…" else if (turnBusy) "Enter the next instruction…" else "Message…", color = Muted.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium) },
                     minLines = 1,
                     maxLines = 4,
                     colors = if (ChatLayout) OutlinedTextFieldDefaults.colors(
@@ -4944,7 +4944,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                             shape = CircleShape,
                             border = BorderStroke(1.dp, Danger.copy(alpha = 0.6f)),
                             modifier = Modifier.size(36.dp),
-                        ) { Icon(Icons.Default.Stop, "停止", Modifier.size(17.dp), tint = Danger) }
+                        ) { Icon(Icons.Default.Stop, "Stop", Modifier.size(17.dp), tint = Danger) }
                         Spacer(Modifier.width(4.dp))
                     }
                 }
@@ -4958,7 +4958,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                         colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.height(36.dp).padding(bottom = 2.dp),
-                    ) { Text(if (queueModeActive && !sendNow) "排队" else "发送", fontSize = 15.sp) }
+                    ) { Text(if (queueModeActive && !sendNow) "Queue" else "Send", fontSize = 15.sp) }
                 } else FilledIconButton(
                     interactionSource = sendPress,
                     onClick = {
@@ -4988,7 +4988,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                     ) { queued ->
                         Icon(
                             if (queued) Icons.Default.ScheduleSend else Icons.Default.Send,
-                            when { !turnBusy -> "发送"; sendNow -> "立即发送"; else -> "排队" },
+                            when { !turnBusy -> "Send"; sendNow -> "Send now"; else -> "Queue" },
                             Modifier.size(19.dp),
                         )
                     }
@@ -5136,7 +5136,7 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
                                 accepted
                             }
                             "sentFiles" -> SentFilesBlock(block.item)
-                            "toolImages" -> if (block.item.light) LightDetailsNotice("工具返回的图片留在电脑上", block.item.id in lightFetching, lightProgress[block.item.id]) {
+                            "toolImages" -> if (block.item.light) LightDetailsNotice("Tool images are on the PC", block.item.id in lightFetching, lightProgress[block.item.id]) {
                                 vm.fetchLightDetails(thread.id, listOf(block.item))
                             } else MessageBlock(block.item, showGeneratedImages = showGeneratedImagesForItem(block.item.id, previousTurnIds, taskExecuting), tokenUnit = tokenDisplayUnit) { previewHistoryImage = it }
                             "claudeTaskList" -> block.item.taskList?.let {
@@ -5180,10 +5180,10 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
             if (taskExecuting || !atLatestContent) {
                 LatestContentAnchor(
                     running = taskExecuting && pendingCodexQuestion == null,
-                    preview = pendingCodexQuestion?.let { "等待你回答 · ${it.questions.size} 个问题" } ?: latestPreview,
+                    preview = pendingCodexQuestion?.let { "Awaiting your answer · ${it.questions.size}" } ?: latestPreview,
                     onClick = { if (pendingCodexQuestion != null) showQuestionCard() else requestJumpToLatest() },
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp).semantics {
-                        contentDescription = if (pendingCodexQuestion != null) "回答 Codex 的问题" else if (taskExecuting) "跳至最新执行内容并跟随" else "跳至最新内容"
+                        contentDescription = if (pendingCodexQuestion != null) "Answer Codex" else if (taskExecuting) "Jump to latest activity and follow" else "Jump to latest"
                     },
                 )
             }
@@ -5199,9 +5199,9 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
             ) {
                 ConversationLoading(
                     when {
-                        connection != ConnectionState.Online -> "正在连接电脑…"
-                        syncingFromComputer && !historyLoading -> "电脑正在准备对话记录…"
-                        else -> "正在加载对话…"
+                        connection != ConnectionState.Online -> "Connecting to PC…"
+                        syncingFromComputer && !historyLoading -> "The PC is preparing chat history…"
+                        else -> "Loading chat…"
                     },
                 )
             }
@@ -5261,10 +5261,10 @@ private fun ThreadScreen(vm: BridgeViewModel, thread: ThreadSummary, back: () ->
     }
     if (settings && thread.backend == "claude") ClaudeSettingsDialog(currentSettings, claudeModels, thread.desktopLive, { settings = false }) { model, effort, permissionMode -> vm.claudeSettings(thread.id, thread.title, model, effort, permissionMode); settings = false }
     else if (settings && thread.backend == "dsh") DshSettingsDialog(currentSettings, dshCatalog, { settings = false }) { model, effort, permission -> vm.dshSettings(thread.id, model, effort, permission); settings = false }
-    else if (settings && thread.backend == "hermes") DshSettingsDialog(currentSettings, hermesCatalog, { settings = false }, title = "Hermes 模型与专家会诊", loading = "正在读取 Hermes 模型…") { model, effort, _ -> vm.dshSettings(thread.id, model, effort); settings = false }
+    else if (settings && thread.backend == "hermes") DshSettingsDialog(currentSettings, hermesCatalog, { settings = false }, title = "Hermes models and expert panel", loading = "Loading Hermes models…") { model, effort, _ -> vm.dshSettings(thread.id, model, effort); settings = false }
     else if (settings && thread.backend == "antigravity") DshSettingsDialog(
-        currentSettings, antigravityCatalog, { settings = false }, title = "反重力模型与权限", loading = "正在读取电脑上反重力的设置…",
-        riskyPermission = "Turbo", note = "在电脑上的反重力里切换，下一条消息起生效；权限只改这个对话。",
+        currentSettings, antigravityCatalog, { settings = false }, title = "Antigravity models and permissions", loading = "Loading Antigravity settings from the PC…",
+        riskyPermission = "Turbo", note = "Changes apply in Antigravity on the PC from your next message. Permissions apply only to this chat.",
     ) { model, effort, permission -> vm.dshSettings(thread.id, model, effort, permission); settings = false }
     else if (settings && thread.backend == "pi") PiSettingsDialog(vm, thread.id) { settings = false }
     else if (settings) SettingsDialog(caps, currentSettings, { settings = false },
@@ -5326,7 +5326,7 @@ private fun QueuedAttachmentStrip(
     }
     val files = item.attachments.filterNot(::isQueuedImageAttachment)
     if (files.isNotEmpty() && (expanded || pictures.isEmpty())) {
-        Text(files.joinToString("、") { it.name.ifBlank { "附件" } }, Modifier.padding(top = 3.dp), color = Muted,
+        Text(files.joinToString(", ") { it.name.ifBlank { "Attachment" } }, Modifier.padding(top = 3.dp), color = Muted,
             style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -5352,8 +5352,8 @@ private fun QueuedPicture(
         }
     }
     val bitmap = preview.bitmap
-    val name = attachment.name.ifBlank { "图片 ${index + 1}" }
-    val label = if (!preview.loading && bitmap == null) "$name，点按重试" else "$name，点击查看"
+    val name = attachment.name.ifBlank { "Image ${index + 1}" }
+    val label = if (!preview.loading && bitmap == null) "$name, tap to retry" else "$name, tap to view"
     Surface(
         Modifier.size(if (expanded) 68.dp else 42.dp).clip(MaterialTheme.shapes.small)
             .clickable(enabled = !preview.loading, onClickLabel = label) {
@@ -5377,8 +5377,8 @@ private fun QueuedPicture(
 
 private fun copyQueuedText(context: android.content.Context, text: String) {
     val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("khLink 待发送消息", text))
-    Toast.makeText(context, "已复制待发送内容", Toast.LENGTH_SHORT).show()
+    clipboard.setPrimaryClip(ClipData.newPlainText("khLink queued message", text))
+    Toast.makeText(context, "Queued message copied", Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -5426,7 +5426,7 @@ private fun LatestContentAnchor(
                 }
             } else {
                 Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.ArrowDownward, "跳至最新内容", tint = Accent, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.ArrowDownward, "Jump to latest", tint = Accent, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -5450,18 +5450,18 @@ private fun latestExecutionPreview(items: List<HistoryItem>): String {
     val turn = items.drop(items.indexOfLast { it.type.contains("user", true) } + 1)
     val candidates = turn.filter { it.type !in setOf("userMessage", "queuedInstruction", "claudeTaskList") }
     val item = candidates.lastOrNull { it.text.isNotBlank() } ?: candidates.lastOrNull()
-    if (item == null) return "正在思考"
+    if (item == null) return "Thinking…"
     val prefix = when (item.type) {
-        "reasoning" -> "思考"
-        "plan" -> "计划"
-        "commandExecution" -> "命令"
-        "fileChange" -> "变更"
-        "imageGeneration" -> "生图"
-        "imageView" -> "图片"
-        "agentMessage" -> "回复"
-        "mcpToolCall", "webSearch", "collabAgentToolCall" -> "操作"
+        "reasoning" -> "Reasoning"
+        "plan" -> "Plan"
+        "commandExecution" -> "Command"
+        "fileChange" -> "Changes"
+        "imageGeneration" -> "Generate image"
+        "imageView" -> "Image"
+        "agentMessage" -> "Reply"
+        "mcpToolCall", "webSearch", "collabAgentToolCall" -> "Action"
         "workflow" -> "Workflow"
-        else -> "处理中"
+        else -> "Working"
     }
     // Commands and paths keep their characters; prose loses its Markdown marks.
     val detail = if (item.type in setOf("agentMessage", "reasoning", "plan")) plainPreviewText(item.text)
@@ -5492,7 +5492,7 @@ private fun ConversationMessageRail(
         modifier = modifier
             .width(30.dp)
             .height(railHeight)
-            .semantics { contentDescription = "对话用户消息导航，共 ${anchors.size} 条" }
+            .semantics { contentDescription = "User messages · ${anchors.size}" }
             .pointerInput(anchors) {
                 detectDragGestures(
                     onDragStart = { position ->
@@ -5529,7 +5529,7 @@ private fun ConversationMessageRail(
                             .fillMaxWidth()
                             .weight(1f)
                             .clickable { onSelect(anchor) }
-                            .semantics { contentDescription = "跳转到第 ${anchor.ordinal + 1} 条用户消息" },
+                            .semantics { contentDescription = "Jump to message ${anchor.ordinal + 1}" },
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -5602,7 +5602,7 @@ private fun ConversationLoading(label: String) {
 private fun HistoryPagingIndicator(state: HistoryLoadState) {
     // Nothing older to load because the relay cleared it: say so, quietly.
     if (!state.loading && state.error == null && state.trimmed && !state.hasMore) {
-        Text("更早的记录已清理", Modifier.fillMaxWidth().padding(vertical = 10.dp), color = Muted,
+        Text("Earlier history cleared", Modifier.fillMaxWidth().padding(vertical = 10.dp), color = Muted,
             style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         return
     }
@@ -5621,11 +5621,11 @@ private fun HistoryPagingIndicator(state: HistoryLoadState) {
                 if (state.loading) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
                     Spacer(Modifier.width(10.dp))
-                    Text(if (state.recovering) "正在补齐中间内容…" else "正在同步历史…", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(if (state.recovering) "Restoring missing messages…" else "Syncing history…", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
                 } else {
                     Icon(Icons.Default.Error, null, Modifier.size(16.dp), tint = Danger)
                     Spacer(Modifier.width(10.dp))
-                    Text("继续上拉以重试历史加载", Modifier.weight(1f), color = Danger, style = MaterialTheme.typography.bodySmall)
+                    Text("Pull up again to retry", Modifier.weight(1f), color = Danger, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -5638,27 +5638,27 @@ private fun ThreadActionDialog(thread: ThreadSummary, close: () -> Unit, rename:
     archive: (() -> Unit)? = null, multiSelect: (() -> Unit)? = null, togglePin: () -> Unit) {
     AlertDialog(
         onDismissRequest = close,
-        title = { Text(thread.title.ifBlank { "未命名任务" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        title = { Text(thread.title.ifBlank { "Untitled task" }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column {
                 // Rename and pin are done on the desktop, which only some agents have.
                 val desktopActions = backendTab(thread.backend) in setOf("codex", "claude", "dsh", "hermes", "antigravity")
                 if (desktopActions) Text(
-                    if (thread.backend == "dsh") "会同步到 DSH 桌面端。" else if (thread.backend == "hermes") "会同步到 Hermes。" else "会同步到电脑端；电脑端窗口会短暂切到前台。",
+                    if (thread.backend == "dsh") "Changes sync to DSH Desktop." else if (thread.backend == "hermes") "Changes sync to Hermes." else "Changes sync to the PC. Its window briefly comes to the front.",
                     style = MaterialTheme.typography.bodySmall, color = Muted,
                 )
                 Spacer(Modifier.height(12.dp))
-                if (desktopActions) ThreadActionItem(Icons.Default.Edit, "重命名", rename)
-                changeAvatar?.let { ThreadActionItem(Icons.Default.Face, "更换头像（只在这台手机上）", it) }
-                if (desktopActions && !thread.archived) ThreadActionItem(Icons.Default.PushPin, if (thread.pinned) "取消置顶" else "置顶", togglePin)
-                choosePins?.let { ThreadActionItem(Icons.Default.PushPin, "选择要置顶的会话…", it) }
+                if (desktopActions) ThreadActionItem(Icons.Default.Edit, "Rename", rename)
+                changeAvatar?.let { ThreadActionItem(Icons.Default.Face, "Change picture on this phone", it) }
+                if (desktopActions && !thread.archived) ThreadActionItem(Icons.Default.PushPin, if (thread.pinned) "Unpin" else "Pin", togglePin)
+                choosePins?.let { ThreadActionItem(Icons.Default.PushPin, "Choose pinned chats…", it) }
                 // Antigravity has no archive on the computer: there it only leaves this phone's list.
-                archive?.let { ThreadActionItem(Icons.Default.Archive, if (thread.archived) "取消归档" else if (backendTab(thread.backend) == "antigravity") "归档（只在这台手机上）" else "归档", it) }
-                multiSelect?.let { ThreadActionItem(Icons.Default.Checklist, "多选", it) }
+                archive?.let { ThreadActionItem(Icons.Default.Archive, if (thread.archived) "Unarchive" else if (backendTab(thread.backend) == "antigravity") "Archive on this phone only" else "Archive", it) }
+                multiSelect?.let { ThreadActionItem(Icons.Default.Checklist, "Select chats", it) }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(close) { Text("取消") } },
+        dismissButton = { TextButton(close) { Text("Cancel") } },
     )
 }
 
@@ -5667,9 +5667,9 @@ private fun PinSelectionDialog(threads: List<ThreadSummary>, close: () -> Unit, 
     var selected by remember(threads) { mutableStateOf(threads.filter { it.pinned }.map { it.id }.toSet()) }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("选择要置顶的会话", fontWeight = FontWeight.Bold, color = Ink) },
+        title = { Text("Choose pinned chats", fontWeight = FontWeight.Bold, color = Ink) },
         text = {
-            if (threads.isEmpty()) Text("还没有 DeepSeek Harness 会话", color = Muted)
+            if (threads.isEmpty()) Text("No DeepSeek Harness chats yet", color = Muted)
             else Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 threads.sortedWith(compareByDescending<ThreadSummary> { it.pinned }.thenByDescending { it.updatedAt }).forEach { thread ->
                     Row(
@@ -5680,15 +5680,15 @@ private fun PinSelectionDialog(threads: List<ThreadSummary>, close: () -> Unit, 
                     ) {
                         Checkbox(checked = thread.id in selected, onCheckedChange = null)
                         Column(Modifier.weight(1f)) {
-                            Text(thread.title.ifBlank { "未命名任务" }, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(thread.title.ifBlank { "Untitled task" }, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(thread.cwd, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton({ save(selected) }, enabled = threads.isNotEmpty()) { Text("保存") } },
-        dismissButton = { TextButton(close) { Text("取消", color = Muted) } },
+        confirmButton = { TextButton({ save(selected) }, enabled = threads.isNotEmpty()) { Text("Save") } },
+        dismissButton = { TextButton(close) { Text("Cancel", color = Muted) } },
     )
 }
 
@@ -5707,8 +5707,8 @@ private fun ThreadActionItem(icon: ImageVector, label: String, onClick: () -> Un
 @Composable
 private fun RenameDialog(current: String, close: () -> Unit, save: (String) -> Unit) {
     var value by remember { mutableStateOf(current) }
-    AlertDialog(onDismissRequest = close, title = { Text("重命名任务") }, text = { OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true) },
-        dismissButton = { TextButton(close) { Text("取消") } }, confirmButton = { Button({ save(value.trim()) }, enabled = value.isNotBlank()) { Text("保存") } })
+    AlertDialog(onDismissRequest = close, title = { Text("Rename task") }, text = { OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth(), singleLine = true) },
+        dismissButton = { TextButton(close) { Text("Cancel") } }, confirmButton = { Button({ save(value.trim()) }, enabled = value.isNotBlank()) { Text("Save") } })
 }
 
 @Composable
@@ -5725,7 +5725,7 @@ internal fun UserAvatar(name: String, avatarUrl: String?, size: Int, shape: andr
         }
     }
     Surface(Modifier.size(size.dp).clip(shape), shape = shape, color = if (shape == CircleShape) Accent else Color(0xFFC7C7CC)) {
-        if (bitmap != null) Image(requireNotNull(bitmap), "账户头像", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (bitmap != null) Image(requireNotNull(bitmap), "Account picture", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Box(contentAlignment = Alignment.Center) { Text(accountInitials(name), color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium) }
     }
 }
@@ -5778,18 +5778,18 @@ internal fun accountInitials(value: String): String {
 }
 
 internal fun membershipStateLabel(value: String): String = when (value) {
-    "active" -> "有效"
-    "expiring" -> "即将到期"
-    "expired" -> "已到期"
-    "payment_pending" -> "支付处理中"
-    "account_exception" -> "账户异常"
-    "unavailable" -> "暂不可用"
-    else -> "未开通"
+    "active" -> "Active"
+    "expiring" -> "Expiring soon"
+    "expired" -> "Expired"
+    "payment_pending" -> "Payment pending"
+    "account_exception" -> "Account issue"
+    "unavailable" -> "Unavailable"
+    else -> "Inactive"
 }
 
 internal fun membershipExpiry(value: Long?): String = value?.takeIf { it > 0 }?.let {
-    "有效期至 ${SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(it))}"
-} ?: "暂无到期信息"
+    "Valid until ${SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(Date(it))}"
+} ?: "Expiry unknown"
 
 @Composable
 private fun AccountDialog(
@@ -5843,11 +5843,11 @@ private fun AccountDialog(
 
 @Composable
 internal fun MembershipLine(title: String, state: String, detail: String) {
-    val positive = state == "有效" || state == "即将到期"
+    val positive = state == "Active" || state == "Expiring soon"
     val badgeColor = when {
-        state == "即将到期" -> Warm
+        state == "Expiring soon" -> Warm
         positive -> Accent
-        state == "已到期" || state == "账户异常" -> Danger
+        state == "Expired" || state == "Account issue" -> Danger
         else -> Muted
     }
     Surface(
@@ -5892,7 +5892,7 @@ private fun ThemeDialog(close: () -> Unit) {
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("主题") },
+        title = { Text("Theme") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 KhLinkSkinCatalog.all.forEach { skin ->
@@ -5920,7 +5920,7 @@ private fun ThemeDialog(close: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(close) { Text("完成") } },
+        confirmButton = { TextButton(close) { Text("Done") } },
     )
 }
 
@@ -5949,7 +5949,7 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
     val selectedConnectorId by vm.selectedConnectorId.collectAsState()
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("已绑定设备", fontWeight = FontWeight.Bold) },
+        title = { Text("Paired devices", fontWeight = FontWeight.Bold) },
         text = {
             val selfId = remember { vm.currentDeviceId() }
             // Revoking signs a phone out of the account for good: ask first.
@@ -5957,10 +5957,10 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
             revoking?.let { target ->
                 AlertDialog(
                     onDismissRequest = { revoking = null },
-                    title = { Text("撤销这台手机？") },
-                    text = { Text("「${target.name}」会退出 khLink，要再用需要重新扫码绑定。") },
-                    dismissButton = { TextButton({ revoking = null }) { Text("取消") } },
-                    confirmButton = { TextButton({ vm.revokeDevice(target.id); revoking = null }) { Text("撤销", color = Danger) } },
+                    title = { Text("Revoke this phone’s access?") },
+                    text = { Text("“${target.name}” will sign out of khLink. Scan the QR code again to pair it.") },
+                    dismissButton = { TextButton({ revoking = null }) { Text("Cancel") } },
+                    confirmButton = { TextButton({ vm.revokeDevice(target.id); revoking = null }) { Text("Revoke", color = Danger) } },
                 )
             }
             Column(
@@ -5985,9 +5985,9 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
                                 Text(device.name, fontWeight = FontWeight.SemiBold, color = Ink)
                                 Text(
                                     when (type) {
-                                        "connector" -> "电脑连接器 · ${device.id.removeSuffix(".connector").takeLast(6)}"
-                                        "desktop" -> "桌面客户端 · ${device.id.takeLast(6)}"
-                                        "android" -> (if (device.id == selfId) "本机 · " else "") + "Android 手机 · ${device.id.takeLast(6)}"
+                                        "connector" -> "PC connector · ${device.id.removeSuffix(".connector").takeLast(6)}"
+                                        "desktop" -> "Desktop client · ${device.id.takeLast(6)}"
+                                        "android" -> (if (device.id == selfId) "This device · " else "") + "Android phone · ${device.id.takeLast(6)}"
                                         else -> device.type
                                     },
                                     color = Muted,
@@ -6000,7 +6000,7 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
                                     shape = RoundedCornerShape(12.dp),
                                 ) {
                                     Text(
-                                        if (isSelected) "当前新对话电脑" else "设为新对话电脑",
+                                        if (isSelected) "Default PC" else "Use for new chats",
                                         color = if (isSelected) P.selectedGreenInk else Accent,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
@@ -6009,7 +6009,7 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
                                 }
                             } else if (type == "android" && device.id != selfId) {
                                 TextButton({ revoking = device }) {
-                                    Text("撤销", color = Danger, style = MaterialTheme.typography.labelSmall)
+                                    Text("Revoke", color = Danger, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
@@ -6017,18 +6017,18 @@ private fun DevicesDialog(vm: BridgeViewModel, agent: String, agents: List<Strin
                 }
             }
         },
-        confirmButton = { TextButton(close) { Text("关闭") } },
+        confirmButton = { TextButton(close) { Text("Close") } },
     )
 }
 
 @Composable
 private fun PasswordDialog(close: () -> Unit, save: (String) -> Unit) {
     var first by remember { mutableStateOf("") }; var second by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = close, title = { Text("更新开发环境访问密钥") }, text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text("新密码（至少 16 位）") }, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(second, { second = it }, Modifier.fillMaxWidth(), label = { Text("再次输入") }, visualTransformation = PasswordVisualTransformation())
-        Text("主密钥只会重新包装，已有加密历史无需迁移。", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-    } }, dismissButton = { TextButton(close) { Text("取消") } }, confirmButton = { Button({ save(first) }, enabled = first.length >= 16 && first == second) { Text("修改") } })
+    AlertDialog(onDismissRequest = close, title = { Text("Change development server password") }, text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        OutlinedTextField(first, { first = it }, Modifier.fillMaxWidth(), label = { Text("New password (16 characters minimum)") }, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(second, { second = it }, Modifier.fillMaxWidth(), label = { Text("Confirm password") }, visualTransformation = PasswordVisualTransformation())
+        Text("Only the master key is rewrapped. Existing encrypted history stays in place.", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+    } }, dismissButton = { TextButton(close) { Text("Cancel") } }, confirmButton = { Button({ save(first) }, enabled = first.length >= 16 && first == second) { Text("Change") } })
 }
 
 @Composable
@@ -6042,7 +6042,7 @@ private fun GlobalToast(vm: BridgeViewModel) {
 @Composable
 private fun GlobalMessage(vm: BridgeViewModel) {
     val message by vm.message.collectAsState(); val error by vm.uiError.collectAsState(); val value = error ?: message
-    value?.let { AlertDialog(onDismissRequest = { vm.clearError(); vm.clearMessage() }, text = { Text(it) }, confirmButton = { TextButton({ vm.clearError(); vm.clearMessage() }) { Text("知道了") } }) }
+    value?.let { AlertDialog(onDismissRequest = { vm.clearError(); vm.clearMessage() }, text = { Text(it) }, confirmButton = { TextButton({ vm.clearError(); vm.clearMessage() }) { Text("OK") } }) }
 }
 
 @Composable
@@ -6054,20 +6054,20 @@ private fun ClaudeWorkspaceTrustDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!working) cancel() },
-        title = { Text("Claude 需要确认工作区") },
+        title = { Text("Confirm Claude workspace") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("电脑上的 Claude 请求信任这个目录：", color = Ink)
+                Text("Claude on your PC asks you to trust this folder.", color = Ink)
                 Text(request.folder, color = Accent, style = MaterialTheme.typography.bodySmall)
                 Text(
-                    "信任后，Claude 可能读取并执行该目录中的项目配置、脚本和钩子。只有你确认后，khLink 才会继续发送这次新任务；本次选择不会被记住。",
+                    "Claude may read and run its project settings, scripts and hooks. Confirm to send this task. Your choice applies once.",
                     color = Muted,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        dismissButton = { TextButton(onClick = cancel, enabled = !working) { Text("取消") } },
-        confirmButton = { Button(onClick = confirm, enabled = !working) { if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("信任并继续") } },
+        dismissButton = { TextButton(onClick = cancel, enabled = !working) { Text("Cancel") } },
+        confirmButton = { Button(onClick = confirm, enabled = !working) { if (working) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Trust and continue") } },
     )
 }
 
@@ -6131,7 +6131,7 @@ private fun MessageBlock(
                             .padding(vertical = if (collapsible) 4.dp else 0.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (collapsible) Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "收起" else "展开", Modifier.size(18.dp), tint = Muted)
+                        if (collapsible) Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "Collapse" else "Expand", Modifier.size(18.dp), tint = Muted)
                         if (collapsible || inlineThinking) Icon(itemIcon(item), null, Modifier.padding(start = if (inlineThinking) 0.dp else 4.dp).size(16.dp), tint = if (inlineThinking) Muted else itemAccent(item))
                         if (collapsible || inlineThinking) Spacer(Modifier.width(6.dp))
                         if (!collapsible && !inlineThinking) {
@@ -6166,7 +6166,7 @@ private fun MessageBlock(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    item.text.ifBlank { "（无可见内容）" },
+                                    item.text.ifBlank { "(Nothing to display)" },
                                     Modifier.padding(8.dp),
                                     fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.bodySmall,
@@ -6182,7 +6182,7 @@ private fun MessageBlock(
                                 lineHeight = 20.sp,
                             )
                         } else if (typed != null) {
-                            KhLinkMarkdown(typed.text.ifBlank { "（无可见内容）" }, modifier = Modifier.fillMaxWidth(), fade = typed.fade)
+                            KhLinkMarkdown(typed.text.ifBlank { "(Nothing to display)" }, modifier = Modifier.fillMaxWidth(), fade = typed.fade)
                         }
                     }
                     if (user) UserMessagePictures(item, onImageClick)
@@ -6194,7 +6194,7 @@ private fun MessageBlock(
                         HistoryImageStrip(item.generatedImages, onImageClick)
                     }
                     if (showGeneratedImages && item.generatedImageRefs.isNotEmpty()) ImageRefsCard(item.id + ":generated", item.generatedImageRefs, true, onImageClick)
-                    if (item.truncated) Text("内容较长，已保留摘要与首尾片段", color = Warm, style = MaterialTheme.typography.labelSmall)
+                    if (item.truncated) Text("Showing a summary and the first and last sections.", color = Warm, style = MaterialTheme.typography.labelSmall)
                 } else {
                     Text(itemPreview(item), maxLines = 2, overflow = TextOverflow.Ellipsis, color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
@@ -6250,7 +6250,7 @@ private fun CodexMessage(
                                 Text(item.text, color = Ink, style = MaterialTheme.typography.bodyMedium)
                             }
                             UserMessagePictures(item, onImageClick)
-                            if (item.truncated) Text("内容较长，已保留摘要与首尾片段", color = Warm, style = MaterialTheme.typography.labelSmall)
+                            if (item.truncated) Text("Showing a summary and the first and last sections.", color = Warm, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -6283,7 +6283,7 @@ private fun CodexMessage(
         if (item.imageRefs.isNotEmpty()) ImageRefsCard(item.id, item.imageRefs, autoLoadsImageRefs(item), onImageClick)
         if (showGeneratedImages && item.generatedImages.isNotEmpty()) HistoryImageStrip(item.generatedImages, onImageClick)
         if (showGeneratedImages && item.generatedImageRefs.isNotEmpty()) ImageRefsCard(item.id + ":generated", item.generatedImageRefs, true, onImageClick)
-        if (item.truncated) Text("内容较长，已保留摘要与首尾片段", color = Warm, style = MaterialTheme.typography.labelSmall)
+        if (item.truncated) Text("Showing a summary and the first and last sections.", color = Warm, style = MaterialTheme.typography.labelSmall)
         item.status?.takeIf { it.contains("fail", true) || it.contains("error", true) || it.contains("cancel", true) }?.let {
             Text(itemStatusLabel(it), color = statusColor(it), style = MaterialTheme.typography.labelSmall)
         }
@@ -6328,7 +6328,7 @@ private fun CodexComposer(
             androidx.compose.foundation.text.BasicTextField(
                 value = text,
                 onValueChange = onTextChange,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "输入消息" },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Message" },
                 textStyle = (MaterialTheme.typography.bodyMedium).copy(color = Ink),
                 cursorBrush = androidx.compose.ui.graphics.SolidColor(Accent),
                 minLines = 1,
@@ -6343,19 +6343,19 @@ private fun CodexComposer(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     IconButton({ attachMenu = true }, Modifier.size(42.dp), enabled = attachmentEnabled) {
-                        Icon(Icons.Default.Add, "添加图片或文件", Modifier.size(22.dp), tint = Ink)
+                        Icon(Icons.Default.Add, "Add images or files", Modifier.size(22.dp), tint = Ink)
                     }
                     DropdownMenu(attachMenu, { attachMenu = false }) {
-                        if (!canAttach) DropdownMenuItem({ Text("图片与文件请在电脑端操作") }, {}, enabled = false)
+                        if (!canAttach) DropdownMenuItem({ Text("Manage images and files on your PC") }, {}, enabled = false)
                         else {
-                            DropdownMenuItem({ Text("图片") }, { attachMenu = false; chooseImage() }, leadingIcon = { Icon(Icons.Outlined.Image, null) })
-                            DropdownMenuItem({ Text("文件") }, { attachMenu = false; chooseFile() }, leadingIcon = { Icon(Icons.Default.AttachFile, null) })
+                            DropdownMenuItem({ Text("Images") }, { attachMenu = false; chooseImage() }, leadingIcon = { Icon(Icons.Outlined.Image, null) })
+                            DropdownMenuItem({ Text("Files") }, { attachMenu = false; chooseFile() }, leadingIcon = { Icon(Icons.Default.AttachFile, null) })
                         }
                     }
                 }
                 Row(
                     Modifier.weight(1f).heightIn(min = 42.dp).clip(RoundedCornerShape(9.dp))
-                        .then(if (modelEnabled) Modifier.clickable(onClick = openModel).semantics { contentDescription = "设置模型、强度和速度" } else Modifier)
+                        .then(if (modelEnabled) Modifier.clickable(onClick = openModel).semantics { contentDescription = "Model, effort and speed" } else Modifier)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End,
@@ -6365,7 +6365,7 @@ private fun CodexComposer(
                 }
                 if (showStop) {
                     OutlinedIconButton(stop, Modifier.size(38.dp), shape = CircleShape, border = BorderStroke(1.dp, Danger.copy(alpha = 0.6f))) {
-                        Icon(Icons.Default.Stop, "停止", Modifier.size(17.dp), tint = Danger)
+                        Icon(Icons.Default.Stop, "Stop", Modifier.size(17.dp), tint = Danger)
                     }
                     Spacer(Modifier.width(6.dp))
                 }
@@ -6381,7 +6381,7 @@ private fun CodexComposer(
                     ),
                 ) {
                     Icon(if (queue) Icons.Default.ScheduleSend else Icons.Default.ArrowUpward,
-                        if (queue) "排队" else if (busy) "立即发送" else "发送", Modifier.size(19.dp))
+                        if (queue) "Queue" else if (busy) "Send now" else "Send", Modifier.size(19.dp))
                 }
             }
         }
@@ -6392,7 +6392,7 @@ private fun CodexComposer(
 private fun PendingNewTaskScreen(pending: PendingNewTask, back: () -> Unit) {
     BackHandler(onBack = back)
     val context = LocalContext.current
-    val agent = when (pending.backend) { "claude" -> "Claude"; "pi" -> "Pi"; "antigravity" -> "反重力"; "dsh" -> "DeepSeek"; "hermes" -> "Hermes"; else -> "Codex" }
+    val agent = when (pending.backend) { "claude" -> "Claude"; "pi" -> "Pi"; "antigravity" -> "Antigravity"; "dsh" -> "DeepSeek"; "hermes" -> "Hermes"; else -> "Codex" }
     var elapsed by remember(pending.startedAt) { mutableStateOf(0L) }
     LaunchedEffect(pending.startedAt, pending.error) {
         while (pending.error == null) { elapsed = System.currentTimeMillis() - pending.startedAt; delay(1_000) }
@@ -6401,11 +6401,11 @@ private fun PendingNewTaskScreen(pending: PendingNewTask, back: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).background(if (ChatLayout) Paper else SurfaceBase).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(back, Modifier.size(48.dp)) {
-                    if (ChatLayout) Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "返回", Modifier.size(20.dp), tint = Ink)
-                    else Icon(Icons.AutoMirrored.Filled.ArrowBack, "返回")
+                    if (ChatLayout) Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", Modifier.size(20.dp), tint = Ink)
+                    else Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                 }
                 if (!ChatLayout) { AgentLogo(pending.backend, 24.dp); Spacer(Modifier.width(8.dp)) }
-                Text(pending.prompt.lineSequence().firstOrNull().orEmpty().ifBlank { "新任务" }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(pending.prompt.lineSequence().firstOrNull().orEmpty().ifBlank { "New task" }, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     textAlign = if (ChatLayout) TextAlign.Center else TextAlign.Start,
                     style = if (ChatLayout) MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp) else MaterialTheme.typography.titleMedium,
                     fontWeight = if (ChatLayout) FontWeight.Medium else FontWeight.SemiBold, color = Ink)
@@ -6414,8 +6414,8 @@ private fun PendingNewTaskScreen(pending: PendingNewTask, back: () -> Unit) {
             if (pending.error == null) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Accent, trackColor = Divider.copy(alpha = 0.3f))
             else HorizontalDivider(color = Divider.copy(alpha = 0.5f))
             Text(
-                pending.error?.let { "没有建成：$it" }
-                    ?: ("正在电脑上新建 $agent 任务" + if (elapsed >= 3_000) " · ${elapsed / 1000} 秒" else ""),
+                pending.error?.let { "Could not create task. $it" }
+                    ?: ("Creating $agent task on PC" + if (elapsed >= 3_000) " · ${elapsed / 1000}s" else ""),
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 color = if (pending.error != null) Danger else Muted, style = MaterialTheme.typography.labelMedium,
             )
@@ -6431,9 +6431,9 @@ private fun PendingNewTaskScreen(pending: PendingNewTask, back: () -> Unit) {
                 Text(pending.cwd, Modifier.padding(top = 6.dp), color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (pending.error != null) Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.End) {
-                TextButton({ copyQueuedText(context, pending.prompt) }) { Text("复制内容") }
+                TextButton({ copyQueuedText(context, pending.prompt) }) { Text("Copy content") }
                 Spacer(Modifier.width(8.dp))
-                Button(back) { Text("返回") }
+                Button(back) { Text("Back") }
             }
         }
     }
@@ -6491,7 +6491,7 @@ private fun ChatBubble(item: HistoryItem, user: Boolean, showGeneratedImages: Bo
                     Column(Modifier.padding(start = if (user) 11.dp else 11.dp + WeChatTail, end = if (user) 11.dp + WeChatTail else 11.dp, top = 7.dp, bottom = 7.dp)) {
                         SelectionContainer {
                             if (user) Text(item.text, color = Color(0xFF191919), fontSize = 16.sp, lineHeight = 22.sp)
-                            else if (typed != null) KhLinkMarkdown(typed.text.ifBlank { "（无可见内容）" }, fade = typed.fade)
+                            else if (typed != null) KhLinkMarkdown(typed.text.ifBlank { "(Nothing to display)" }, fade = typed.fade)
                         }
                         if (user) UserMessagePictures(item, onImageClick)
                         else {
@@ -6500,7 +6500,7 @@ private fun ChatBubble(item: HistoryItem, user: Boolean, showGeneratedImages: Bo
                         }
                         if (showGeneratedImages && item.generatedImages.isNotEmpty()) HistoryImageStrip(item.generatedImages, onImageClick)
                         if (showGeneratedImages && item.generatedImageRefs.isNotEmpty()) ImageRefsCard(item.id + ":generated", item.generatedImageRefs, true, onImageClick)
-                        if (item.truncated) Text("内容较长，已保留摘要与首尾片段", color = Warm, style = MaterialTheme.typography.labelSmall)
+                        if (item.truncated) Text("Showing a summary and the first and last sections.", color = Warm, style = MaterialTheme.typography.labelSmall)
                     }
                 }
                 // Keep Codex's in-flight state readable alongside the small spinner.
@@ -6524,13 +6524,13 @@ private fun UserMessagePictures(item: HistoryItem, onImageClick: (HistoryImage) 
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (!ChatLayout && item.images.isNotEmpty()) HistoryImageStrip(item.images, onImageClick)
         else item.images.forEachIndexed { index, image ->
-            ChatPicture(image.data, "你发的图片 ${index + 1}，点击查看", { onImageClick(image) }) {
+            ChatPicture(image.data, "Your image ${index + 1}. Tap to open.", { onImageClick(image) }) {
                 withContext(Dispatchers.Default) { decodeDataUri(image.data, 720) }
             }
         }
         if (item.imageRefs.isNotEmpty()) ImageRefsCard(item.id, item.imageRefs, true, onImageClick)
         if (item.images.isEmpty() && item.imageRefs.isEmpty()) item.localImages.forEachIndexed { index, uri ->
-            ChatPicture(uri, "你发的图片 ${index + 1}", null) {
+            ChatPicture(uri, "Your image ${index + 1}", null) {
                 withContext(Dispatchers.IO) { decodePreview(context.contentResolver, uri, 720) }
             }
         }
@@ -6547,7 +6547,7 @@ private fun ChatPicture(source: String, description: String, open: (() -> Unit)?
     if (bitmap == null) {
         Box(Modifier.size(120.dp).clip(shape).background(P.chipAlt).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
             if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Accent)
-            else Text("图像加载失败", color = Muted, style = MaterialTheme.typography.labelSmall)
+            else Text("Image unavailable", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
         return
     }
@@ -6602,7 +6602,7 @@ private fun MessageTimeAndUsage(timestamp: Long?, footer: MessageUsageFooter?, u
         footer?.let {
             val summary = it.summary(unit)
             if (summary.isNotEmpty()) Text(summary, color = Muted, style = style,
-                modifier = Modifier.then(if (turn != null) Modifier.clickable(role = Role.Button, onClickLabel = "查看本轮统计") {
+                modifier = Modifier.then(if (turn != null) Modifier.clickable(role = Role.Button, onClickLabel = "Turn usage") {
                     detailsOpen = true
                 }.padding(vertical = 4.dp) else Modifier).semantics { contentDescription = it.summary(unit, exact = true) })
         }
@@ -6614,11 +6614,11 @@ private fun MessageTimeAndUsage(timestamp: Long?, footer: MessageUsageFooter?, u
 private fun CopyMessageButton(text: String) {
     val context = LocalContext.current
     Icon(
-        Icons.Default.ContentCopy, "复制这条消息",
+        Icons.Default.ContentCopy, "Copy message",
         Modifier.size(22.dp).clip(CircleShape).clickable {
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@clickable
-            clipboard.setPrimaryClip(ClipData.newPlainText("khLink 消息", text))
-            Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+            clipboard.setPrimaryClip(ClipData.newPlainText("khLink message", text))
+            Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
         }.padding(4.dp),
         tint = Muted,
     )
@@ -6656,20 +6656,20 @@ private fun ActivityGroupBlock(
             ) {
                 val summary = activityGroupSummary(entries)
                 val title = when {
-                    isRunning -> "正在处理"
-                    groupStatus?.contains("fail", true) == true -> "运行错误"
-                    else -> "执行过程"
+                    isRunning -> "Working"
+                    groupStatus?.contains("fail", true) == true -> "Task error"
+                    else -> "Activity"
                 }
                 Text(if (summary.isBlank()) title else "$title · $summary", Modifier.weight(1f),
                     color = if (isRunning) P.runningInk else Muted, style = MaterialTheme.typography.bodySmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                    if (expanded) "收起操作" else "展开操作", Modifier.size(20.dp), tint = Muted)
+                    if (expanded) "Hide actions" else "Show actions", Modifier.size(20.dp), tint = Muted)
             }
             HorizontalDivider(color = Divider)
             if (expanded) {
                 val waiting = items.count { it.light }
-                if (waiting > 0) LightDetailsNotice("$waiting 项操作的详细过程留在电脑上", fetchingDetails, progressPercent, onFetchDetails)
+                if (waiting > 0) LightDetailsNotice("Details on PC for $waiting actions", fetchingDetails, progressPercent, onFetchDetails)
                 val shown = entries.filterNot { it.primary.light }
                 shown.forEachIndexed { index, entry ->
                     ActivityRow(entry, showGeneratedImages, onImageClick)
@@ -6691,7 +6691,7 @@ private fun ActivityGroupBlock(
                 Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "收起操作" else "展开操作", Modifier.size(18.dp), tint = Muted)
+                Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "Hide actions" else "Show actions", Modifier.size(18.dp), tint = Muted)
                 Spacer(Modifier.width(6.dp))
                 Icon(Icons.Default.Build, null, Modifier.size(16.dp), tint = Accent)
                 Spacer(Modifier.width(8.dp))
@@ -6707,7 +6707,7 @@ private fun ActivityGroupBlock(
                 HorizontalDivider(Modifier.padding(vertical = 2.dp), color = Divider.copy(alpha = 0.7f))
                 // Light mode: steps whose details stayed on the computer.
                 val waiting = items.count { it.light }
-                if (waiting > 0) LightDetailsNotice("$waiting 项操作的详细过程留在电脑上", fetchingDetails, progressPercent, onFetchDetails)
+                if (waiting > 0) LightDetailsNotice("Details on PC for $waiting actions", fetchingDetails, progressPercent, onFetchDetails)
                 val shown = entries.filterNot { it.primary.light }
                 shown.forEachIndexed { index, entry ->
                     ActivityRow(entry, showGeneratedImages, onImageClick)
@@ -6722,10 +6722,10 @@ private fun ActivityGroupBlock(
 @Composable
 private fun LightDetailsNotice(text: String, fetching: Boolean, progressPercent: Int? = null, fetch: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 28.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(if (fetching) progressPercent?.let { "正在取回 $it%" } ?: "正在查找详情…" else text, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text(if (fetching) progressPercent?.let { "Downloading $it%" } ?: "Looking for details…" else text, Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.bodySmall)
         if (fetching) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
         else TextButton(fetch, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-            Text("从电脑取回", style = MaterialTheme.typography.labelMedium)
+            Text("Get from PC", style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -6835,7 +6835,7 @@ private fun CodexFileCitationCard(citation: CodexFileCitation, files: ComputerFi
                         border = BorderStroke(0.75.dp, Divider),
                     ) {
                         Text(
-                            "打开",
+                            "Open",
                             Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             color = Ink,
                             style = MaterialTheme.typography.labelMedium,
@@ -6875,7 +6875,7 @@ private fun KhLinkMarkdownBlock(content: String, modifier: Modifier = Modifier, 
                 if (session != null) {
                     val target = files?.vm?.threads?.value?.let { linkedThread(it, session) }
                     if (target != null) OpenThreadRequests.pending.value = target.id
-                    else android.widget.Toast.makeText(context, "这个对话还没同步到手机", android.widget.Toast.LENGTH_SHORT).show()
+                    else android.widget.Toast.makeText(context, "This chat has not synced yet.", android.widget.Toast.LENGTH_SHORT).show()
                     return
                 }
                 val path = if (reader != null) resolveMarkdownComputerPath(uri, reader.view.path)
@@ -7159,24 +7159,24 @@ private fun InlineComputerImage(source: ComputerFileSource, path: String, alt: S
     LaunchedEffect(id, attempt) {
         failed = null
         suspend fun show(file: java.io.File) {
-            val bitmap = ChatPictureMemory.bitmap(file) ?: withContext(Dispatchers.IO) { decodeInlineBitmap(file) } ?: error("这张图片无法在这里显示")
+            val bitmap = ChatPictureMemory.bitmap(file) ?: withContext(Dispatchers.IO) { decodeInlineBitmap(file) } ?: error("Cannot display this image here.")
             ChatPictureMemory.keep(id, file, bitmap); shown = file to bitmap
         }
         try {
             val cached = source.vm.cachedInlineComputerFile(path, source.threadId)
             if (cached != null) runCatching { show(cached) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
             if (cached == null || attempt > 0 || ChatPictureMemory.shouldRecheck(id)) show(source.vm.loadChatPicture(path, source.threadId))
-            else if (shown == null) error("这张图片无法在这里显示")
+            else if (shown == null) error("Cannot display this image here.")
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
-            if (shown == null) failed = error.message?.let { if ("真实路径" in it) "电脑上没有找到这张图片" else it } ?: "图片加载失败"
+            if (shown == null) failed = error.message?.let { if ("File path" in it) "Image missing on PC" else it } ?: "Could not load image"
         }
     }
     val current = shown
     if (current != null) {
         val bitmap = remember(current.second) { current.second.asImageBitmap() }
-        PictureTile(bitmap, alt.ifBlank { "对话图片" }) { source.vm.showFetchedFile(FetchedFile(current.first, path, System.currentTimeMillis())) }
+        PictureTile(bitmap, alt.ifBlank { "Chat image" }) { source.vm.showFetchedFile(FetchedFile(current.first, path, System.currentTimeMillis())) }
         return
     }
     val known = ChatPictureMemory.shape(id)
@@ -7190,11 +7190,11 @@ private fun InlineComputerImage(source: ComputerFileSource, path: String, alt: S
         if (problem == null) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Accent)
             Spacer(Modifier.width(8.dp))
-            Text("正在加载图片…", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("Loading image…", color = Muted, style = MaterialTheme.typography.bodySmall)
         } else Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(alt.ifBlank { computerFileName(path) }, color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$problem，点按重试", color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text("打开文件", Modifier.clip(RoundedCornerShape(6.dp)).clickable { source.vm.askComputerFile(path, source.threadId) }.padding(horizontal = 10.dp, vertical = 6.dp),
+            Text("$problem. Tap to retry.", color = Muted, style = MaterialTheme.typography.labelSmall)
+            Text("Open file", Modifier.clip(RoundedCornerShape(6.dp)).clickable { source.vm.askComputerFile(path, source.threadId) }.padding(horizontal = 10.dp, vertical = 6.dp),
                 color = Accent, style = MaterialTheme.typography.labelMedium)
         }
     }
@@ -7222,12 +7222,12 @@ private fun InlineComputerVideo(source: ComputerFileSource, path: String, alt: S
                 Text("🎬", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(alt.ifBlank { "视频" }, color = Ink, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(alt.ifBlank { "Video" }, color = Ink, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val label = failed ?: when {
-                        shared != null && shared.total > 0 -> "正在取回 ${formatBytes(shared.received)} / ${formatBytes(shared.total)}"
-                        shared != null -> "正在取回视频…"
-                        cached != null -> "点击播放"
-                        else -> "点击加载视频"
+                        shared != null && shared.total > 0 -> "Downloading ${formatBytes(shared.received)} / ${formatBytes(shared.total)}"
+                        shared != null -> "Downloading video…"
+                        cached != null -> "Tap to play"
+                        else -> "Tap to load video"
                     }
                     Text(label, color = if (failed == null) Muted else Danger, style = MaterialTheme.typography.labelSmall)
                 }
@@ -7241,9 +7241,9 @@ private fun InlineComputerVideo(source: ComputerFileSource, path: String, alt: S
         try { value = source.vm.loadPlayableComputerVideo(path, source.threadId, { preparing = it }) { got, total -> preparing = null; progress = got to total } }
         catch (error: kotlinx.coroutines.CancellationException) {
             if (kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive != true) throw error
-            source.vm.forgetInlineVideo(path, source.threadId); failed = "已取消取回，点击重试"; expanded = false
+            source.vm.forgetInlineVideo(path, source.threadId); failed = "Cancelled. Tap to retry."; expanded = false
         } catch (error: Exception) {
-            source.vm.forgetInlineVideo(path, source.threadId); failed = error.message ?: "视频取回失败，点击重试"; expanded = false
+            source.vm.forgetInlineVideo(path, source.threadId); failed = error.message ?: "Download failed. Tap to retry."; expanded = false
         }
     }
     val loaded = file
@@ -7253,9 +7253,9 @@ private fun InlineComputerVideo(source: ComputerFileSource, path: String, alt: S
             Spacer(Modifier.width(8.dp))
             val (got, total) = shared?.let { it.received to it.total } ?: progress
             Text(when {
-                preparing != null -> "电脑正在压缩省流量版本 ${((preparing ?: 0f) * 100).toInt()}%"
-                total > 0 -> "正在取回 ${formatBytes(got)} / ${formatBytes(total)}"
-                else -> "正在加载视频…"
+                preparing != null -> "Preparing smaller video on PC · ${((preparing ?: 0f) * 100).toInt()}%"
+                total > 0 -> "Downloading ${formatBytes(got)} / ${formatBytes(total)}"
+                else -> "Loading video…"
             }, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
     } else {
@@ -7284,7 +7284,7 @@ private fun SentFilesBlock(item: HistoryItem) {
                     else -> SentFileRow(file, source)
                 }
             }
-            if (item.status == "failed") Text("电脑端没有发出这些文件", color = Danger, style = MaterialTheme.typography.labelSmall)
+            if (item.status == "failed") Text("PC did not send these files.", color = Danger, style = MaterialTheme.typography.labelSmall)
         }
         if (ChatLayout) Spacer(Modifier.width(48.dp))
     }
@@ -7335,9 +7335,9 @@ private fun SentVideoCard(source: ComputerFileSource, file: SentFile) {
         try { loaded = source.vm.loadPlayableComputerVideo(file.path, source.threadId, { preparing = it }) { got, total -> preparing = null; progress = got to total } }
         catch (error: kotlinx.coroutines.CancellationException) {
             if (kotlinx.coroutines.currentCoroutineContext()[Job]?.isActive != true) throw error
-            source.vm.forgetInlineVideo(file.path, source.threadId); failed = "已取消取回"; requested = false
+            source.vm.forgetInlineVideo(file.path, source.threadId); failed = "Download cancelled"; requested = false
         } catch (error: Exception) {
-            source.vm.forgetInlineVideo(file.path, source.threadId); failed = error.message ?: "视频取回失败"; requested = false
+            source.vm.forgetInlineVideo(file.path, source.threadId); failed = error.message ?: "Video download failed"; requested = false
         }
     }
     val shape = RoundedCornerShape(if (ChatLayout) 4.dp else 12.dp)
@@ -7354,16 +7354,16 @@ private fun SentVideoCard(source: ComputerFileSource, file: SentFile) {
                     else CircularProgressIndicator(Modifier.size(44.dp), color = Color.White, strokeWidth = 3.dp)
                     Spacer(Modifier.height(8.dp))
                     Text(when {
-                        preparing != null -> "电脑正在压缩省流量版本 ${((preparing ?: 0f) * 100).toInt()}%"
-                        total > 0 -> "正在取回 ${formatBytes(got)} / ${formatBytes(total)}"
-                        else -> "正在取回视频…"
+                        preparing != null -> "Preparing smaller video on PC · ${((preparing ?: 0f) * 100).toInt()}%"
+                        total > 0 -> "Downloading ${formatBytes(got)} / ${formatBytes(total)}"
+                        else -> "Downloading video…"
                     }, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                 } else {
                     Box(Modifier.size(56.dp).background(Color.White.copy(alpha = 0.18f), CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.85f), CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.PlayArrow, "加载并播放", Modifier.size(34.dp), tint = Color.White)
+                        Icon(Icons.Default.PlayArrow, "Load and play", Modifier.size(34.dp), tint = Color.White)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(failed ?: if (cached != null) "点击播放" else if (file.size >= 20L * 1024 * 1024) "点击播放（省流量版）" else "点击加载播放", color = if (failed != null) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
+                    Text(failed ?: if (cached != null) "Tap to play" else if (file.size >= 20L * 1024 * 1024) "Play smaller video" else "Tap to load and play", color = if (failed != null) Color(0xFFFF8A80) else Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -7396,8 +7396,8 @@ private fun InlineVideo(source: ComputerFileSource, file: java.io.File, path: St
         )
         // The small copy plays here; the full render is one tap away.
         if (isComputerVideoPreview(file.name)) Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("省流量版 720p · ${formatBytes(file.length())}", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text("看原片", Modifier.clip(RoundedCornerShape(6.dp)).clickable { source.vm.askComputerFile(path, source.threadId) }.padding(horizontal = 8.dp, vertical = 4.dp),
+            Text("Data saver · 720p · ${formatBytes(file.length())}", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelSmall)
+            Text("Original", Modifier.clip(RoundedCornerShape(6.dp)).clickable { source.vm.askComputerFile(path, source.threadId) }.padding(horizontal = 8.dp, vertical = 4.dp),
                 color = Accent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
         }
     }
@@ -7440,16 +7440,16 @@ private fun KhLinkCodeBlock(code: String, style: androidx.compose.ui.text.TextSt
     ) {
         Text(code, Modifier.fillMaxWidth().padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = if (shellRunner != null) 68.dp else 36.dp), style = style, color = ink, softWrap = true)
         if (shellRunner != null) Icon(
-            Icons.Default.PlayArrow, "在电脑上运行",
+            Icons.Default.PlayArrow, "Run on PC",
             Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 32.dp).size(30.dp).clip(CircleShape).clickable { shellDialog = true }.padding(5.dp),
             tint = readerStyle?.muted ?: Accent,
         )
         Icon(
-            Icons.Default.ContentCopy, "复制代码",
+            Icons.Default.ContentCopy, "Copy code",
             Modifier.align(Alignment.TopEnd).padding(2.dp).size(30.dp).clip(CircleShape).clickable {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@clickable
-                clipboard.setPrimaryClip(ClipData.newPlainText("khLink 代码", code))
-                Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+                clipboard.setPrimaryClip(ClipData.newPlainText("khLink code", code))
+                Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
             }.padding(7.dp),
             tint = readerStyle?.muted ?: Muted,
         )
@@ -7470,7 +7470,7 @@ private fun ActivityRow(
     var expanded by rememberSaveable("activity-detail-v2:${item.id}") { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-            Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "收起详情" else "展开详情", Modifier.size(16.dp), tint = Muted)
+            Icon(if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, if (expanded) "Hide details" else "Show details", Modifier.size(16.dp), tint = Muted)
             Spacer(Modifier.width(4.dp))
             Icon(itemIcon(item), null, Modifier.padding(top = 1.dp).size(15.dp), tint = itemAccent(item))
             Spacer(Modifier.width(8.dp))
@@ -7512,7 +7512,7 @@ private fun ActivityRow(
                     }
                     entry.outputs.forEach { output ->
                         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Divider.copy(alpha = 0.6f))
-                        Text("执行结果", fontWeight = FontWeight.SemiBold, color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text("Output", fontWeight = FontWeight.SemiBold, color = Muted, style = MaterialTheme.typography.labelSmall)
                         Spacer(Modifier.height(4.dp))
                         SelectionContainer {
                             Surface(
@@ -7521,7 +7521,7 @@ private fun ActivityRow(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(
-                                    output.text.ifBlank { "（无可见输出）" },
+                                    output.text.ifBlank { "(No visible output)" },
                                     Modifier.padding(8.dp),
                                     fontFamily = FontFamily.Monospace,
                                     style = MaterialTheme.typography.bodySmall,
@@ -7537,7 +7537,7 @@ private fun ActivityRow(
                         HistoryImageStrip(item.generatedImages, onImageClick)
                     }
                     if (showGeneratedImages && item.generatedImageRefs.isNotEmpty()) ImageRefsCard(item.id + ":generated", item.generatedImageRefs, true, onImageClick)
-                    if (item.truncated) Text("内容较长，已保留摘要与首尾片段", color = Warm, style = MaterialTheme.typography.labelSmall)
+                    if (item.truncated) Text("Showing a summary and the first and last sections.", color = Warm, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -7549,7 +7549,7 @@ private fun HistoryImagePreviewDialog(image: HistoryImage, close: () -> Unit) {
     val bitmap by produceState<ImageBitmap?>(initialValue = null, image.data) {
         value = withContext(Dispatchers.Default) { decodeDataUri(image.data, 4096) }
     }
-    PictureViewer(bitmap, "电脑端图像", "关闭图像", close)
+    PictureViewer(bitmap, "Image from PC", "Close image", close)
 }
 
 private fun isActivityItem(item: HistoryItem) = item.type in setOf("commandExecution", "fileChange", "mcpToolCall", "webSearch", "imageView", "imageGeneration", "collabAgentToolCall", "error", "turnError")
@@ -7560,7 +7560,7 @@ private fun CompactionNotice(item: HistoryItem) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = Divider.copy(alpha = 0.7f))
         Icon(Icons.Default.Compress, null, Modifier.padding(horizontal = 6.dp).size(14.dp), tint = Muted)
-        Text(item.text.ifBlank { "上下文已自动压缩" } + (if (item.durationMs > 0) " · 用时 ${formatTurnDuration(item.durationMs)}" else ""),
+        Text(item.text.ifBlank { "Context compacted" } + (if (item.durationMs > 0) " · Took ${formatTurnDuration(item.durationMs)}" else ""),
             color = Muted, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.width(6.dp))
         HorizontalDivider(Modifier.weight(1f), color = Divider.copy(alpha = 0.7f))
@@ -7572,7 +7572,7 @@ private fun CompactionNotice(item: HistoryItem) {
 private fun ModelRerouteNotice(item: HistoryItem) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.SwapHoriz, null, Modifier.padding(end = 6.dp).size(14.dp), tint = Danger)
-        Text(item.text.ifBlank { "本轮由其他模型回答" }, color = Danger, style = MaterialTheme.typography.labelSmall)
+        Text(item.text.ifBlank { "Another model answered this turn." }, color = Danger, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -7582,7 +7582,7 @@ private fun LiveCompactionNotice() {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = Divider.copy(alpha = 0.7f))
         CircularProgressIndicator(Modifier.padding(horizontal = 6.dp).size(12.dp), strokeWidth = 1.5.dp, color = Muted)
-        Text("正在压缩上下文…", color = Muted, style = MaterialTheme.typography.labelSmall)
+        Text("Compacting context…", color = Muted, style = MaterialTheme.typography.labelSmall)
         Spacer(Modifier.width(6.dp))
         HorizontalDivider(Modifier.weight(1f), color = Divider.copy(alpha = 0.7f))
     }
@@ -7630,7 +7630,7 @@ private fun ClaudeNextStepCard(
                     claudeNextStepHint(step, hasDraft, accountSwitching),
                     color = Muted, style = MaterialTheme.typography.labelMedium,
                 )
-                else if (item.status == "failed") Text("卡片未显示成功，可在输入框继续对话。", color = Muted, style = MaterialTheme.typography.labelMedium)
+                else if (item.status == "failed") Text("Could not display this card. Continue in the message field.", color = Muted, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -7646,13 +7646,13 @@ private fun ClaudeTaskListCard(item: HistoryItem, list: ClaudeTaskList, running:
     var expanded by rememberSaveable(item.id, running) { mutableStateOf(running) }
     val progress by animateFloatAsState(list.done.toFloat() / list.steps.size, KhMotion.element(), label = "task-progress")
     val headerSummary = when {
-        expanded && running && list.currentNumber != null -> "正在执行第 ${list.currentNumber} 步"
-        expanded && !running && list.hasFailed -> "有步骤失败"
-        expanded && list.finished -> "全部完成"
+        expanded && running && list.currentNumber != null -> "Running step ${list.currentNumber}"
+        expanded && !running && list.hasFailed -> "Some steps failed"
+        expanded && list.finished -> "All done"
         expanded -> ""
-        list.current != null && list.currentNumber != null -> "第${list.currentNumber}步 · ${list.current!!.content}"
-        list.hasFailed -> "有步骤失败"
-        list.finished -> "全部完成"
+        list.current != null && list.currentNumber != null -> "Step ${list.currentNumber} · ${list.current!!.content}"
+        list.hasFailed -> "Some steps failed"
+        list.finished -> "All done"
         else -> ""
     }
     val headerSummaryColor = when {
@@ -7683,7 +7683,7 @@ private fun ClaudeTaskListCard(item: HistoryItem, list: ClaudeTaskList, running:
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("任务清单", color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
+                Text("Checklist", color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.width(6.dp))
                 Text("${list.done}/${list.steps.size}", color = Muted, style = MaterialTheme.typography.labelMedium)
                 Spacer(Modifier.width(10.dp))
@@ -7691,7 +7691,7 @@ private fun ClaudeTaskListCard(item: HistoryItem, list: ClaudeTaskList, running:
                     headerSummary,
                     Modifier.weight(1f), color = headerSummaryColor, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium,
                 )
-                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) "收起任务清单" else "展开任务清单", Modifier.size(18.dp), tint = Muted)
+                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) "Hide checklist" else "Show checklist", Modifier.size(18.dp), tint = Muted)
             }
             AnimatedVisibility(expanded, enter = expandVertically(KhMotion.element()) + fadeIn(), exit = shrinkVertically(KhMotion.element()) + fadeOut()) {
                 Column(Modifier.padding(top = 10.dp, start = 1.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -7734,7 +7734,7 @@ private fun ClaudeTaskStepRow(step: ClaudeTaskStep, running: Boolean) {
         if (step.status == "in_progress") {
             Spacer(Modifier.width(6.dp))
             Text(
-                if (running) "进行中" else "当前",
+                if (running) "In progress" else "Current",
                 color = Warm,
                 fontWeight = FontWeight.Medium,
                 style = MaterialTheme.typography.labelSmall,
@@ -7759,9 +7759,9 @@ private fun CodexQuestionCard(questions: List<CodexQuestion>, answers: Map<Strin
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.HelpOutline, null, Modifier.size(18.dp), tint = Accent)
                 Spacer(Modifier.width(6.dp))
-                Text("Codex 在问你", fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.labelLarge)
+                Text("Codex has a question", fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.weight(1f))
-                Text("不影响任务继续执行", color = Muted, style = MaterialTheme.typography.labelSmall)
+                Text("Work can continue", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
             CodexQuestionGroups(questions, answers, pending, drafts, skipped, skipping, skip, answer, draft, submit, clearFailed, write)
         }
@@ -7777,8 +7777,8 @@ private fun CodexQuestionGroups(questions: List<CodexQuestion>, answers: Map<Str
         val blocked = group.any { it.id in answers || it.id in pending || it.id in skipped || it.id in skipping }
         group.forEach { question ->
             val progress = when {
-                question.id in skipped -> "已跳过"
-                question.id in skipping -> "正在提交…"
+                question.id in skipped -> "Skipped"
+                question.id in skipping -> "Submitting…"
                 else -> pending[question.id]?.label
             }
             CodexQuestionBody(question, answers[question.id], progress, skip?.takeUnless { blocked }?.let { { it(question, grouped) } }, if (grouped) drafts[question.id] else null, grouped, { write(question, grouped) }) {
@@ -7787,13 +7787,13 @@ private fun CodexQuestionGroups(questions: List<CodexQuestion>, answers: Map<Str
         }
         val waiting = group.mapNotNull { pending[it.id] }
         if (group.none { it.id in answers } && waiting.isNotEmpty() && waiting.all { it.failedIds.isNotEmpty() }) {
-            TextButton({ waiting.flatMap { it.failedIds }.distinct().forEach(clearFailed) }) { Text("重新选择") }
+            TextButton({ waiting.flatMap { it.failedIds }.distinct().forEach(clearFailed) }) { Text("Change answer") }
         }
         if (grouped && !blocked) {
             val count = group.count { it.id in drafts }
-            Text("已处理 $count / ${group.size}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text("$count / ${group.size} reviewed", color = Muted, style = MaterialTheme.typography.bodySmall)
             Button(onClick = { submit(group) }, enabled = count == group.size, modifier = Modifier.fillMaxWidth()) {
-                Text("提交全部回答")
+                Text("Submit all answers")
             }
         }
     }
@@ -7808,12 +7808,12 @@ private fun CodexQuestionBody(question: CodexQuestion, answered: String?, pendin
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.CheckCircle, null, Modifier.size(16.dp), tint = Accent)
                 Spacer(Modifier.width(6.dp))
-                Text("已回答：$answered", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Answered · $answered", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         } else if (pending != null) {
             Text(pending, color = Muted, style = MaterialTheme.typography.bodySmall)
         } else {
-            if (draftMode && selected != null) Text(if (selected.isEmpty()) "提交时跳过" else "已选择：$selected", color = Accent, style = MaterialTheme.typography.bodySmall)
+            if (draftMode && selected != null) Text(if (selected.isEmpty()) "Skip on submission" else "Selected · $selected", color = Accent, style = MaterialTheme.typography.bodySmall)
             question.options.forEach { option ->
                 OutlinedButton({ answer(option) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, if (selected == option) Accent else Divider)) {
@@ -7821,8 +7821,8 @@ private fun CodexQuestionBody(question: CodexQuestion, answered: String?, pendin
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(write) { Text(if (question.options.isEmpty()) "回答" else "其他回答…") }
-                if (skip != null) TextButton(skip) { Text("跳过", color = Muted) }
+                TextButton(write) { Text(if (question.options.isEmpty()) "Answer" else "Other answer…") }
+                if (skip != null) TextButton(skip) { Text("Skip", color = Muted) }
             }
         }
     }
@@ -7841,7 +7841,7 @@ private fun CustomCodexAnswer(question: CodexQuestion, selected: String?, draftM
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = {
             Box(Modifier.fillMaxWidth().draggable(drag, Orientation.Vertical)
-                .semantics { contentDescription = "上下拖动回复框" }, contentAlignment = Alignment.Center) {
+                .semantics { contentDescription = "Drag the reply panel up or down" }, contentAlignment = Alignment.Center) {
                 BottomSheetDefaults.DragHandle()
             }
         },
@@ -7849,13 +7849,13 @@ private fun CustomCodexAnswer(question: CodexQuestion, selected: String?, draftM
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).padding(bottom = with(density) { liftPx.toDp() })) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("回答 Codex", style = MaterialTheme.typography.titleLarge)
+                Text("Reply to Codex", style = MaterialTheme.typography.titleLarge)
                 Text(question.question, color = Muted, style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("你的回答") }, minLines = 2, maxLines = 5)
+                OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("Your answer") }, minLines = 2, maxLines = 5)
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(dismiss) { Text("取消") }
-                Button({ answer(text.trim()) }, enabled = text.isNotBlank()) { Text(if (draftMode) "确定" else "发送") }
+                TextButton(dismiss) { Text("Cancel") }
+                Button({ answer(text.trim()) }, enabled = text.isNotBlank()) { Text(if (draftMode) "OK" else "Send") }
             }
         }
     }
@@ -7866,7 +7866,7 @@ private fun CustomCodexAnswer(question: CodexQuestion, selected: String?, draftM
 private val LocalAgentBackend = androidx.compose.runtime.staticCompositionLocalOf { "codex" }
 private val LocalAgentName = androidx.compose.runtime.staticCompositionLocalOf { "Codex" }
 
-private const val BACKGROUND_FETCH_HINT = "取完会自动打开。不想等可以点「后台取回」，屏幕边上的小圆圈会显示进度，变成绿色对勾后点它就能打开。"
+private const val BACKGROUND_FETCH_HINT = "The file opens when ready. For background transfers, tap the progress bubble once it shows a green tick."
 
 /** Links in the conversation on screen that point at computer files, relative to its folder. */
 private class ComputerFileSource(val threadId: String?, val cwd: String, val vm: BridgeViewModel)
@@ -7889,7 +7889,7 @@ internal fun ComputerFileDialog(vm: BridgeViewModel) {
         onDismissRequest = { if (loading) vm.minimizeComputerFileToBackground() else vm.dismissComputerFile() },
         // A stray tap outside must not throw away a long download (a video).
         properties = DialogProperties(dismissOnClickOutside = !loading),
-        title = { Text(if (load.error != null) "没能打开" else if (load.confirmed) "正在从电脑取回" else if (load.legacyFile != null) "找到以前取回的文件" else "打开电脑上的文件？") },
+        title = { Text(if (load.error != null) "Could not open" else if (load.confirmed) "Downloading from PC" else if (load.legacyFile != null) "Found a previous copy" else "Open file from PC?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(name, fontWeight = FontWeight.SemiBold)
@@ -7898,34 +7898,34 @@ internal fun ComputerFileDialog(vm: BridgeViewModel) {
                     load.error != null -> Text(load.error, color = Danger, style = MaterialTheme.typography.bodySmall)
                     load.confirmed && load.preparing != null -> {
                         LinearProgressIndicator({ load.preparing.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                        Text("电脑正在压缩省流量版本 ${(load.preparing * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text("Preparing smaller video on PC · ${(load.preparing * 100).toInt()}%", color = Muted, style = MaterialTheme.typography.labelSmall)
                         Text(BACKGROUND_FETCH_HINT, color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
                     load.confirmed -> {
                         if (load.total > 0) LinearProgressIndicator({ (load.received.toFloat() / load.total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
                         else LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text(if (load.total > 0) "${imageSizeLabel(load.received)} / ${imageSizeLabel(load.total)}" + (if (load.bytesPerSecond > 0) " · ${imageSizeLabel(load.bytesPerSecond)}/s" else "") else "连接中…", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(if (load.total > 0) "${imageSizeLabel(load.received)} / ${imageSizeLabel(load.total)}" + (if (load.bytesPerSecond > 0) " · ${imageSizeLabel(load.bytesPerSecond)}/s" else "") else "Connecting…", color = Muted, style = MaterialTheme.typography.labelSmall)
                         Text(BACKGROUND_FETCH_HINT, color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
-                    load.legacyFile != null -> Text("旧版本没有记录文件来自哪台电脑。确认是当前电脑的文件后，可以直接打开本机副本；以后会自动打开。", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    video -> Text("省流量播放：电脑先压成 720p 小视频再传过来，通常只有原片的几分之一。要看原画质，选「下载并打开」：原片取回手机后在 khLink 里打开，也可以再保存到手机或用其他应用打开。", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    else -> Text("文件会从电脑取回到手机，在 khLink 里打开；也可以保存到手机或用其他应用打开。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    load.legacyFile != null -> Text("This older download has no source PC recorded. Check it came from this PC before opening the local copy. Next time it will open automatically.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    video -> Text("Data saver sends a smaller 720p video. Choose Download and open to get the original, save it or open it in another app.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    else -> Text("The file will download and open in khLink. You can save it on your phone or open it in another app.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
         confirmButton = {
-            if (load.legacyFile != null && !load.confirmed && load.error == null) TextButton({ vm.openLegacyComputerFile(load) }) { Text("打开本机副本") }
-            else if (asking && video) TextButton({ vm.openComputerVideoPreview(load.path, load.threadId) }) { Text("省流量播放") }
-            else if (load.error != null && load.preview) TextButton({ vm.openComputerVideoPreview(load.path, load.threadId) }) { Text("重试") }
-            else if (!load.confirmed || load.error != null) TextButton({ vm.openComputerFile(load.path, load.threadId, load.force) }) { Text(if (load.error != null) "重试" else "下载并打开") }
+            if (load.legacyFile != null && !load.confirmed && load.error == null) TextButton({ vm.openLegacyComputerFile(load) }) { Text("Open local copy") }
+            else if (asking && video) TextButton({ vm.openComputerVideoPreview(load.path, load.threadId) }) { Text("Play in 720p") }
+            else if (load.error != null && load.preview) TextButton({ vm.openComputerVideoPreview(load.path, load.threadId) }) { Text("Retry") }
+            else if (!load.confirmed || load.error != null) TextButton({ vm.openComputerFile(load.path, load.threadId, load.force) }) { Text(if (load.error != null) "Retry" else "Download and open") }
         },
         dismissButton = { Row {
-            if (load.legacyFile != null && !load.confirmed && load.error == null) TextButton({ vm.openComputerFile(load.path, load.threadId, force = true) }) { Text("重新取回") }
-            if (asking && video) TextButton({ vm.openComputerFile(load.path, load.threadId, load.force) }) { Text("下载并打开") }
+            if (load.legacyFile != null && !load.confirmed && load.error == null) TextButton({ vm.openComputerFile(load.path, load.threadId, force = true) }) { Text("Download again") }
+            if (asking && video) TextButton({ vm.openComputerFile(load.path, load.threadId, load.force) }) { Text("Download and open") }
             if (loading) {
-                TextButton(vm::minimizeComputerFileToBackground) { Text("后台取回") }
-                TextButton(vm::cancelComputerFile) { Text(if (load.preview) "取消" else "取消取回") }
-            } else TextButton(vm::dismissComputerFile) { Text("关闭") }
+                TextButton(vm::minimizeComputerFileToBackground) { Text("In background") }
+                TextButton(vm::cancelComputerFile) { Text(if (load.preview) "Cancel" else "Cancel download") }
+            } else TextButton(vm::dismissComputerFile) { Text("Close") }
         } },
     )
 }
@@ -7970,7 +7970,7 @@ private fun ImageRefsCard(key: String, refs: List<HistoryImageRef>, autoLoad: Bo
             scope.launch {
                 runCatching { target.vm.loadClaudeImage(target.threadId, ref) }
                     .onSuccess { loaded[ref.ref] = it }
-                    .onFailure { error = it.message ?: "图片加载失败" }
+                    .onFailure { error = it.message ?: "Could not load image" }
                 loading.remove(ref.ref)
             }
         }
@@ -7987,8 +7987,8 @@ private fun ImageRefsCard(key: String, refs: List<HistoryImageRef>, autoLoad: Bo
             loaded[ref.ref]?.let { ChatPictureTile(it, index, height, ref.ref, onImageClick) } ?: PicturePlaceholder(ref.ref, height)
         }
         if (waiting.isNotEmpty() && source != null) Text(
-            (error ?: "${waiting.size} 张图片" + imageSizeLabel(waiting.sumOf { it.bytes }).takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()) +
-                if (error != null) "，点按重试" else " · 点按显示",
+            (error ?: "Images · ${waiting.size}" + imageSizeLabel(waiting.sumOf { it.bytes }).takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()) +
+                if (error != null) ". Tap to retry" else " · Tap to show",
             Modifier.clip(RoundedCornerShape(6.dp)).clickable { load(waiting) }.padding(vertical = 8.dp),
             color = if (error != null) Muted else Accent, style = MaterialTheme.typography.labelMedium,
         )
@@ -7996,21 +7996,21 @@ private fun ImageRefsCard(key: String, refs: List<HistoryImageRef>, autoLoad: Bo
 }
 
 private fun itemLabel(item: HistoryItem, agent: String = "Codex") = when (item.type) {
-    "userMessage" -> "你"
+    "userMessage" -> "You"
     "agentMessage" -> agent
-    "plan" -> "计划"
-    "reasoning" -> "思考过程"
-    "commandExecution" -> "命令执行"
-    "fileChange" -> "文件变更"
-    "mcpToolCall" -> "MCP 工具"
-    "webSearch" -> "网页搜索"
-    "imageView" -> "查看图片"
-    "imageGeneration" -> "生成图片"
-    "collabAgentToolCall" -> "协作任务"
-    "contextCompaction" -> "上下文整理"
-    "error", "turnError" -> "运行错误"
+    "plan" -> "Plan"
+    "reasoning" -> "Reasoning"
+    "commandExecution" -> "Command"
+    "fileChange" -> "File changes"
+    "mcpToolCall" -> "MCP tool"
+    "webSearch" -> "Web search"
+    "imageView" -> "View image"
+    "imageGeneration" -> "Generate image"
+    "collabAgentToolCall" -> "Subtask"
+    "contextCompaction" -> "Compact context"
+    "error", "turnError" -> "Task error"
     // A Claude Code workflow: many sub-agents in phases, progress kept updated.
-    "workflow" -> "Workflow 进度"
+    "workflow" -> "Workflow progress"
     else -> item.type.ifBlank { agent }
 }
 
@@ -8040,11 +8040,11 @@ private fun itemAccent(item: HistoryItem) = when (item.type) {
 private fun itemPreview(item: HistoryItem): String {
     val raw = item.text.lineSequence().map { it.trim() }.firstOrNull { it.isNotBlank() }.orEmpty()
     return when {
-        raw.isBlank() || raw == "[]" || raw == "{}" -> "暂无可见摘要"
+        raw.isBlank() || raw == "[]" || raw == "{}" -> "No summary available"
         raw.startsWith("{") || raw.startsWith("[") -> when (item.type) {
-            "fileChange" -> "文件变更详情"
-            "commandExecution" -> "命令与执行结果"
-            else -> "结构化执行详情"
+            "fileChange" -> "File change details"
+            "commandExecution" -> "Command and output"
+            else -> "Execution details"
         }
         else -> raw.removePrefix("$ ").removePrefix("> ")
     }
@@ -8053,31 +8053,31 @@ private fun itemPreview(item: HistoryItem): String {
 private fun activityDetailText(item: HistoryItem): String {
     val value = item.text.trim()
     return if ((item.type == "reasoning" || item.type == "plan") && value in setOf("[]", "{}")) {
-        "（无可见内容）"
+        "(Nothing to display)"
     } else {
-        item.text.ifBlank { "（无可见内容）" }
+        item.text.ifBlank { "(Nothing to display)" }
     }
 }
 
 private fun activityGroupTitle(entries: List<ActivityEntry>): String = when {
-    entries.any { it.primary.type == "error" || it.primary.type == "turnError" } -> "运行错误"
-    entries.any { it.primary.type == "reasoning" || it.primary.type == "plan" } -> "思考与操作"
-    else -> "执行了 ${entries.size} 项操作"
+    entries.any { it.primary.type == "error" || it.primary.type == "turnError" } -> "Task error"
+    entries.any { it.primary.type == "reasoning" || it.primary.type == "plan" } -> "Reasoning and actions"
+    else -> "Actions · ${entries.size}"
 }
 
 private fun activityGroupSummary(entries: List<ActivityEntry>): String {
     val labels = listOf(
-        "reasoning" to "次思考",
-        "plan" to "项计划",
-        "commandExecution" to "条命令",
-        "fileChange" to "次文件变更",
-        "mcpToolCall" to "次 MCP 调用",
-        "webSearch" to "次网页搜索",
-        "imageView" to "次图片查看",
-        "imageGeneration" to "次图片生成",
-        "collabAgentToolCall" to "个协作任务",
-        "error" to "条错误",
-        "turnError" to "条错误",
+        "reasoning" to "reasoning",
+        "plan" to "plans",
+        "commandExecution" to "commands",
+        "fileChange" to "file changes",
+        "mcpToolCall" to "MCP calls",
+        "webSearch" to "searches",
+        "imageView" to "image views",
+        "imageGeneration" to "images generated",
+        "collabAgentToolCall" to "subtasks",
+        "error" to "errors",
+        "turnError" to "errors",
     )
     return labels.mapNotNull { (type, label) -> entries.count { it.primary.type == type }.takeIf { it > 0 }?.let { "$it $label" } }.joinToString(" · ")
 }
@@ -8099,16 +8099,16 @@ private fun aggregateStatus(items: List<HistoryItem>, forceRunning: Boolean = fa
 }
 
 private fun itemStatusLabel(status: String) = when {
-    status.contains("fail", true) || status.contains("error", true) -> "失败"
-    status.equals("unknown", true) -> "状态未知"
-    status.equals("sent", true) -> "已发送"
-    status.contains("sending", true) -> "发送中"
-    status.equals("waiting", true) -> "等这一轮接收"
-    status.contains("steered", true) -> "已调整方向"
-    status.contains("compact", true) -> "整理中"
-    isRunningStatus(status) -> "执行中"
-    status.contains("cancel", true) || status.contains("abort", true) || status.contains("interrupt", true) -> "已停止"
-    else -> "已完成"
+    status.contains("fail", true) || status.contains("error", true) -> "Failed"
+    status.equals("unknown", true) -> "Unknown"
+    status.equals("sent", true) -> "Sent"
+    status.contains("sending", true) -> "Sending"
+    status.equals("waiting", true) -> "Waiting for this turn"
+    status.contains("steered", true) -> "Redirected"
+    status.contains("compact", true) -> "Organising"
+    isRunningStatus(status) -> "Running"
+    status.contains("cancel", true) || status.contains("abort", true) || status.contains("interrupt", true) -> "Stopped"
+    else -> "Completed"
 }
 
 @Composable
@@ -8137,7 +8137,7 @@ private fun ApprovalDialog(
     }
     AlertDialog(
         onDismissRequest = {},
-        title = { Text(request.title.ifBlank { if (dynamic) "需要你的输入" else "需要你的确认" }) },
+        title = { Text(request.title.ifBlank { if (dynamic) "Input needed" else "Confirmation needed" }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (request.detail.isNotBlank()) {
@@ -8148,10 +8148,10 @@ private fun ApprovalDialog(
                     }
                 }
                 if (!dynamic && request.allowSession) TextButton(acceptForSession, Modifier.fillMaxWidth(), enabled = !request.submitting) {
-                    Text(request.sessionLabel.ifBlank { if (request.kind == "file") "本会话内修改文件都允许" else "本会话内同类命令都允许" })
+                    Text(request.sessionLabel.ifBlank { if (request.kind == "file") "Allow file edits for this session" else "Allow similar commands for this session" })
                 }
                 if (!dynamic && request.allowAlways) OutlinedButton(acceptAlways, Modifier.fillMaxWidth(), enabled = !request.submitting) {
-                    Text(request.alwaysLabel.ifBlank { "始终允许" })
+                    Text(request.alwaysLabel.ifBlank { "Always allow" })
                 }
                 if (dynamic) request.questions.forEach { question ->
                     val value = answers[question.id] ?: UserInputAnswer()
@@ -8183,7 +8183,7 @@ private fun ApprovalDialog(
                                 value = value.customText,
                                 onValueChange = { text -> update(question.id) { it.copy(customText = text) } },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text(if (question.options.isEmpty()) "请输入回复" else "请输入自定义内容") },
+                                label = { Text(if (question.options.isEmpty()) "Enter a reply" else "Enter custom content") },
                                 minLines = 2,
                                 enabled = !request.submitting,
                                 visualTransformation = if (question.secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
@@ -8195,14 +8195,14 @@ private fun ApprovalDialog(
         },
         dismissButton = {
             OutlinedButton(decline, enabled = !request.submitting) {
-                Text(if (dynamic && request.method == "item/tool/requestUserInput") "跳过" else request.declineLabel.ifBlank { "拒绝" })
+                Text(if (dynamic && request.method == "item/tool/requestUserInput") "Skip" else request.declineLabel.ifBlank { "Deny" })
             }
         },
         confirmButton = {
             Button(
                 { if (dynamic) answer(answers) else accept() },
                 enabled = !request.submitting && (!dynamic || request.questions.all(::valid)),
-            ) { Text(if (request.submitting) "提交中…" else if (dynamic) "提交" else request.acceptLabel.ifBlank { "允许" }) }
+            ) { Text(if (request.submitting) "Submitting…" else if (dynamic) "Submit" else request.acceptLabel.ifBlank { "Allow" }) }
         },
     )
 }
@@ -8233,20 +8233,20 @@ internal fun WorkbenchThreadSettings(vm: BridgeViewModel, threadId: String, driv
     }
     val current = settings[threadId]
     if (thread == null) {
-        AlertDialog(onDismissRequest = close, title = { Text("无法打开会话设置") },
-            text = { Text("请刷新对话列表后重试。") }, confirmButton = { TextButton(onClick = close) { Text("关闭") } })
+        AlertDialog(onDismissRequest = close, title = { Text("Cannot open chat settings") },
+            text = { Text("Refresh the chat list and try again.") }, confirmButton = { TextButton(onClick = close) { Text("Close") } })
     } else if (thread.backend != "pi" && !backendHasThreadSettings(thread.backend)) {
-        AlertDialog(onDismissRequest = close, title = { Text("暂不支持会话设置") },
-            text = { Text("当前智能体暂不提供单独的会话设置。") }, confirmButton = { TextButton(onClick = close) { Text("关闭") } })
+        AlertDialog(onDismissRequest = close, title = { Text("No chat settings") },
+            text = { Text("This agent does not offer settings for individual chats.") }, confirmButton = { TextButton(onClick = close) { Text("Close") } })
     } else if (thread.backend != "pi" && current == null) {
         if (loadTimedOut) {
-            AlertDialog(onDismissRequest = close, title = { Text("读取会话设置超时") },
-                text = { Text("电脑端暂未返回该会话的设置，请确认连接在线后重试。") },
-                confirmButton = { TextButton(onClick = { retryTick++ }) { Text("重试") } },
-                dismissButton = { TextButton(onClick = close) { Text("关闭") } })
+            AlertDialog(onDismissRequest = close, title = { Text("Timed out loading settings") },
+                text = { Text("Check the PC connection and try again.") },
+                confirmButton = { TextButton(onClick = { retryTick++ }) { Text("Retry") } },
+                dismissButton = { TextButton(onClick = close) { Text("Close") } })
         } else {
-            AlertDialog(onDismissRequest = close, title = { Text("正在读取会话设置") },
-                confirmButton = { TextButton(onClick = close) { Text("取消") } })
+            AlertDialog(onDismissRequest = close, title = { Text("Loading chat settings") },
+                confirmButton = { TextButton(onClick = close) { Text("Cancel") } })
         }
     } else if (thread.backend == "claude") {
         ClaudeSettingsDialog(current!!, claudeModels, thread.desktopLive, close) { model, effort, permission ->
@@ -8257,13 +8257,13 @@ internal fun WorkbenchThreadSettings(vm: BridgeViewModel, threadId: String, driv
             vm.dshSettings(thread.id, model, effort, permission); close()
         }
     } else if (thread.backend == "hermes") {
-        DshSettingsDialog(current!!, hermesCatalog, close, title = "Hermes 模型与专家会诊", loading = "正在读取 Hermes 模型…") { model, effort, _ ->
+        DshSettingsDialog(current!!, hermesCatalog, close, title = "Hermes models and expert panel", loading = "Loading Hermes models…") { model, effort, _ ->
             vm.dshSettings(thread.id, model, effort); close()
         }
     } else if (thread.backend == "antigravity") {
-        DshSettingsDialog(current!!, antigravityCatalog, close, title = "反重力模型与权限",
-            loading = "正在读取电脑上反重力的设置…", riskyPermission = "Turbo",
-            note = "在电脑上的反重力里切换，下一条消息起生效；权限只改这个对话。") { model, effort, permission ->
+        DshSettingsDialog(current!!, antigravityCatalog, close, title = "Antigravity model and permissions",
+            loading = "Reading Antigravity settings on PC…", riskyPermission = "Turbo",
+            note = "Changes take effect in Antigravity on your PC from the next message. Permissions apply only to this chat.") { model, effort, permission ->
             vm.dshSettings(thread.id, model, effort, permission); close()
         }
     } else if (thread.backend == "pi") {
@@ -8280,10 +8280,10 @@ internal fun WorkbenchThreadSettings(vm: BridgeViewModel, threadId: String, driv
 private fun ModelRouteSection(vm: BridgeViewModel, threadId: String, model: String?, effort: String?) {
     val route by vm.modelRoute.collectAsState()
     LaunchedEffect(threadId) { vm.readModelRoute(threadId) }
-    SheetSection("实际模型") {
+    SheetSection("Active model") {
         val last = route.last
         SheetActionRow(
-            label = if (route.running) "检测中" else "路由检测",
+            label = if (route.running) "Checking" else "Check route",
             busy = route.running,
             text = modelRouteLine(route),
             tone = if (!route.running && (route.error != null || last?.verdict == "rerouted")) SheetTone.Danger else SheetTone.Info,
@@ -8312,21 +8312,21 @@ private fun SettingsDialog(
     var permissionPicked by remember { mutableStateOf(false) }
     var collaborationMode by remember(current.desiredCollaborationMode) { mutableStateOf(current.desiredCollaborationMode) }
     SettingsSheet(
-        title = "Codex 设置",
+        title = "Codex settings",
         subtitle = taskSettingsSummary(current, caps),
         close = close,
         saveEnabled = true,
         save = { save(codexSettingsChanges(current, model, effort, tier, permissionMode, collaborationMode, permissionPicked)) },
     ) {
-        if (caps.rateLimit.isNotBlank()) SheetNote("额度：${caps.rateLimit}")
+        if (caps.rateLimit.isNotBlank()) SheetNote("Allowance · ${caps.rateLimit}")
         val availableEfforts = caps.effortsByModel[model ?: caps.codexDefaultModel()] ?: caps.efforts
         // "默认" says what it is, so the task's real model and effort are always visible.
         val defaultModel = caps.codexDefaultModel()
         val defaultEffort = caps.codexEffectiveEffort(model, null)?.let(::reasoningEffortLabel)
         // Codex model ids are short: chips that wrap keep the whole sheet in view.
-        SheetSection("模型", defaultModel?.let { "默认为 $it" }) {
+        SheetSection("Model", defaultModel?.let { "Default · $it" }) {
             SheetSegments(
-                listOf(SheetOption("", "默认")) + caps.models.map { SheetOption(it, it) },
+                listOf(SheetOption("", "Default")) + caps.models.map { SheetOption(it, it) },
                 model.orEmpty(),
             ) {
                 val selected = it.ifBlank { null }
@@ -8335,40 +8335,40 @@ private fun SettingsDialog(
                 model = selected
             }
         }
-        SheetSection("推理强度", defaultEffort?.let { "默认为$it" }) {
-            SheetSegments(listOf(SheetOption("", "默认")) + availableEfforts.map { SheetOption(it, reasoningEffortLabel(it)) }, effort.orEmpty()) { effort = it.ifBlank { null } }
+        SheetSection("Reasoning effort", defaultEffort?.let { "Default · $it" }) {
+            SheetSegments(listOf(SheetOption("", "Default")) + availableEfforts.map { SheetOption(it, reasoningEffortLabel(it)) }, effort.orEmpty()) { effort = it.ifBlank { null } }
         }
         routeCheck(model ?: defaultModel, effort ?: caps.codexEffectiveEffort(model, null))
         val speeds = caps.codexSpeedTiers(model)
-        if (speeds.isNotEmpty() || tier != null) SheetSection("速度") {
-            SheetSegments(listOf(SheetOption("", "标准")) + speeds.map { SheetOption(it, serviceTierLabel(it)) }, tier.orEmpty()) { tier = it.ifBlank { null } }
+        if (speeds.isNotEmpty() || tier != null) SheetSection("Speed") {
+            SheetSegments(listOf(SheetOption("", "Standard")) + speeds.map { SheetOption(it, serviceTierLabel(it)) }, tier.orEmpty()) { tier = it.ifBlank { null } }
         }
-        SheetSection("权限模式") {
+        SheetSection("Permissions") {
             SheetOptionList(permissionModeOptions("codex").map { SheetOption(it.id, it.label, it.detail, it.risky) }, permissionMode) { permissionMode = it; permissionPicked = true }
         }
-        if (permissionMode == "yolo") SheetNote("完全访问只对当前任务生效，异常或重启后恢复为请求批准。", SheetTone.Danger)
+        if (permissionMode == "yolo") SheetNote("Full access applies only to this task. After an error or restart, approval is required again.", SheetTone.Danger)
         val availableModes = caps.collaborationModes.toSet()
-        SheetSection("工作模式") {
-            if (availableModes.isEmpty()) SheetNote("当前 Codex 版本未提供计划模式")
+        SheetSection("Work mode") {
+            if (availableModes.isEmpty()) SheetNote("This version of Codex does not support Plan mode.")
             else SheetSegments(
-                listOf(SheetOption("default", "执行"), SheetOption("plan", "计划")).filter { it.key in availableModes },
+                listOf(SheetOption("default", "Execute"), SheetOption("plan", "Plan")).filter { it.key in availableModes },
                 collaborationMode,
             ) { collaborationMode = it }
         }
         when (current.modeSyncState) {
-            "pending" -> SheetNote("${if (current.desiredCollaborationMode == "plan") "计划" else "执行"}模式正在等待桌面确认", SheetTone.Waiting)
-            "failed" -> SheetNote(current.modeSyncReason ?: "工作模式同步失败，桌面仍保持原模式", SheetTone.Danger)
+            "pending" -> SheetNote("${if (current.desiredCollaborationMode == "plan") "Plan" else "Execute"} mode awaiting desktop confirmation", SheetTone.Waiting)
+            "failed" -> SheetNote(current.modeSyncReason ?: "Sync failed. Desktop mode is unchanged.", SheetTone.Danger)
         }
-        SheetNote("设置与桌面端同步；正在执行的这一轮不变，下一轮生效。" + (codexApprovalPolicyLabel(current.approvalPolicy)?.let { "\n桌面审批策略：$it" } ?: ""))
+        SheetNote("Settings sync to the desktop and take effect next turn." + (codexApprovalPolicyLabel(current.approvalPolicy)?.let { "\nDesktop approval policy · $it" } ?: ""))
     }
 }
 
 @Composable
 private fun AttachmentChip(item: AttachmentUpload, remove: () -> Unit, open: () -> Unit) {
     val (label, color, icon) = when (item.state) {
-        "uploaded" -> Triple("已上传", P.success, Icons.Default.CheckCircle)
-        "failed" -> Triple("上传失败", Danger, Icons.Default.Error)
-        else -> Triple("上传中", Warm, Icons.Default.Schedule)
+        "uploaded" -> Triple("Uploaded", P.success, Icons.Default.CheckCircle)
+        "failed" -> Triple("Upload failed", Danger, Icons.Default.Error)
+        else -> Triple("Uploading", Warm, Icons.Default.Schedule)
     }
     val image = isImageAttachment(item)
     Surface(
@@ -8384,7 +8384,7 @@ private fun AttachmentChip(item: AttachmentUpload, remove: () -> Unit, open: () 
             Spacer(Modifier.width(10.dp))
             Text(item.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = Ink, fontWeight = FontWeight.Medium)
             Text(label, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium)
-            IconButton(remove, Modifier.size(32.dp)) { Icon(Icons.Default.Close, "移除 ${item.name}", Modifier.size(16.dp), tint = Muted) }
+            IconButton(remove, Modifier.size(32.dp)) { Icon(Icons.Default.Close, "Remove ${item.name}", Modifier.size(16.dp), tint = Muted) }
         }
         if (item.state == "failed" && !item.error.isNullOrBlank()) {
             Text(
@@ -8422,7 +8422,7 @@ private fun AttachmentPreviewDialog(item: AttachmentUpload, close: () -> Unit) {
     val preview by produceState<ImageBitmap?>(null, item.localUri) {
         value = withContext(Dispatchers.IO) { decodePreview(context.contentResolver, item.localUri, 2560) }
     }
-    PictureViewer(preview, item.name, "关闭图片", close)
+    PictureViewer(preview, item.name, "Close image", close)
 }
 
 private fun isImageAttachment(item: AttachmentUpload): Boolean {
@@ -8460,25 +8460,25 @@ private data class PermissionModeOption(val id: String, val label: String, val d
 private fun permissionModeOptions(backend: String): List<PermissionModeOption> = when (backend) {
     "claude" -> listOf(
         // Claude desktop (Code tab) permission modes.
-        PermissionModeOption("default", "Manual", "每次改文件、跑命令前都先问你"),
-        PermissionModeOption("acceptEdits", "Accept edits", "自动接受文件修改，其他操作仍然询问"),
-        PermissionModeOption("plan", "Plan", "只调研和出方案，不改动任何东西"),
-        PermissionModeOption("auto", "Auto", "由 Claude 判断哪些操作需要你确认"),
-        PermissionModeOption("bypassPermissions", "Bypass permissions", "跳过所有确认，完全放手执行", risky = true),
+        PermissionModeOption("default", "Manual", "Ask before editing files or running commands"),
+        PermissionModeOption("acceptEdits", "Accept edits", "Accept edits automatically and ask about other actions"),
+        PermissionModeOption("plan", "Plan", "Research and plan without making changes"),
+        PermissionModeOption("auto", "Auto", "Let Claude decide which actions need confirmation"),
+        PermissionModeOption("bypassPermissions", "Bypass permissions", "Skip all confirmations and run without asking", risky = true),
     )
     "antigravity" -> listOf(
         // Antigravity per-conversation permission presets.
-        PermissionModeOption("", "使用电脑默认", "沿用反重力新建对话的默认权限"),
-        PermissionModeOption("Request Review", "逐条审批", "每条命令都要你批准"),
-        PermissionModeOption("Default", "默认", "敏感操作前先问你"),
-        PermissionModeOption("Auto", "自动", "由反重力判断命令能否直接执行"),
-        PermissionModeOption("Turbo", "全自动", "所有命令直接执行，不做限制", risky = true),
+        PermissionModeOption("", "PC default", "Use default permissions for new Antigravity chats"),
+        PermissionModeOption("Request Review", "Approve each command", "Ask before every command"),
+        PermissionModeOption("Default", "Default", "Ask before sensitive actions"),
+        PermissionModeOption("Auto", "Automatic", "Let Antigravity decide which commands can run"),
+        PermissionModeOption("Turbo", "Fully automatic", "Run every command without restriction", risky = true),
     )
     else -> listOf(
         // Codex desktop approval modes.
-        PermissionModeOption("manual", "请求批准", "每次操作前都先问你"),
-        PermissionModeOption("auto", "帮我批准", "常规操作自动批准，敏感操作仍询问"),
-        PermissionModeOption("yolo", "完全访问权限", "不再询问，完全信任 Codex", risky = true),
+        PermissionModeOption("manual", "Ask for approval", "Ask before every action"),
+        PermissionModeOption("auto", "Assisted approval", "Approve routine actions and ask about sensitive ones"),
+        PermissionModeOption("yolo", "Full access", "Trust Codex to act without asking again", risky = true),
     )
 }
 
@@ -8493,7 +8493,7 @@ private fun claudePermissionValue(value: String?): String = when (value) {
 private fun PermissionModePicker(backend: String, selected: String, choose: (String) -> Unit) {
     val options = permissionModeOptions(backend)
     val current = if (backend == "claude") claudePermissionValue(selected) else selected
-    Text("权限模式", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+    Text("Permissions", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { option ->
             val isSelected = current == option.id
@@ -8558,13 +8558,13 @@ private fun DesktopWaitingBanner(
                 Box(Modifier.size(8.dp).background(P.waitingDot, CircleShape))
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (collapsed) waitingPreview(waiting) ?: note.ifBlank { "电脑端在等你处理" } else note.ifBlank { "电脑端在等你处理" },
+                    if (collapsed) waitingPreview(waiting) ?: note.ifBlank { "Action needed on PC" } else note.ifBlank { "Action needed on PC" },
                     Modifier.weight(1f), color = WaitingInk, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
                     maxLines = if (collapsed) 1 else 2, overflow = TextOverflow.Ellipsis,
                 )
-                if (!collapsed && open != null) TextButton(open) { Text("在电脑上打开", color = WaitingInk, style = MaterialTheme.typography.labelMedium) }
+                if (!collapsed && open != null) TextButton(open) { Text("Open on PC", color = WaitingInk, style = MaterialTheme.typography.labelMedium) }
                 IconButton({ collapsed = !collapsed }, Modifier.size(36.dp)) {
-                    Icon(if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess, if (collapsed) "展开提示" else "收起提示", tint = WaitingInk)
+                    Icon(if (collapsed) Icons.Default.ExpandMore else Icons.Default.ExpandLess, if (collapsed) "Show prompt" else "Hide prompt", tint = WaitingInk)
                 }
             }
             if (!collapsed) Column(Modifier.padding(end = 4.dp).heightIn(max = bodyMaxHeight).verticalScroll(rememberScrollState())) {
@@ -8599,11 +8599,11 @@ private fun DesktopWaitingBanner(
                             }
                         } else {
                             WaitingActions(busy) {
-                                OutlinedButton({ answer("deny", null, null) }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("拒绝") }
-                                Button({ confirm = "allow" }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("允许一次") }
+                                OutlinedButton({ answer("deny", null, null) }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("Deny") }
+                                Button({ confirm = "allow" }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("Allow once") }
                             }
                             if (waiting.autoOption) TextButton({ confirm = "allow_auto" }, Modifier.align(Alignment.End), enabled = !busy) {
-                                Text("允许并切到自动模式", color = WaitingInk, style = MaterialTheme.typography.labelMedium)
+                                Text("Allow and switch to Auto", color = WaitingInk, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -8612,7 +8612,7 @@ private fun DesktopWaitingBanner(
                     fun tapSubmits() = waiting.submitOnOptionTap(backend, otherOn.values.any { it })
                     waiting.questions.forEachIndexed { index, question ->
                         Text(question.question, Modifier.padding(top = 6.dp, end = 6.dp), color = Ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                        if (question.multiSelect) Text("可多选", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        if (question.multiSelect) Text("Select all that apply", color = Muted, style = MaterialTheme.typography.labelSmall)
                         question.options.forEach { option ->
                             val selected = option.label in picked[index].orEmpty()
                             // "Choose <label>" is the desktop's filler, not a real description.
@@ -8631,23 +8631,23 @@ private fun DesktopWaitingBanner(
                             }
                         }
                         val otherSelected = otherOn[index] == true
-                        if (question.allowOther) WaitingChoice("其他", "自己写答案", otherSelected, question.multiSelect, enabled = waiting.answerable && !busy) {
+                        if (question.allowOther) WaitingChoice("Other", "Write my own answer", otherSelected, question.multiSelect, enabled = waiting.answerable && !busy) {
                             otherOn[index] = !otherSelected || !question.multiSelect
                             if (!question.multiSelect) picked[index] = emptySet()
                         }
                         if (otherSelected) OutlinedTextField(
                             otherText[index].orEmpty(), { otherText[index] = it },
                             Modifier.fillMaxWidth().padding(end = 6.dp, top = 6.dp),
-                            placeholder = { Text("写下你的回答") }, shape = RoundedCornerShape(8.dp), enabled = !busy,
+                            placeholder = { Text("Your answer") }, shape = RoundedCornerShape(8.dp), enabled = !busy,
                         )
                     }
                     if (waiting.answerable) WaitingActions(busy) {
-                        if (waiting.canSkip) TextButton({ answer("skip", null, null) }, enabled = !busy) { Text("跳过") }
+                        if (waiting.canSkip) TextButton({ answer("skip", null, null) }, enabled = !busy) { Text("Skip") }
                         if (!tapSubmits()) Button(
                             { answer(null, waiting.questions.indices.map(::answerOf), null) },
                             enabled = !busy && waiting.questions.indices.all { isCompleteAnswer(waiting.questions[it], answerOf(it)) },
                             shape = RoundedCornerShape(10.dp),
-                        ) { Text("提交回答") }
+                        ) { Text("Submit answer") }
                     }
                 }
                 "plan" -> {
@@ -8657,38 +8657,38 @@ private fun DesktopWaitingBanner(
                     if (revising) OutlinedTextField(
                         feedback, { feedback = it },
                         Modifier.fillMaxWidth().padding(end = 6.dp, top = 6.dp),
-                        placeholder = { Text("告诉 Claude 计划要怎么改") }, shape = RoundedCornerShape(8.dp), enabled = !busy, minLines = 2,
+                        placeholder = { Text("Tell Claude how to change the plan") }, shape = RoundedCornerShape(8.dp), enabled = !busy, minLines = 2,
                     )
                     if (waiting.answerable) WaitingActions(busy) {
                         if (revising) {
-                            TextButton({ revising = false }, enabled = !busy) { Text("取消") }
-                            Button({ answer("revise", null, feedback.trim()) }, enabled = !busy && feedback.isNotBlank(), shape = RoundedCornerShape(10.dp)) { Text("发送修改意见") }
+                            TextButton({ revising = false }, enabled = !busy) { Text("Cancel") }
+                            Button({ answer("revise", null, feedback.trim()) }, enabled = !busy && feedback.isNotBlank(), shape = RoundedCornerShape(10.dp)) { Text("Send feedback") }
                         } else {
-                            TextButton({ answer("reject", null, null) }, enabled = !busy) { Text("拒绝") }
-                            OutlinedButton({ revising = true }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("修改") }
-                            Button({ confirm = "accept" }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("接受") }
+                            TextButton({ answer("reject", null, null) }, enabled = !busy) { Text("Deny") }
+                            OutlinedButton({ revising = true }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("Change") }
+                            Button({ confirm = "accept" }, enabled = !busy, shape = RoundedCornerShape(10.dp)) { Text("Accept") }
                         }
                     }
                     if (waiting.answerable && !revising) TextButton({ confirm = "accept_auto" }, Modifier.align(Alignment.End), enabled = !busy) {
-                        Text("接受并切到自动模式", color = WaitingInk, style = MaterialTheme.typography.labelMedium)
+                        Text("Accept and switch to Auto", color = WaitingInk, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
             // The computer is waiting but its choices are not known here yet (a
             // card in a session the desktop is not showing): read them from it.
             if (waiting == null && readOptions != null) Row(Modifier.padding(top = 4.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("选项在电脑上，读过来就能在手机上选", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelSmall)
+                Text("Load choices from your PC to answer here.", Modifier.weight(1f), color = Muted, style = MaterialTheme.typography.labelSmall)
                 if (reading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = WaitingInk)
-                else TextButton({ reading = true; readOptions() }) { Text("读取选项", color = WaitingInk, style = MaterialTheme.typography.labelMedium) }
+                else TextButton({ reading = true; readOptions() }) { Text("Load choices", color = WaitingInk, style = MaterialTheme.typography.labelMedium) }
             }
             // Answering switches the desktop to this session for a moment.
             if (waiting?.answerable == true && open != null) Text(
-                "回答时电脑上会短暂切到这个会话，点完自动切回你原来在看的会话",
+                "Your PC will briefly switch to this chat, then return to the original view.",
                 Modifier.padding(top = 6.dp, end = 6.dp),
                 color = Muted,
                 style = MaterialTheme.typography.labelSmall,
             ) else if (waiting?.phoneCanAnswer == false) Text(
-                "这个问题在电脑上的 Codex 里，需要到电脑上回答",
+                "Answer this question in Codex on your PC.",
                 Modifier.padding(top = 6.dp, end = 6.dp),
                 color = Muted,
                 style = MaterialTheme.typography.labelSmall,
@@ -8699,12 +8699,12 @@ private fun DesktopWaitingBanner(
     if (confirm != null && waiting != null) {
         val choice = confirm!!
         val (title, body) = when {
-            choice == "allow" -> "在电脑上允许执行？" to "只允许这一次：\n${waiting.tool}\n${waiting.summary}"
-            choice == "allow_auto" -> "允许并切到自动模式？" to "允许这一次：\n${waiting.tool}\n${waiting.summary}\n\n之后这个会话切到自动模式，由自动审核决定，不再逐个问你。"
-            choice == "accept_auto" -> "接受计划并切到自动模式？" to "Claude 会按计划开始执行，之后的操作不再逐个询问你。"
-            choice == "accept" -> "接受这个计划？" to "Claude 会按计划开始执行，需要批准的操作仍会先问你。"
-            isAlwaysApprovalChoice(choice) -> "在电脑上始终允许？" to "将在电脑上点击「$choice」，之后同类请求自动允许：\n${waiting.tool}\n${waiting.summary}"
-            else -> "在电脑上确认批准？" to "将在电脑上点击「$choice」：\n${waiting.tool}\n${waiting.summary}"
+            choice == "allow" -> "Allow this action on your PC?" to "Allow once only\n${waiting.tool}\n${waiting.summary}"
+            choice == "allow_auto" -> "Allow and switch to Auto?" to "Allow this action\n${waiting.tool}\n${waiting.summary}\n\nFuture actions in this chat will use automatic review without individual prompts."
+            choice == "accept_auto" -> "Accept the plan and switch to Auto?" to "Claude will start the plan without asking about each subsequent action."
+            choice == "accept" -> "Accept this plan?" to "Claude will start the plan and still ask when approval is required."
+            isAlwaysApprovalChoice(choice) -> "Always allow on this PC?" to "Select “$choice” on the PC and automatically approve future requests of this type.\n${waiting.tool}\n${waiting.summary}"
+            else -> "Confirm approval on the PC?" to "Select “$choice” on the PC.\n${waiting.tool}\n${waiting.summary}"
         }
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -8717,14 +8717,14 @@ private fun DesktopWaitingBanner(
             confirmButton = {
                 Button({ confirm = null; answer(choice, null, null) }, shape = RoundedCornerShape(10.dp)) {
                     Text(when (choice) {
-                        "allow" -> "允许一次"
-                        "allow_auto" -> "允许并切换"
-                        "accept", "accept_auto" -> "接受"
+                        "allow" -> "Allow once"
+                        "allow_auto" -> "Allow and switch"
+                        "accept", "accept_auto" -> "Accept"
                         else -> choice
                     })
                 }
             },
-            dismissButton = { TextButton({ confirm = null }) { Text("取消") } },
+            dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } },
         )
     }
 }
@@ -8768,7 +8768,7 @@ private fun catalogue(models: List<ClaudeModel>) = models.ifEmpty { ClaudeFallba
 // "" = the desktop default (the catalogue's "default" row describes it).
 private fun claudeModelOptions(models: List<ClaudeModel>): List<SettingOption> {
     val list = catalogue(models)
-    val defaultLabel = list.firstOrNull { it.value == "default" }?.label ?: "默认"
+    val defaultLabel = list.firstOrNull { it.value == "default" }?.label ?: "Default"
     return listOf(SettingOption("", defaultLabel)) + list.filter { it.value != "default" }.map { SettingOption(it.value, it.label) }
 }
 // "claude-opus-5-5" -> "Opus 5.5" for ids the desktop stored that are not catalogue aliases.
@@ -8787,30 +8787,30 @@ private fun claudeEffortsFor(model: String, models: List<ClaudeModel>): List<Str
         ?: if (models.isEmpty()) AllClaudeEfforts else emptyList()
 }
 private fun claudeEffortOptions(model: String, models: List<ClaudeModel>): List<SettingOption> =
-    listOf(SettingOption("", "默认")) + claudeEffortsFor(model, models).map { SettingOption(it, reasoningEffortLabel(it)) }
-private fun claudeEffortLabel(value: String?): String = if (value.isNullOrBlank()) "默认" else reasoningEffortLabel(value)
+    listOf(SettingOption("", "Default")) + claudeEffortsFor(model, models).map { SettingOption(it, reasoningEffortLabel(it)) }
+private fun claudeEffortLabel(value: String?): String = if (value.isNullOrBlank()) "Default" else reasoningEffortLabel(value)
 private fun claudeSettingsSummary(settings: ThreadSettings, models: List<ClaudeModel>): String {
-    val model = settings.model?.ifBlank { null }?.let { shortModelName(claudeModelLabel(it, models)) } ?: "默认模型"
-    val effort = settings.effort?.ifBlank { null }?.let(::reasoningEffortLabel) ?: "默认强度"
+    val model = settings.model?.ifBlank { null }?.let { shortModelName(claudeModelLabel(it, models)) } ?: "Default model"
+    val effort = settings.effort?.ifBlank { null }?.let(::reasoningEffortLabel) ?: "Default effort"
     val mode = permissionModeOptions("claude").firstOrNull { it.id == claudePermissionValue(settings.permissionMode) }?.label ?: "Manual"
     return "Claude · $model · $effort · $mode"
 }
 
 internal fun homeTabLabel(id: String, tabCount: Int) = when (id) {
-    WORKBENCH_TAB -> "协作工作台"
+    WORKBENCH_TAB -> "Workbench"
     "claude" -> if (tabCount > 2) "Claude" else "Claude Code"
     "pi" -> "Pi"
-    "antigravity" -> "反重力"
+    "antigravity" -> "Antigravity"
     "dsh" -> "DSH"
     "hermes" -> "Hermes"
     else -> "Codex"
 }
 
 private fun homeAgentStateLabel(state: HomeAgentState) = when (state) {
-    HomeAgentState.Open -> "已开启"
-    HomeAgentState.Closed -> "未开启"
-    HomeAgentState.Unknown -> "检测中"
-    HomeAgentState.Offline -> "电脑离线"
+    HomeAgentState.Open -> "On"
+    HomeAgentState.Closed -> "Off"
+    HomeAgentState.Unknown -> "Checking"
+    HomeAgentState.Offline -> "PC offline"
 }
 
 @Composable
@@ -8826,11 +8826,11 @@ private fun AgentVisibilityDialog(visible: Set<String>, order: List<String>, sta
     }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("显示与排序", fontWeight = FontWeight.Bold) },
+        title = { Text("Display and order", fontWeight = FontWeight.Bold) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val defaults = DEFAULT_HOME_AGENT_ORDER.joinToString(" · ") { homeTabLabel(it, DEFAULT_HOME_AGENT_ORDER.size) }
-                Text("最多显示 $MAX_HOME_AGENTS 个。勾选后可用 ↑ ↓ 调整标签顺序；默认 $defaults。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Choose up to $MAX_HOME_AGENTS. Use ↑ ↓ to reorder tabs. Default · $defaults", color = Muted, style = MaterialTheme.typography.bodySmall)
                 (chosen + HOME_AGENT_IDS.filter { it !in chosen }).forEach { id ->
                     val checked = id in chosen
                     val canToggle = (checked && chosen.size > 1) || (!checked && chosen.size < MAX_HOME_AGENTS)
@@ -8847,7 +8847,7 @@ private fun AgentVisibilityDialog(visible: Set<String>, order: List<String>, sta
                             Column(Modifier.weight(1f)) {
                                 Text(homeTabLabel(id, 4), color = Ink, fontWeight = FontWeight.Medium)
                                 // The computer reports it is not installed: say so instead of a "checking" that never ends.
-                                Text(if (state != HomeAgentState.Open && notInstalled(id)) "未安装" else homeAgentStateLabel(state), color = if (state == HomeAgentState.Open) P.success else Muted, style = MaterialTheme.typography.labelSmall)
+                                Text(if (state != HomeAgentState.Open && notInstalled(id)) "Not installed" else homeAgentStateLabel(state), color = if (state == HomeAgentState.Open) P.success else Muted, style = MaterialTheme.typography.labelSmall)
                             }
                             if (checked) {
                                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = chosen.indexOf(id) > 0) { move(id, -1) }, contentAlignment = Alignment.Center) {
@@ -8868,18 +8868,18 @@ private fun AgentVisibilityDialog(visible: Set<String>, order: List<String>, sta
                         }
                     }
                 }
-                Text("至少保留一个 Agent。隐藏不会关闭电脑上的程序。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Keep at least one agent. Hiding an agent leaves its PC app running.", color = Muted, style = MaterialTheme.typography.bodySmall)
             }
         },
-        dismissButton = { TextButton(close) { Text("取消") } },
-        confirmButton = { Button({ save(chosen) }) { Text("保存") } },
+        dismissButton = { TextButton(close) { Text("Cancel") } },
+        confirmButton = { Button({ save(chosen) }) { Text("Save") } },
     )
 }
 
 @Composable
 private fun AgentClosedNote(id: String, hermesLocal: Boolean = false) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), color = SurfaceAlt) {
-        Text(if (id == "hermes") "这台电脑上的 Hermes 没有响应（${if (hermesLocal) "hermes 没装好或运行出错" else "WSL 未启动或 hermes-gateway 没运行"}）。可查看已同步的历史，恢复后状态会自动更新。" else "电脑上的 ${homeTabLabel(id, 2)} 未开启。可查看已同步的历史，打开后状态会自动恢复。", Modifier.padding(12.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text(if (id == "hermes") "Hermes is unavailable (${if (hermesLocal) "check the installation and logs" else "WSL or hermes-gateway is not running"}). Synced history is available. Status will refresh when it reconnects." else "${homeTabLabel(id, 2)} is off on your PC. Synced history is available and status will update when it starts.", Modifier.padding(12.dp), color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -8919,12 +8919,12 @@ private fun BackendTabs(selected: String, tabs: List<String>, states: Map<String
                         .clickable(role = Role.Tab) { if (!isSelected) { haptics.tick(); choose(id) } }
                         .semantics {
                             contentDescription = buildString {
-                                append(homeTabLabel(id, 3)); append("，$count 个会话")
-                                if (failedCount > 0) append("，$failedCount 个发送失败")
-                                if (waitingCount > 0) append("，$waitingCount 个等你处理")
-                                if (unreadCount > 0) append("，$unreadCount 个未读")
-                                if (unavailable(id)) append("，电脑上未开启")
-                                if (isSelected) append("，当前")
+                                append(homeTabLabel(id, 3)); append(", $count chats")
+                                if (failedCount > 0) append(", $failedCount failed to send")
+                                if (waitingCount > 0) append(", $waitingCount need attention")
+                                if (unreadCount > 0) append(", $unreadCount unread")
+                                if (unavailable(id)) append(", off on PC")
+                                if (isSelected) append(", current")
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -8947,7 +8947,7 @@ private fun BackendTabs(selected: String, tabs: List<String>, states: Map<String
         }
     }
         IconButton(settings, Modifier.size(40.dp)) {
-            Icon(Icons.Default.Settings, "选择显示的 Agent", Modifier.size(18.dp), tint = Muted)
+            Icon(Icons.Default.Settings, "Choose agents", Modifier.size(18.dp), tint = Muted)
         }
     }
 }
@@ -8993,7 +8993,7 @@ private fun AgentLogo(backend: String, size: androidx.compose.ui.unit.Dp, dimmed
     val (image, name) = when (backendTab(backend)) {
         "claude" -> R.drawable.agent_claude to "Claude"
         "pi" -> R.drawable.agent_pi to "Pi"
-        "antigravity" -> R.drawable.agent_antigravity to "反重力"
+        "antigravity" -> R.drawable.agent_antigravity to "Antigravity"
         "dsh" -> R.drawable.agent_dsh to "DeepSeek"
         "hermes" -> R.drawable.agent_hermes to "Hermes"
         else -> R.drawable.agent_codex to "Codex"
@@ -9017,7 +9017,7 @@ private fun SelectableChatRow(selecting: Boolean, selected: Boolean, dim: Boolea
             Box(Modifier.padding(start = 14.dp).size(24.dp).clip(CircleShape).clickable(onClick = toggle)
                 .background(if (selected) Accent else Color.Transparent, CircleShape)
                 .border(1.5.dp, if (selected) Accent else Muted.copy(alpha = 0.6f), CircleShape)
-                .semantics { contentDescription = if (selected) "已选" else "未选" },
+                .semantics { contentDescription = if (selected) "Selected" else "Not selected" },
                 contentAlignment = Alignment.Center) {
                 if (selected) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = Color.White)
             }
@@ -9033,8 +9033,8 @@ private fun ChatSelectionBar(count: Int, action: String, cancel: () -> Unit, act
     Column(Modifier.fillMaxWidth().background(P.surfaceAlt).navigationBarsPadding()) {
         HorizontalDivider(color = Divider)
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(cancel) { Text("取消", color = Ink) }
-            Text("已选 $count 个", Modifier.weight(1f), textAlign = TextAlign.Center, color = Muted, fontSize = 14.sp)
+            TextButton(cancel) { Text("Cancel", color = Ink) }
+            Text("$count selected", Modifier.weight(1f), textAlign = TextAlign.Center, color = Muted, fontSize = 14.sp)
             Button(act, enabled = count > 0, shape = RoundedCornerShape(4.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
                 Icon(Icons.Default.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(action)
             }
@@ -9042,22 +9042,22 @@ private fun ChatSelectionBar(count: Int, action: String, cancel: () -> Unit, act
     }
 }
 
-/** Chinese labels are kept short enough to fit even when every agent is visible. */
+/** Compact labels for the folded screen. The accessibility label keeps the agent name. */
 internal fun chatAgentTabLabel(id: String): String = when (id) {
-    WORKBENCH_TAB -> "协作"
-    "codex" -> "代码"
-    "claude" -> "克劳德"
-    "pi" -> "派"
-    "antigravity" -> "反重力"
-    "dsh" -> "深度求索"
-    "hermes" -> "赫尔墨斯"
-    "me" -> "我"
+    WORKBENCH_TAB -> "Team"
+    "codex" -> "Code"
+    "claude" -> "CC"
+    "pi" -> "Pi"
+    "antigravity" -> "AG"
+    "dsh" -> "DSH"
+    "hermes" -> "Herm"
+    "me" -> "Me"
     else -> homeTabLabel(id, 4)
 }
 
 private val ChatTabIconSize = 23.dp
 
-/** Bottom navigation: one entry per agent, plus "我" for the account. */
+/** Bottom navigation: one entry per agent, plus "Me" for the account. */
 @Composable
 private fun ChatBottomTabs(selected: String, tabs: List<String>, states: Map<String, HomeAgentState>, threads: List<ThreadSummary>, liveStatuses: Map<String, String>, failedThreadIds: Set<String> = emptySet(), mutedIds: Set<String> = emptySet(), choose: (String) -> Unit, openMe: () -> Unit) {
     val haptics = rememberHaptics()
@@ -9082,7 +9082,7 @@ private fun ChatBottomTabs(selected: String, tabs: List<String>, states: Map<Str
                 }
                 Column(
                     Modifier.weight(1f).fillMaxHeight().semantics(mergeDescendants = true) {
-                        contentDescription = if (id == "me") "我" else homeTabLabel(id, 3) + (if (active) "，当前" else "") + (if (unavailable) "，未开启" else "")
+                        contentDescription = if (id == "me") "Me" else homeTabLabel(id, 3) + (if (active) ", current" else "") + (if (unavailable) ", off" else "")
                     }.clickable(role = Role.Tab) {
                         haptics.tick()
                         if (id == "me") openMe() else if (!active) choose(id)
@@ -9113,7 +9113,7 @@ private val BackgroundTaskColor = Color(0xFF0284C7)
 
 @Composable
 private fun ThreadStatusLight(running: Boolean, waiting: Boolean, failed: Boolean = false, unknown: Boolean = false, background: Boolean = false) {
-    val label = when { waiting -> "等你处理"; running -> "运行中"; background -> "后台运行中"; failed -> "运行失败"; unknown -> "状态待确认"; else -> "已完成" }
+    val label = when { waiting -> "Action needed"; running -> "Running"; background -> "In background"; failed -> "Failed"; unknown -> "Unknown"; else -> "Completed" }
     Box(Modifier.semantics { contentDescription = label }) {
         when {
             waiting -> BreathingDot(P.waitingDot, 9.dp)
@@ -9162,7 +9162,7 @@ private fun ChatThreadRow(thread: ThreadSummary, status: String, onLongPress: ((
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // WeChat marks a pinned chat by its shaded row, not an icon.
-                    Text(thread.title.ifBlank { "未命名任务" }, Modifier.weight(1f).semantics { if (thread.pinned) contentDescription = "${thread.title} 已置顶" }, color = Ink, fontSize = 15.5.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(thread.title.ifBlank { "Untitled task" }, Modifier.weight(1f).semantics { if (thread.pinned) contentDescription = "${thread.title} pinned" }, color = Ink, fontSize = 15.5.sp, lineHeight = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(8.dp))
                     Text(wechatListTime(thread.updatedAt), color = Color(0xFFB2B2B2), fontSize = 12.sp, maxLines = 1)
                 }
@@ -9172,7 +9172,7 @@ private fun ChatThreadRow(thread: ThreadSummary, status: String, onLongPress: ((
                 // The folder by its name, as a chat app shows a short preview line.
                 val line = when {
                     hasSendFailure -> sendFailure!!.detail
-                    !muted && unknown -> "状态待确认"
+                    !muted && unknown -> "Unknown"
                     else -> waitingLine.ifBlank { thread.cwd.trimEnd('\\', '/').substringAfterLast('\\').substringAfterLast('/').ifBlank { thread.cwd } }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -9180,7 +9180,7 @@ private fun ChatThreadRow(thread: ThreadSummary, status: String, onLongPress: ((
                         Text("[${sendFailure!!.label}]", color = P.danger, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                         Spacer(Modifier.width(4.dp))
                     } else if (sending) {
-                        Text("发送中", color = Accent, fontSize = 13.sp, maxLines = 1)
+                        Text("Sending", color = Accent, fontSize = 13.sp, maxLines = 1)
                         Spacer(Modifier.width(6.dp))
                     }
                     if (!muted && !hasSendFailure && (waiting || running || backgroundTask || finished || (!sending && (failed || unknown)))) {
@@ -9188,13 +9188,13 @@ private fun ChatThreadRow(thread: ThreadSummary, status: String, onLongPress: ((
                         Spacer(Modifier.width(6.dp))
                     }
                     if (!muted && !hasSendFailure && backgroundTask && !sending) {
-                        Text("后台运行中", color = BackgroundTaskColor, fontSize = 12.sp, maxLines = 1)
+                        Text("In background", color = BackgroundTaskColor, fontSize = 12.sp, maxLines = 1)
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(line, Modifier.weight(1f), color = if (hasSendFailure) P.danger.copy(alpha = 0.85f) else Color(0xFF999999), fontSize = 13.sp, lineHeight = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (muted) {
                         Spacer(Modifier.width(6.dp))
-                        Icon(Icons.Outlined.NotificationsOff, "已关闭更新提醒", Modifier.size(14.dp), tint = Color(0xFFB2B2B2))
+                        Icon(Icons.Outlined.NotificationsOff, "Update reminders off", Modifier.size(14.dp), tint = Color(0xFFB2B2B2))
                     }
                 }
             }
@@ -9218,18 +9218,18 @@ private fun ComputerUpdateNotice(computer: String?, reason: String, platform: St
     Row(Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.09f)).clickable { details = true }
         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp), tint = Accent)
-        Text("请更新电脑连接器", Modifier.weight(1f).padding(horizontal = 10.dp), color = Ink, style = MaterialTheme.typography.bodyMedium)
-        Text("查看方法", color = Accent, style = MaterialTheme.typography.labelLarge)
+        Text("Update PC connector", Modifier.weight(1f).padding(horizontal = 10.dp), color = Ink, style = MaterialTheme.typography.bodyMedium)
+        Text("How to update", color = Accent, style = MaterialTheme.typography.labelLarge)
     }
     if (details) {
         val steps = when (platform) {
-            "win32" -> "在这台电脑打开 khLink 控制台，点击「检查更新」，再点「更新」。"
-            "darwin" -> "在这台 Mac 上使用 khLink 安装脚本的 update 命令更新连接器。"
-            else -> "请在这台电脑上按原安装方式更新 khLink 连接器。Windows 一体安装包用户可以在 khLink 控制台点击「检查更新」。"
+            "win32" -> "On the PC, open khLink, select Check for updates and then Update."
+            "darwin" -> "Run the khLink installer’s update command on this Mac."
+            else -> "Update the connector using the original installation method. For the combined Windows installer, use Check for updates in khLink."
         }
-        AlertDialog(onDismissRequest = { details = false }, title = { Text(computer?.takeIf { it.isNotBlank() } ?: "更新电脑连接器") },
+        AlertDialog(onDismissRequest = { details = false }, title = { Text(computer?.takeIf { it.isNotBlank() } ?: "Update PC connector") },
             text = { Text("$reason\n\n$steps") },
-            confirmButton = { TextButton({ details = false }) { Text("知道了") } })
+            confirmButton = { TextButton({ details = false }) { Text("OK") } })
     }
 }
 
@@ -9255,20 +9255,20 @@ private fun BackgroundRunNote() {
     if ((ok && !vendorStep) || hidden) return
     Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp), color = P.surfaceHigh, shape = RoundedCornerShape(12.dp), border = BorderStroke(0.5.dp, Warm.copy(alpha = 0.6f))) {
         Column(Modifier.padding(12.dp)) {
-            Text(if (vendorStep) "锁屏消息提醒" else "后台运行可能受限", fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.bodyMedium)
-            Text(if (vendorStep) POWER_GUIDE else "允许 khLink 在后台运行，以便离开应用后及时收到任务提醒和发送排队消息。",
+            Text(if (vendorStep) "Alerts while locked" else "Background activity may be restricted", fontWeight = FontWeight.SemiBold, color = Ink, style = MaterialTheme.typography.bodyMedium)
+            Text(if (vendorStep) POWER_GUIDE else "Allow khLink to run in the background for alerts and queued messages.",
                 color = Muted, style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton({ prefs.edit().putBoolean(key, true).apply(); hidden = true }) { Text("不再提示", color = Muted) }
+                TextButton({ prefs.edit().putBoolean(key, true).apply(); hidden = true }) { Text("Don’t remind me", color = Muted) }
                 TextButton({
                     runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }) { Text("应用设置") }
+                }) { Text("App settings") }
                 if (!ok) TextButton({
                     runCatching {
                         @Suppress("BatteryLife")
                         context.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }.onFailure { runCatching { context.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                }) { Text("允许后台运行") }
+                }) { Text("Allow background activity") }
             }
         }
     }
@@ -9277,18 +9277,18 @@ private fun BackgroundRunNote() {
 @Composable
 private fun DshEmptyState(connection: ConnectionState) {
     Column(Modifier.fillMaxWidth().padding(vertical = 80.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("还没有 DeepSeek Harness 会话", fontWeight = FontWeight.SemiBold)
-        Text("已有会话会自动同步到这里", color = Muted, style = MaterialTheme.typography.bodySmall)
-        if (connection == ConnectionState.Online) Text("也可以在右下角新建一个会话", color = Muted, style = MaterialTheme.typography.bodySmall)
+        Text("No DeepSeek Harness chats", fontWeight = FontWeight.SemiBold)
+        Text("Existing chats will sync here.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        if (connection == ConnectionState.Online) Text("Create a chat at the bottom right.", color = Muted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
 private fun PiEmptyState(connection: ConnectionState, start: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 80.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("还没有 Pi 会话", fontWeight = FontWeight.SemiBold)
-        Text("Pi 会话来自电脑上的 PI WEB；它没运行时可以在这里启动", color = Muted, style = MaterialTheme.typography.bodySmall)
-        if (connection == ConnectionState.Online) Button(start, shape = RoundedCornerShape(10.dp)) { Text("启动 PI WEB") }
+        Text("No Pi chats", fontWeight = FontWeight.SemiBold)
+        Text("Pi chats come from PI WEB on your PC. You can start it here.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        if (connection == ConnectionState.Online) Button(start, shape = RoundedCornerShape(10.dp)) { Text("Start PI WEB") }
     }
 }
 
@@ -9302,12 +9302,12 @@ private fun PiSettingsDialog(vm: BridgeViewModel, threadId: String, close: () ->
     LaunchedEffect(threadId) {
         runCatching { vm.piModels(threadId) }
             .onSuccess { choice = it; model = it.current; level = it.thinkingLevel }
-            .onFailure { failure = it.message ?: "读取失败" }
+            .onFailure { failure = it.message ?: "Could not load" }
     }
     val loaded = choice
     SettingsSheet(
-        title = "Pi 模型与思考强度",
-        subtitle = loaded?.let { l -> l.models.firstOrNull { it.key == l.current }?.name?.let { "当前：$it · ${piThinkingLabel(l.thinkingLevel)}" } },
+        title = "Pi model and reasoning effort",
+        subtitle = loaded?.let { l -> l.models.firstOrNull { it.key == l.current }?.name?.let { "Current · $it · ${piThinkingLabel(l.thinkingLevel)}" } },
         close = close,
         saveEnabled = loaded != null && model.isNotBlank(),
         save = { vm.piSettings(threadId, model, level); close() },
@@ -9324,21 +9324,21 @@ private fun PiSettingsDialog(vm: BridgeViewModel, threadId: String, close: () ->
         }
         when {
             failure != null -> SheetNote(failure.orEmpty(), SheetTone.Danger)
-            loaded == null -> SheetLoading("正在读取 PI WEB 的模型…")
+            loaded == null -> SheetLoading("Loading PI WEB models…")
             else -> {
                 // Only the levels the chosen model can use: a model that does not reason has just "off".
                 val chosenModel = loaded.models.firstOrNull { it.key == model }
                 val levels = piThinkingLevelsFor(chosenModel, loaded.thinkingLevels)
-                if (levels.isNotEmpty()) SheetSection("思考强度") {
+                if (levels.isNotEmpty()) SheetSection("Reasoning effort") {
                     SheetSegments(levels.map { SheetOption(it, piThinkingLabel(it)) }, level) { level = it }
-                    if (chosenModel?.reasoning == false) { Spacer(Modifier.height(6.dp)); SheetNote("这个模型不支持思考，强度固定为关闭") }
+                    if (chosenModel?.reasoning == false) { Spacer(Modifier.height(6.dp)); SheetNote("This model has reasoning turned off and does not support adjustments.") }
                 }
                 // The provider of the model in use first, so the choice is in view without scrolling.
                 val current = loaded.models.firstOrNull { it.key == loaded.current }?.provider
                 loaded.models.groupBy { it.provider }.entries.sortedBy { if (it.key == current) 0 else 1 }.forEach { (provider, models) ->
-                    SheetSection(provider, "${models.size} 个模型") {
+                    SheetSection(provider, "Models · ${models.size}") {
                         SheetOptionList(
-                            models.map { item -> SheetOption(item.key, item.name, if (item.contextWindow > 0) "上下文 ${item.contextWindow / 1000}K" + if (item.reasoning) " · 支持思考" else "" else "") },
+                            models.map { item -> SheetOption(item.key, item.name, if (item.contextWindow > 0) "Context ${item.contextWindow / 1000}K" + if (item.reasoning) " · Reasoning supported" else "" else "") },
                             model,
                         ) { key -> models.firstOrNull { it.key == key }?.let(choose) }
                     }
@@ -9357,34 +9357,34 @@ private fun PiProvidersDialog(vm: BridgeViewModel, close: () -> Unit) {
     var reload by remember { mutableStateOf(0) }
     LaunchedEffect(reload) {
         failure = null
-        runCatching { vm.piProviders() }.onSuccess { providers = it }.onFailure { failure = it.message ?: "读取失败" }
+        runCatching { vm.piProviders() }.onSuccess { providers = it }.onFailure { failure = it.message ?: "Could not load" }
     }
     editing?.let { current -> PiProviderEditDialog(vm, current, { editing = null }) { editing = null; reload++ } }
     AlertDialog(
         onDismissRequest = close,
-        title = { Text("Pi 设置", fontWeight = FontWeight.Bold, color = Ink) },
+        title = { Text("Pi settings", fontWeight = FontWeight.Bold, color = Ink) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("中转服务商保存在电脑上的 Pi 配置里。API Key 只能写入，手机上看不到已保存的 Key。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Providers are saved in Pi on the PC. Saved API keys cannot be viewed on your phone.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 val list = providers
                 when {
                     failure != null -> Text(failure.orEmpty(), color = Danger, style = MaterialTheme.typography.bodySmall)
-                    list == null -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("正在读取…", color = Muted) }
+                    list == null -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("Loading…", color = Muted) }
                     else -> list.forEach { provider ->
                         Surface(Modifier.fillMaxWidth().clickable { editing = provider }, shape = RoundedCornerShape(12.dp), color = SurfaceBase, border = BorderStroke(0.5.dp, Divider)) {
                             Column(Modifier.padding(12.dp)) {
                                 Text(provider.name.ifBlank { provider.id }, fontWeight = FontWeight.SemiBold, color = Ink)
                                 Text(provider.baseUrl, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${PI_API_TYPES.firstOrNull { it.first == provider.api }?.second ?: provider.api} · ${provider.models.size} 个模型 · " + if (provider.hasKey) "已保存 Key" else "未填 Key",
+                                Text("${PI_API_TYPES.firstOrNull { it.first == provider.api }?.second ?: provider.api} · ${provider.models.size} models · " + if (provider.hasKey) "Key saved" else "No key",
                                     color = if (provider.hasKey) Muted else Danger, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
                 }
-                TextButton({ editing = PiProvider("", "", "https://", "openai-completions", false, listOf(PiProviderModel("")), "") }) { Text("＋ 新增中转服务商") }
+                TextButton({ editing = PiProvider("", "", "https://", "openai-completions", false, listOf(PiProviderModel("")), "") }) { Text("+ Add provider") }
             }
         },
-        confirmButton = { TextButton(close) { Text("完成") } },
+        confirmButton = { TextButton(close) { Text("Done") } },
     )
 }
 
@@ -9401,12 +9401,12 @@ private fun PiProviderEditDialog(vm: BridgeViewModel, original: PiProvider, clos
     val scope = rememberCoroutineScope()
     AlertDialog(
         onDismissRequest = { if (!busy) close() },
-        title = { Text(if (isNew) "新增中转服务商" else "编辑 ${original.name.ifBlank { original.id }}", fontWeight = FontWeight.Bold, color = Ink) },
+        title = { Text(if (isNew) "Add provider" else "Edit ${original.name.ifBlank { original.id }}", fontWeight = FontWeight.Bold, color = Ink) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("名称") }, singleLine = true, shape = RoundedCornerShape(10.dp))
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(10.dp))
                 OutlinedTextField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), label = { Text("Base URL") }, singleLine = true, shape = RoundedCornerShape(10.dp))
-                Text("接口类型", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("API type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PI_API_TYPES.forEach { (id, label) ->
                         val chosen = api == id
@@ -9416,30 +9416,30 @@ private fun PiProviderEditDialog(vm: BridgeViewModel, original: PiProvider, clos
                     }
                 }
                 OutlinedTextField(apiKey, { apiKey = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(10.dp),
-                    label = { Text(if (original.hasKey) "API Key（已保存，留空保持原值）" else "API Key") },
+                    label = { Text(if (original.hasKey) "API key (leave blank to keep saved key)" else "API Key") },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                Text("模型（价格单位：美元 / 百万 token）", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+                Text("Models (USD per million tokens)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = Ink)
                 models.forEachIndexed { index, model ->
                     fun update(next: PiProviderModel) { models = models.toMutableList().also { it[index] = next } }
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(10.dp), color = P.surfaceHigh) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(model.id, { update(model.copy(id = it)) }, Modifier.weight(1f), label = { Text("模型标识") }, singleLine = true)
-                                if (models.size > 1) IconButton({ models = models.toMutableList().also { it.removeAt(index) } }) { Icon(Icons.Default.Close, "删除模型", tint = Muted) }
+                                OutlinedTextField(model.id, { update(model.copy(id = it)) }, Modifier.weight(1f), label = { Text("Model ID") }, singleLine = true)
+                                if (models.size > 1) IconButton({ models = models.toMutableList().also { it.removeAt(index) } }) { Icon(Icons.Default.Close, "Delete model", tint = Muted) }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(model.inputCost, { update(model.copy(inputCost = it)) }, Modifier.weight(1f), label = { Text("输入价") }, singleLine = true)
-                                OutlinedTextField(model.outputCost, { update(model.copy(outputCost = it)) }, Modifier.weight(1f), label = { Text("输出价") }, singleLine = true)
-                                OutlinedTextField(model.contextWindow, { update(model.copy(contextWindow = it)) }, Modifier.weight(1f), label = { Text("上下文") }, singleLine = true)
+                                OutlinedTextField(model.inputCost, { update(model.copy(inputCost = it)) }, Modifier.weight(1f), label = { Text("Input price") }, singleLine = true)
+                                OutlinedTextField(model.outputCost, { update(model.copy(outputCost = it)) }, Modifier.weight(1f), label = { Text("Output price") }, singleLine = true)
+                                OutlinedTextField(model.contextWindow, { update(model.copy(contextWindow = it)) }, Modifier.weight(1f), label = { Text("Context") }, singleLine = true)
                             }
                         }
                     }
                 }
-                TextButton({ models = models + PiProviderModel("") }) { Text("＋ 添加模型") }
+                TextButton({ models = models + PiProviderModel("") }) { Text("+ Add model") }
                 failure?.let { Text(it, color = Danger, style = MaterialTheme.typography.bodySmall) }
             }
         },
-        dismissButton = { TextButton(close, enabled = !busy) { Text("取消", color = Muted) } },
+        dismissButton = { TextButton(close, enabled = !busy) { Text("Cancel", color = Muted) } },
         confirmButton = {
             Button({
                 busy = true; failure = null
@@ -9447,24 +9447,24 @@ private fun PiProviderEditDialog(vm: BridgeViewModel, original: PiProvider, clos
                 scope.launch {
                     runCatching { vm.savePiProvider(provider, apiKey) }
                         .onSuccess { apiKey = ""; saved() }
-                        .onFailure { failure = it.message ?: "保存失败"; busy = false }
+                        .onFailure { failure = it.message ?: "Save failed"; busy = false }
                 }
             }, enabled = !busy && name.isNotBlank() && baseUrl.isNotBlank() && models.any { it.id.isNotBlank() } && (!isNew || apiKey.isNotBlank()),
-                shape = RoundedCornerShape(10.dp)) { Text(if (busy) "保存中…" else "保存") }
+                shape = RoundedCornerShape(10.dp)) { Text(if (busy) "Saving…" else "Save") }
         },
     )
 }
 
 private fun piThinkingLabel(level: String): String = when (level) {
-    "off" -> "关闭"; "minimal" -> "最低"; "low" -> "低"; "medium" -> "中"; "high" -> "高"; "xhigh" -> "极高"; "max" -> "最高"; else -> level
+    "off" -> "Off"; "minimal" -> "Minimal"; "low" -> "Low"; "medium" -> "Medium"; "high" -> "High"; "xhigh" -> "Extra high"; "max" -> "Maximum"; else -> level
 }
 
 @Composable
 private fun ClaudeEmptyState(connection: ConnectionState, create: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(vertical = 80.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("还没有 Claude Code 任务", fontWeight = FontWeight.SemiBold)
-        Text(if (connection == ConnectionState.Online) "在电脑上用本机已登录的 Claude Code 执行" else "电脑离线，连接后才能新建", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
-        if (connection == ConnectionState.Online) Button(create, shape = RoundedCornerShape(10.dp)) { Text("新建 Claude 任务") }
+        Text("No Claude Code tasks", fontWeight = FontWeight.SemiBold)
+        Text(if (connection == ConnectionState.Online) "Use Claude Code signed in on your PC" else "Connect your PC to create tasks", color = Color.Gray, style = MaterialTheme.typography.bodySmall)
+        if (connection == ConnectionState.Online) Button(create, shape = RoundedCornerShape(10.dp)) { Text("New Claude task") }
     }
 }
 
@@ -9474,7 +9474,7 @@ private fun DshAnswerDialog(pending: DshPending?, loading: Boolean, close: () ->
         onDismissRequest = close,
         title = {
             Text(
-                if (pending?.kind == "approval") "DSH 桌面端等待审批" else "DSH 桌面端等待回答",
+                if (pending?.kind == "approval") "DSH needs approval" else "DSH needs an answer",
                 fontWeight = FontWeight.Bold, color = Ink,
             )
         },
@@ -9484,9 +9484,9 @@ private fun DshAnswerDialog(pending: DshPending?, loading: Boolean, close: () ->
                     loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("正在读取 DSH 桌面端…", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Reading DSH on the PC…", color = Muted, style = MaterialTheme.typography.bodySmall)
                     }
-                    pending == null -> Text("桌面端现在没有等待回答的问题或审批。", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    pending == null -> Text("No pending questions or approvals on the desktop.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     else -> {
                         if (pending.prompt.isNotBlank()) Text(pending.prompt, color = Ink, style = MaterialTheme.typography.bodyMedium)
                         pending.options.forEach { option ->
@@ -9495,19 +9495,19 @@ private fun DshAnswerDialog(pending: DshPending?, loading: Boolean, close: () ->
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(option, color = Ink) }
                         }
-                        Text("会直接点按已经打开的 DSH 桌面窗口；请保持 DSH 在最前。", color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text("This operates the open DSH window directly. Keep DSH in front.", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(close) { Text("关闭", color = Muted) } },
+        dismissButton = { TextButton(close) { Text("Close", color = Muted) } },
     )
 }
 
 @Composable
 private fun DshSettingsDialog(
-    current: ThreadSettings, catalog: DshCatalog?, close: () -> Unit, title: String = "DeepSeek Harness 设置", loading: String = "正在读取 DSH 模型…",
+    current: ThreadSettings, catalog: DshCatalog?, close: () -> Unit, title: String = "DeepSeek Harness settings", loading: String = "Loading DSH models…",
     riskyPermission: String = "danger-full-access", note: String? = null, save: (String, String, String) -> Unit,
 ) {
     var model by remember(current.model, catalog) {
@@ -9540,7 +9540,7 @@ private fun DshSettingsDialog(
     )
     SettingsSheet(
         title = title,
-        subtitle = currentLabel.takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "当前："),
+        subtitle = currentLabel.takeIf { it.isNotEmpty() }?.joinToString(" · ", prefix = "Current · "),
         close = close,
         saveEnabled = catalog != null && model.isNotBlank(),
         save = { save(model, effort, permission) },
@@ -9549,23 +9549,23 @@ private fun DshSettingsDialog(
             SheetLoading(loading)
         } else {
             // The short choices first: the model list can be long.
-            if (efforts.isNotEmpty()) SheetSection("思考强度") {
+            if (efforts.isNotEmpty()) SheetSection("Reasoning effort") {
                 SheetSegments(efforts.map { SheetOption(it.id, it.name) }, effort) { effort = it }
             }
-            if (permissionOptions.isNotEmpty()) SheetSection("权限模式") {
+            if (permissionOptions.isNotEmpty()) SheetSection("Permissions") {
                 SheetOptionList(
                     permissionOptions.map { SheetOption(it.value, dshPermissionLabel(it), dshPermissionDetail(it), risky = it.value == riskyPermission) },
                     permission,
                 ) { permission = it }
             }
             catalog.models.groupBy { it.providerName }.forEach { (provider, models) ->
-                SheetSection(provider.ifBlank { "模型" }, if (models.size > 1) "${models.size} 个模型" else null) {
+                SheetSection(provider.ifBlank { "Model" }, if (models.size > 1) "Models · ${models.size}" else null) {
                     SheetOptionList(models.map { SheetOption(it.key, it.name, it.id.takeIf { id -> id != it.name }.orEmpty()) }, model) { model = it }
                 }
             }
             SheetNote(
-                note ?: if (permissionOptions.isNotEmpty()) "权限切换立即生效，正在执行的操作由 DSH 按新权限继续或拦截；模型和强度下一轮生效。"
-                else "模型和强度下一轮生效；正在运行的这一轮不受影响。",
+                note ?: if (permissionOptions.isNotEmpty()) "Permissions apply immediately, even for running actions. The model and effort change next turn."
+                else "Model and effort apply next turn. The current turn is unaffected.",
             )
         }
     }
@@ -9574,23 +9574,23 @@ private fun DshSettingsDialog(
 /** "Gemini 3.8 Flash 高" from the connector's "antigravity/Gemini 3.8 Flash" and "High". */
 internal fun antigravityModelLabel(settings: ThreadSettings, fallback: String): String {
     val model = settings.model?.removePrefix("antigravity/")?.takeIf { it.isNotBlank() } ?: return shortModelName(fallback)
-    val level = mapOf("Minimal" to "最低", "Low" to "低", "Medium" to "中", "High" to "高", "Max" to "最高")[settings.effort] ?: settings.effort.orEmpty()
+    val level = mapOf("Minimal" to "Minimal", "Low" to "Low", "Medium" to "Medium", "High" to "High", "Max" to "Maximum")[settings.effort] ?: settings.effort.orEmpty()
     return listOf(model, level).filter { it.isNotBlank() }.joinToString(" ")
 }
 
 private fun dshPermissionLabel(option: DshPermissionOption): String = when (option.value) {
-    "read-only" -> "只读"
-    "workspace-write" -> "工作区可写"
-    "danger-full-access" -> "完全权限"
-    "auto" -> "自动审查"
+    "read-only" -> "Read only"
+    "workspace-write" -> "Workspace write"
+    "danger-full-access" -> "Full access"
+    "auto" -> "Automatic review"
     else -> option.name
 }
 
 private fun dshPermissionDetail(option: DshPermissionOption): String = when (option.value) {
-    "read-only" -> "只能读取，不能修改文件或执行有副作用的操作"
-    "workspace-write" -> "可以修改工作区文件，敏感操作先询问"
-    "danger-full-access" -> "不再询问，完全信任 DSH；风险最高"
-    "auto" -> "由 DSH 自动审查按策略决定"
+    "read-only" -> "Read only. No edits or other actions that make changes."
+    "workspace-write" -> "Edit workspace files and ask before sensitive actions."
+    "danger-full-access" -> "Highest risk. Trust DSH to act without asking again."
+    "auto" -> "Let DSH review actions against policy."
     else -> option.description.ifBlank { option.value }
 }
 
@@ -9600,20 +9600,20 @@ private fun ClaudeSettingsDialog(current: ThreadSettings, claudeModels: List<Cla
     var effort by remember(current.effort) { mutableStateOf(current.effort.orEmpty()) }
     var permissionMode by remember(current.permissionMode) { mutableStateOf(claudePermissionValue(current.permissionMode)) }
     SettingsSheet(
-        title = "Claude Code 设置",
-        subtitle = "当前：" + claudeSettingsSummary(current, claudeModels).removePrefix("Claude · "),
+        title = "Claude Code settings",
+        subtitle = "Current · " + claudeSettingsSummary(current, claudeModels).removePrefix("Claude · "),
         close = close,
         saveEnabled = true,
         save = { save(model, effort, permissionMode) },
     ) {
         // A model or effort chosen while the desktop runs a turn is kept until that turn ends.
-        if (current.pendingDesktop) SheetNote("待生效：电脑上正在运行，模型和强度会在下一条消息发出前切换", SheetTone.Waiting)
+        if (current.pendingDesktop) SheetNote("Busy on PC. Model and effort will change before the next message.", SheetTone.Waiting)
         val modelOptions = claudeModelOptions(claudeModels).distinctBy { it.id }
         // The desktop may store a full id ("claude-opus-5-5") where the list has its alias.
         val shownModel = modelOptions.firstOrNull { it.id == model }?.id
             ?: modelOptions.firstOrNull { it.id.isNotBlank() && it.label == prettyClaudeModel(model) }?.id
             ?: model
-        SheetSection("模型") {
+        SheetSection("Model") {
             SheetOptionList(modelOptions.map { option ->
                 // "默认 · Use the default model (currently …)" -> title and detail.
                 val title = option.label.substringBefore(" · ")
@@ -9623,28 +9623,28 @@ private fun ClaudeSettingsDialog(current: ThreadSettings, claudeModels: List<Cla
             }
             if (claudeModels.any { it.source == "desktop-session" }) {
                 Spacer(Modifier.height(8.dp))
-                SheetNote("“桌面会话”表示最近在电脑用过，实际可用性以 Claude 桌面端为准。")
+                SheetNote("Desktop session indicates recent activity. Check Claude on the PC for current availability.")
             }
         }
         val efforts = claudeEffortsFor(model, claudeModels)
         val observedModel = claudeModels.firstOrNull { it.value == model }?.source == "desktop-session"
-        SheetSection("思考强度") {
-            if (efforts.isEmpty()) SheetNote(if (observedModel) "暂未获取这个模型的思考强度选项" else "这个模型不支持调节思考强度")
+        SheetSection("Reasoning effort") {
+            if (efforts.isEmpty()) SheetNote(if (observedModel) "Reasoning options unavailable for this model" else "This model has no adjustable reasoning effort.")
             else {
                 SheetSegments(claudeEffortOptions(model, claudeModels).map { SheetOption(it.id, it.label) }, effort) { effort = it }
                 if (observedModel) {
                     Spacer(Modifier.height(8.dp))
-                    SheetNote("这里只列出近期桌面会话记录过的强度。")
+                    SheetNote("Only settings recorded in recent desktop sessions are listed.")
                 }
             }
         }
         // For a session the desktop runs, the connector picks the mode in the desktop's own mode menu.
-        SheetSection("权限模式") {
+        SheetSection("Permissions") {
             SheetOptionList(permissionModeOptions("claude").map { SheetOption(it.id, it.label, it.detail, it.risky) }, permissionMode) { permissionMode = it }
         }
         SheetNote(
-            if (desktopLive) "这个会话在电脑端运行，保存后在电脑上同一会话里切换：权限立即生效；模型和强度空闲时立即生效，运行中则从下一轮开始。"
-            else "下一轮生效；运行中的这一轮不受影响。切换后会自动接续原会话。",
+            if (desktopLive) "Settings sync to this PC chat. Permissions apply immediately. Model and effort change now if idle, or next turn if busy."
+            else "Applies next turn. The current turn continues, and the same chat resumes after switching.",
         )
     }
 }
@@ -9669,7 +9669,7 @@ private fun PcSwitcher(vm: BridgeViewModel, computers: List<DeviceEntry>, select
             val fill by animateColorAsState(if (chosen) Ink else Color.Transparent, tween(200), label = "pc-chip")
             Surface(
                 Modifier.height(26.dp).clip(RoundedCornerShape(50)).clickable { if (!chosen) { haptics.tick(); vm.selectConnectorForAgent(agent, pc.id, agents) } }
-                    .semantics { contentDescription = "电脑 ${pc.name} ${computerPresenceLabel(presence)}${if (chosen) "，当前" else ""}" },
+                    .semantics { contentDescription = "PC ${pc.name} ${computerPresenceLabel(presence)}${if (chosen) ", current" else ""}" },
                 shape = RoundedCornerShape(50),
                 color = fill,
                 border = if (chosen) null else BorderStroke(0.5.dp, Divider),
@@ -9688,11 +9688,11 @@ private fun PcSwitcher(vm: BridgeViewModel, computers: List<DeviceEntry>, select
 private data class HermesCommand(val command: String, val label: String, val hint: String? = null, val quick: List<Pair<String, String>> = emptyList())
 
 private val HermesCommands = listOf(
-    HermesCommand("/goal", "目标", "要 Hermes 一直做到完成的目标", listOf("status" to "查看", "pause" to "暂停", "resume" to "继续", "clear" to "清除")),
-    HermesCommand("/loop", "循环", "间隔和要重复做的事，例如：30m 看看内存", listOf("status" to "查看", "pause" to "暂停", "resume" to "继续", "stop" to "停止")),
-    HermesCommand("/kanban", "看板", "看板子命令，例如：list，或 create 标题", listOf("list" to "任务列表", "stats" to "统计", "boards" to "看板")),
-    HermesCommand("/moa", "会诊", "请专家会诊（MoA）回答的问题"),
-    HermesCommand("/status", "状态"), HermesCommand("/usage", "用量"), HermesCommand("/compress", "压缩"),
+    HermesCommand("/goal", "Goal", "Goal for Hermes to pursue until complete", listOf("status" to "View", "pause" to "Pause", "resume" to "Resume", "clear" to "Clear")),
+    HermesCommand("/loop", "Loop", "Interval and action, e.g. 30m check memory", listOf("status" to "View", "pause" to "Pause", "resume" to "Resume", "stop" to "Stop")),
+    HermesCommand("/kanban", "Board", "Board command, e.g. list or create Title", listOf("list" to "Tasks", "stats" to "Statistics", "boards" to "Board")),
+    HermesCommand("/moa", "Panel", "Question for the expert panel (MoA)"),
+    HermesCommand("/status", "Status"), HermesCommand("/usage", "Usage"), HermesCommand("/compress", "Compact"),
 )
 
 /** Hermes slash commands as chips; /goal, /loop, /kanban and /moa run on the Hermes gateway. */
@@ -9723,8 +9723,8 @@ private fun HermesCommandChips(send: (String) -> Unit) {
                     }
                 }
             },
-            dismissButton = { TextButton({ asking = null }) { Text("取消") } },
-            confirmButton = { TextButton({ go(words) }, enabled = words.isNotBlank()) { Text("发送") } },
+            dismissButton = { TextButton({ asking = null }) { Text("Cancel") } },
+            confirmButton = { TextButton({ go(words) }, enabled = words.isNotBlank()) { Text("Send") } },
         )
     }
 }
@@ -9732,9 +9732,9 @@ private fun HermesCommandChips(send: (String) -> Unit) {
 /** A Hermes model as the header shows it: "专家会诊 · panel" for a MoA preset, else the model's short name. */
 internal fun hermesModelLabel(model: String?): String {
     val raw = model.orEmpty().trim()
-    if (raw.isBlank()) return "默认模型"
+    if (raw.isBlank()) return "Default model"
     val bare = raw.substringAfterLast('/').substringAfterLast(':')
-    if (raw.startsWith("moa/") || raw.startsWith("moa:") || bare in setOf("panel", "quick")) return "专家会诊 · $bare"
+    if (raw.startsWith("moa/") || raw.startsWith("moa:") || bare in setOf("panel", "quick")) return "Expert panel · $bare"
     return shortModelName(bare)
 }
 
@@ -9747,20 +9747,20 @@ internal fun shortModelName(name: String): String {
 
 // Codex's service tier ids, in the words the header uses.
 private fun serviceTierLabel(id: String) = when (id.lowercase()) {
-    "priority", "fast" -> "快速"
-    "flex" -> "经济"
-    "default", "standard", "auto" -> "标准速度"
+    "priority", "fast" -> "Fast"
+    "flex" -> "Economy"
+    "default", "standard", "auto" -> "Standard speed"
     else -> id
 }
 
 private fun taskSettingsSummary(settings: ThreadSettings, caps: CapabilityState = CapabilityState()): String {
     // A setting left at "默认" is shown as what Codex really uses.
-    val model = (settings.model ?: caps.codexDefaultModel())?.substringAfterLast('/')?.let(::shortModelName)?.ifBlank { null } ?: "默认模型"
-    val effort = caps.codexEffectiveEffort(settings.model, settings.effort)?.let(::reasoningEffortLabel) ?: "默认强度"
+    val model = (settings.model ?: caps.codexDefaultModel())?.substringAfterLast('/')?.let(::shortModelName)?.ifBlank { null } ?: "Default model"
+    val effort = caps.codexEffectiveEffort(settings.model, settings.effort)?.let(::reasoningEffortLabel) ?: "Default effort"
     val speed = when (settings.serviceTier?.lowercase()) {
-        "priority", "fast" -> "快速"
-        "flex" -> "经济"
-        null, "", "default", "standard" -> "标准速度"
+        "priority", "fast" -> "Fast"
+        "flex" -> "Economy"
+        null, "", "default", "standard" -> "Standard speed"
         else -> settings.serviceTier
     }
     return "$model · $effort · $speed"
@@ -9769,21 +9769,21 @@ private fun taskSettingsSummary(settings: ThreadSettings, caps: CapabilityState 
 @Composable
 private fun NewTaskModelChoice(value: String, options: List<SettingOption>, choose: (String) -> Unit) {
     if (options.size <= 20) {
-        Choice("模型", value, options, choose)
+        Choice("Model", value, options, choose)
         return
     }
     var open by remember { mutableStateOf(false) }
     Column {
-        Text("模型", style = MaterialTheme.typography.labelMedium)
+        Text("Model", style = MaterialTheme.typography.labelMedium)
         OutlinedButton({ open = true }, Modifier.fillMaxWidth()) { Text(value, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
     if (open) {
         var search by remember { mutableStateOf("") }
         val matching = options.filter { search.isBlank() || it.label.contains(search.trim(), true) || it.id.contains(search.trim(), true) }
-        AlertDialog(onDismissRequest = { open = false }, title = { Text("选择模型") }, text = {
+        AlertDialog(onDismissRequest = { open = false }, title = { Text("Choose model") }, text = {
             Column {
-                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("搜索模型或供应商") })
-                if (matching.isEmpty()) Text("没有匹配的模型", Modifier.padding(vertical = 12.dp))
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search models or providers") })
+                if (matching.isEmpty()) Text("No matching models", Modifier.padding(vertical = 12.dp))
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(matching, key = { it.id }) { row ->
                         TextButton({ choose(row.id); open = false }, Modifier.fillMaxWidth()) {
@@ -9792,7 +9792,7 @@ private fun NewTaskModelChoice(value: String, options: List<SettingOption>, choo
                     }
                 }
             }
-        }, confirmButton = { TextButton({ open = false }) { Text("关闭") } })
+        }, confirmButton = { TextButton({ open = false }) { Text("Close") } })
     }
 }
 
@@ -9869,12 +9869,12 @@ private fun StatusBadge(status: String) {
 @Composable
 private fun HeaderLight(connection: ConnectionState, status: String) {
     val (color, label) = when {
-        connection == ConnectionState.Offline -> Danger to "电脑离线"
-        isWaitingStatus(status) -> Danger to "等你回复"
-        isRunningStatus(status) || isMobileRunningStatus(status) -> P.runningDot to "正在运行"
-        isBackgroundTaskStatus(status) -> BackgroundTaskColor to "后台运行中"
-        connection == ConnectionState.Connecting -> P.warm to "连接中"
-        else -> P.success to "电脑在线"
+        connection == ConnectionState.Offline -> Danger to "PC offline"
+        isWaitingStatus(status) -> Danger to "Reply needed"
+        isRunningStatus(status) || isMobileRunningStatus(status) -> P.runningDot to "Running"
+        isBackgroundTaskStatus(status) -> BackgroundTaskColor to "In background"
+        connection == ConnectionState.Connecting -> P.warm to "Connecting"
+        else -> P.success to "PC online"
     }
     Box(Modifier.semantics { contentDescription = label }) {
         if (isRunningStatus(status) || isMobileRunningStatus(status) || isBackgroundTaskStatus(status)) BreathingDot(color, 7.dp)
@@ -9885,9 +9885,9 @@ private fun HeaderLight(connection: ConnectionState, status: String) {
 @Composable
 private fun ConnectionBadge(connection: ConnectionState, statusText: String) {
     val (label, color) = when (connection) {
-        ConnectionState.Online -> "电脑在线" to P.success
-        ConnectionState.Connecting -> "连接中" to P.warm
-        ConnectionState.Offline -> when (statusText) { "登录已失效" -> "登录失效" to Danger; "手机没有网络" -> "手机没网" to Danger; else -> "电脑离线" to Danger }
+        ConnectionState.Online -> "PC online" to P.success
+        ConnectionState.Connecting -> "Connecting" to P.warm
+        ConnectionState.Offline -> when (statusText) { "登录已失效" -> "Sign-in expired" to Danger; "手机没有网络" -> "Phone offline" to Danger; else -> "PC offline" to Danger }
     }
     Row(
         Modifier.semantics { contentDescription = statusText },
@@ -9915,24 +9915,24 @@ private fun showTaskStatusInToolbar(status: String) =
         status.contains("abort", true) ||
         status.contains("interrupt", true)
 private fun statusLabel(status: String) = when {
-    isUnknownThreadStatus(status) -> "状态待确认"
-    isDesktopApprovalStatus(status) -> "电脑端等待审批"
-    status == "desktop_waiting_answer" -> "电脑端等待回答"
-    status == "waiting_answer" -> "等待你回答"
-    isNeedsReplyStatus(status) -> "等你回复"
-    status == "partial" -> "完成（部分失败）"
-    status.contains("compact", true) -> "上下文整理中"
-    status.contains("queued", true) -> "待发送"
-    status.contains("desktop_waiting", true) || status.contains("desktop_input", true) -> "电脑端需要输入"
-    status.contains("mobile_waiting", true) || status.contains("mobile_input", true) -> "手机端需要输入"
-    isBackgroundTaskStatus(status) -> "后台运行中"
-    status.contains("desktop_running", true) -> "电脑端运行中"
-    status.contains("mobile_running", true) -> "手机端运行中"
-    isWaitingStatus(status) -> "需要输入"
-    isRunningStatus(status) -> "正在运行"
-    status.contains("fail", true) || status.contains("error", true) -> "运行失败"
-    status.contains("cancel", true) || status.contains("abort", true) || status.contains("interrupt", true) -> "已停止"
-    else -> "运行完成"
+    isUnknownThreadStatus(status) -> "Unknown"
+    isDesktopApprovalStatus(status) -> "Approval on PC"
+    status == "desktop_waiting_answer" -> "Answer on PC"
+    status == "waiting_answer" -> "Awaiting answer"
+    isNeedsReplyStatus(status) -> "Reply needed"
+    status == "partial" -> "Done with errors"
+    status.contains("compact", true) -> "Compacting context"
+    status.contains("queued", true) -> "Queued"
+    status.contains("desktop_waiting", true) || status.contains("desktop_input", true) -> "Input needed on PC"
+    status.contains("mobile_waiting", true) || status.contains("mobile_input", true) -> "Input needed on phone"
+    isBackgroundTaskStatus(status) -> "In background"
+    status.contains("desktop_running", true) -> "Running on PC"
+    status.contains("mobile_running", true) -> "Running on phone"
+    isWaitingStatus(status) -> "Input needed"
+    isRunningStatus(status) -> "Running"
+    status.contains("fail", true) || status.contains("error", true) -> "Failed"
+    status.contains("cancel", true) || status.contains("abort", true) || status.contains("interrupt", true) -> "Stopped"
+    else -> "Completed"
 }
 private fun statusColor(status: String) = when {
     isUnknownThreadStatus(status) -> Muted
@@ -9954,9 +9954,9 @@ internal fun formatTurnDuration(durationMs: Long): String {
     val minutes = (totalSeconds / 60L) % 60L
     val hours = totalSeconds / 3_600L
     return when {
-        hours > 0L -> "${hours}小时${minutes.toString().padStart(2, '0')}分"
-        minutes > 0L -> "${minutes}分${seconds.toString().padStart(2, '0')}秒"
-        else -> "${seconds}秒"
+        hours > 0L -> "${hours}h ${minutes.toString().padStart(2, '0')}m"
+        minutes > 0L -> "${minutes}m ${seconds.toString().padStart(2, '0')}s"
+        else -> "${seconds}s"
     }
 }
 private fun formatMessageTime(epoch: Long): String = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(epoch))
@@ -10016,7 +10016,7 @@ private fun DrawnCheck(color: Color, progress: Float, modifier: Modifier = Modif
 // One control with a selection that slides between the two halves.
 @Composable
 private fun SendModeToggle(steer: Boolean, modifier: Modifier = Modifier, choose: (Boolean) -> Unit) {
-    val options = listOf(false to ("排队" to "本轮结束后发"), true to ("立即发送" to "插入当前这一轮"))
+    val options = listOf(false to ("Queue" to "After this turn"), true to ("Send now" to "Send this turn"))
     val tint by animateColorAsState(if (steer) Accent else Warm, tween(220), label = "send-mode-tint")
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val half = (maxWidth - 4.dp) / 2

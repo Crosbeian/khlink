@@ -31,7 +31,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun CodexDriverDialog(repository: BridgeRepository, thread: ThreadSummary, close: () -> Unit) {
-    val choices = listOf("auto" to "跟随电脑设置", "background" to "后台运行", "foreground" to "使用 Codex 桌面窗口")
+    val choices = listOf("auto" to "Use PC settings", "background" to "Run in the background", "foreground" to "Use the Codex desktop window")
     var selected by remember { mutableStateOf("") }
     var effective by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
@@ -50,16 +50,16 @@ internal fun CodexDriverDialog(repository: BridgeRepository, thread: ThreadSumma
             val stored = result.optString("driverMode")
             val resolved = result.optString("effectiveDriverMode")
             check(choices.any { it.first == stored } && resolved in setOf("foreground", "background")) {
-                "请更新电脑端 khLink 后再设置运行方式。"
+                "Update khLink on your PC to change how Codex runs."
             }
-            check(mode == null || mode == stored) { "电脑尚未确认此次切换，请重新打开查看。" }
+            check(mode == null || mode == stored) { "The PC has not confirmed the change. Reopen these settings to check." }
             selected = stored
             effective = resolved
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = failure.localizedMessage ?: "暂时无法读取电脑设置"
+            error = failure.localizedMessage ?: "Could not load PC settings."
             false
         }
     }
@@ -67,12 +67,12 @@ internal fun CodexDriverDialog(repository: BridgeRepository, thread: ThreadSumma
     LaunchedEffect(thread.connectorId, thread.id) { sync() }
     AlertDialog(
         onDismissRequest = { if (!saving) close() },
-        title = { Text("Codex 运行方式") },
+        title = { Text("How Codex runs") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (selected.isEmpty() && error.isEmpty()) Text("正在读取电脑设置…")
+                if (selected.isEmpty() && error.isEmpty()) Text("Loading PC settings…")
                 if (selected.isNotEmpty()) {
-                    Text("当前对话使用" + if (effective == "background") "后台运行。" else "桌面窗口。")
+                    Text("This chat uses " + if (effective == "background") "background mode." else "the desktop window.")
                     Column(Modifier.selectableGroup()) {
                         choices.forEach { (mode, label) ->
                             Row(Modifier.fillMaxWidth().selectable(selected == mode, enabled = !saving,
@@ -94,6 +94,6 @@ internal fun CodexDriverDialog(repository: BridgeRepository, thread: ThreadSumma
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(onClick = close, enabled = !saving) { Text(if (saving) "正在保存…" else "关闭") } },
+        confirmButton = { TextButton(onClick = close, enabled = !saving) { Text(if (saving) "Saving…" else "Close") } },
     )
 }

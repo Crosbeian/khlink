@@ -1,3 +1,5 @@
+> **English branch** · See [setup and current limitations](README.md) before installing. The release links, screenshots, pricing and CI status below refer to upstream khLink. Build this branch to get the translated controls.
+
 <div align="center">
 
 <img src="android/app/src/main/res/drawable-nodpi/khlink_logo.png" alt="khLink" width="112" />
@@ -15,7 +17,7 @@ Approve, answer, send new instructions. You're away from the desk, and the work 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078d4)
 ![E2EE](https://img.shields.io/badge/E2EE-XChaCha20--Poly1305-111827)
 
-[简体中文](README.md) · **English** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+[简体中文](README.zh-CN.md) · **English** · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
 **[⬇️ Download khLink](https://github.com/khscience/khlink-releases/releases/latest)** · [Website](https://khsci.com/khlink/) · [Tutorial](https://khsci.com/khlink/tutorial)
 
@@ -138,9 +140,9 @@ Skydive is OpenAI's desktop assistant: it listens, sees the screen and operates 
 1. Have Skydive working on the Windows PC, and update khLink on both the PC and the phone. Windows only for now; Mac isn't supported yet.
 2. That is all you need for watching the screen. To talk from the phone, get the free virtual audio cable VB-CABLE from the [VB-Audio site](https://vb-audio.com/Cable/): unzip it, right-click `VBCABLE_Setup_x64.exe`, choose "Run as administrator", click Install Driver, then restart the PC.
 3. In Windows "Settings → System → Sound", set the input device to **CABLE Output**, and pick **CABLE Output** as the microphone in Skydive. Other apps that use the default microphone follow this change; switch it back whenever you need your usual one.
-4. Tap **Skydive** in the phone's session list. In the window that opens on the PC, compare the six-digit code, pick the screen to share, turn on control, voice and **记住这台手机** (remember this phone) as you like, then click **允许共享** (allow sharing).
-5. Windows asks once whether to allow "khLink · Skydive 开麦助手" (the microphone helper). Click Yes. It asks only once per PC, and every phone can use it afterwards.
-6. Tap **开启语音** (turn on voice) on the phone. When it shows **正在听音** (listening), start talking.
+4. Tap **Skydive** in the phone's session list. In the window that opens on the PC, compare the six-digit code, pick the screen to share, turn on control, voice and **Remember this phone** as you like, then click **Share screen**.
+5. If you want to start the PC mic remotely, review the **Mic helper** prompt in Windows. Check the phone and sharing permissions before allowing it.
+6. Tap **Start voice** on the phone. When it shows **Listening**, start talking.
 
 While sharing, other windows and notifications on that screen are visible on the phone too. Skydive usage counts against your own OpenAI account. Full details: [Skydive guide (Chinese)](docs/zh-CN/skydive-remote-probe.md).
 
@@ -172,8 +174,8 @@ Try the QR direct link first for free. If you're often away and have a server of
 ### QR direct link
 
 1. Install khLink on the PC and the phone.
-2. Open the desktop console on the PC and click **二维码直连** (QR direct link).
-3. On the phone's sign-in page tap **扫描电脑二维码** (scan the PC's QR code).
+2. Open the desktop console on the PC and click **Direct pairing** and then **Generate QR code**.
+3. On the phone's sign-in page tap **Scan PC QR code**.
 
 The two set up an encrypted channel over WebRTC, and messages, approvals and files travel straight between phone and PC. On the same Wi-Fi or phone hotspot they connect peer to peer, which is the most reliable; on different networks traffic goes through a Cloudflare temporary tunnel (cloudflared ships with the installer, no account needed). Each QR code works once and is valid for five minutes. Details: **[Direct connection](docs/zh-CN/direct-connection.md)**.
 
@@ -196,7 +198,7 @@ node fengzhu-connect\src\cli.js setup --server https://bridge.example.com/fengzh
 powershell -ExecutionPolicy Bypass -File ops\install-connector.ps1 -EnableAutoStart
 ```
 
-On the phone's sign-in page tap **使用自己的服务器** (use my own server) and enter the address and password. Full guide: **[Self-hosting](docs/zh-CN/self-hosting.md)**.
+On the phone's sign-in page tap **Use my own server** and enter the address and password. Full guide: **[Self-hosting](docs/zh-CN/self-hosting.md)**.
 
 ### Our server
 
@@ -258,7 +260,7 @@ The software is free and the source is public; personal and noncommercial use is
 <details>
 <summary><b>Is 300 MB of free traffic enough? What happens when it runs out?</b></summary>
 
-For sending instructions and reading replies, 300 MB a month is usually enough; syncing very long conversations or transferring files often uses it up faster. The **我** (Me) page in the app shows how much you've used this month, and you're reminded at 80% and when it's used up. After that you can still sign in and view what's already on the phone; only remote actions are paused until the 1st of next month (Beijing time). The QR direct link and your own server are not affected.
+For sending instructions and reading replies, 300 MB a month is usually enough; syncing very long conversations or transferring files often uses it up faster. The **Me** page in the app shows how much you've used this month, and you're reminded at 80% and when it's used up. After that you can still sign in and view what's already on the phone; only remote actions are paused until the 1st of next month (Beijing time). The QR direct link and your own server are not affected.
 </details>
 
 <details>
@@ -349,6 +351,8 @@ The terms in `docs/kh-link-*.md` apply only to the official service and the offi
 ## Acknowledgements
 
 khLink is built on [Tauri](https://tauri.app), [NestJS](https://nestjs.com), [Jetpack Compose](https://developer.android.com/compose), [libsodium](https://libsodium.org) and [werift](https://github.com/shinyoshiaki/werift-webrtc).
+
+> **English branch** · See [setup and current limitations](README.md) before installing. The release links, screenshots, pricing and CI status below refer to upstream khLink. Build this branch to get the translated controls.
 
 <div align="center">
 

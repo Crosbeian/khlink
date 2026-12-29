@@ -70,8 +70,8 @@ internal fun SkyListEntry(style: SkyEntryStyle, active: Boolean, enabled: Boolea
         .clip(RoundedCornerShape(12.dp))
         .clickable(enabled = enabled, role = Role.Button, onClick = open)
         .semantics {
-            contentDescription = "Skydive 远程桌面"
-            if (active) stateDescription = "共享中，点击恢复"
+            contentDescription = SkyStrings.desktop
+            if (active) stateDescription = SkyStrings.sharingHint
         }, contentAlignment = Alignment.Center) {
         val glyph: @Composable () -> Unit = {
             Icon(Icons.AutoMirrored.Filled.ScreenShare, null, Modifier.size(if (label) 18.dp else 21.dp), tint = tint)
@@ -116,11 +116,11 @@ internal fun SkyRestoreButton(position: MutableState<Offset>, microphone: Boolea
             }
             .clickable(role = Role.Button, onClick = restore)
             .semantics {
-                contentDescription = "恢复 Skydive 远程桌面"
+                contentDescription = SkyStrings.restore
                 stateDescription = when {
-                    streaming -> "正在传音"
-                    microphone -> "语音连接中"
-                    else -> "共享中"
+                    streaming -> SkyStrings.transmitting
+                    microphone -> SkyStrings.connectingVoice
+                    else -> SkyStrings.sharing
                 }
             }, contentAlignment = Alignment.Center) {
             Icon(Icons.Default.DesktopWindows, null, Modifier.size(24.dp), tint = Color.White)
@@ -140,8 +140,8 @@ internal fun SkyHeader(name: String, connected: Boolean, pending: Boolean, close
     Row(Modifier.fillMaxWidth().padding(start = 3.dp, end = 12.dp, top = 4.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = close) {
-            if (connected) Icon(Icons.Default.RadioButtonChecked, "最小化远程桌面", Modifier.size(23.dp))
-            else Icon(Icons.Default.Close, "关闭远程桌面", Modifier.size(22.dp))
+            if (connected) Icon(Icons.Default.RadioButtonChecked, SkyStrings.minimise, Modifier.size(23.dp))
+            else Icon(Icons.Default.Close, SkyStrings.close, Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f).padding(end = 6.dp)) {
             Text("Skydive", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-.45).sp)
@@ -158,16 +158,17 @@ internal fun SkyHeader(name: String, connected: Boolean, pending: Boolean, close
             contentPadding = PaddingValues(horizontal = 10.dp)) {
             Icon(Icons.Default.StopCircle, null, Modifier.size(17.dp))
             Spacer(Modifier.width(5.dp))
-            Text(if (connected) "断开共享" else "取消连接", fontSize = 13.sp)
+            Text(if (connected) SkyStrings.stopSharing else SkyStrings.cancelConnection, fontSize = 13.sp)
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SkyMetrics(viaAccount: Boolean, frameMs: Long, seconds: Int) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable fun Stat(icon: ImageVector, text: String) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, Modifier.size(14.dp), tint = c.onSurfaceVariant)
@@ -175,18 +176,18 @@ internal fun SkyMetrics(viaAccount: Boolean, frameMs: Long, seconds: Int) {
                 Text(text, fontSize = 12.sp, color = c.onSurfaceVariant, maxLines = 1)
             }
         }
-        Stat(Icons.Default.SignalCellularAlt, if (viaAccount) "账号中转" else "直连")
-        Stat(Icons.Default.Image, "画面 $frameMs ms")
-        if (seconds > 0) Stat(Icons.Default.Timer, "共享剩余 ${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}")
-        else Stat(Icons.Default.LightMode, "手机常亮")
+        Stat(Icons.Default.SignalCellularAlt, if (viaAccount) SkyStrings.relay else SkyStrings.direct)
+        Stat(Icons.Default.Image, SkyStrings.latency(frameMs))
+        if (seconds > 0) Stat(Icons.Default.Timer, SkyStrings.timeLeft(seconds))
+        else Stat(Icons.Default.LightMode, SkyStrings.awake)
     }
 }
 
 @Composable
 private fun VoiceGlyph(meter: SkyMeter, live: Boolean, pending: Boolean, enabled: Boolean) {
     val c = MaterialTheme.colorScheme
-    val pulse = if (live) rememberInfiniteTransition(label = "麦克风").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1650, easing = FastOutSlowInEasing)), label = "呼吸") else null
+    val pulse = if (live) rememberInfiniteTransition(label = SkyStrings.microphone).animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1650, easing = FastOutSlowInEasing)), label = SkyStrings.pulse) else null
     Box(Modifier.size(50.dp), contentAlignment = Alignment.Center) {
         if (live) Canvas(Modifier.fillMaxSize()) {
             val phase = pulse?.value ?: 0f
@@ -208,9 +209,9 @@ private fun VoiceGlyph(meter: SkyMeter, live: Boolean, pending: Boolean, enabled
 
 @Composable
 private fun VoiceWave(meter: SkyMeter, modifier: Modifier) {
-    val transition = rememberInfiniteTransition(label = "实时音量")
+    val transition = rememberInfiniteTransition(label = SkyStrings.volume)
     val phase = transition.animateFloat(0f, 1f,
-        infiniteRepeatable(tween(2100, easing = LinearEasing)), label = "听音")
+        infiniteRepeatable(tween(2100, easing = LinearEasing)), label = SkyStrings.wave)
     Canvas(modifier) {
         val levels = meter.levels
         val width = size.width / levels.size
@@ -240,27 +241,27 @@ internal fun SkyVoiceDock(ready: Boolean, talking: Boolean, live: Boolean, meter
         Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(when {
-                active -> "正在听音"
-                talking && retry > 0 -> "正在重连 · $retry/3"
-                talking -> "正在连接"
-                ready -> "语音"
-                else -> "语音未连接"
+                active -> SkyStrings.listening
+                talking && retry > 0 -> SkyStrings.reconnecting(retry)
+                talking -> SkyStrings.connecting
+                ready -> SkyStrings.voice
+                else -> SkyStrings.voiceOff
             }, color = ink, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             if (active) VoiceWave(meter, Modifier.fillMaxWidth().height(if (compact) 15.dp else 23.dp))
-            else if (!compact && (!ready || retry > 0 || talking)) Text(if (retry > 0) "连接恢复后请重说刚才的话" else note,
+            else if (!compact && (!ready || retry > 0 || talking)) Text(if (retry > 0) SkyStrings.repeat else note,
                 color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         if (ready || talking) {
-            val label = when { active -> "传音中 · 关闭"; retry > 0 -> "取消重连"; talking -> "连接中 · 取消"; else -> "开启语音" }
-            Box(Modifier.heightIn(min = 46.dp).semantics { contentDescription = label }
+            val label = when { active -> SkyStrings.stopVoice; retry > 0 -> SkyStrings.cancelRetry; talking -> SkyStrings.cancelVoice; else -> SkyStrings.startVoice }
+            Box(Modifier.heightIn(min = 48.dp).semantics { contentDescription = label }
                 .clip(CircleShape).clickable(role = Role.Button, onClick = onToggle), contentAlignment = Alignment.Center) {
                 Row(Modifier.background(if (active) Color.White.copy(alpha = .13f) else c.primary, CircleShape)
-                    .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (active) {
                         Icon(Icons.Default.MicOff, null, Modifier.size(16.dp), tint = Color.White)
                         Spacer(Modifier.width(5.dp))
                     }
-                    Text(if (active) "关闭" else if (talking) "取消" else "开启语音",
+                    Text(if (active) SkyStrings.stopVoice else if (talking) SkyStrings.cancel else SkyStrings.startVoice,
                         fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = if (active) Color.White else c.onPrimary)
                 }
             }

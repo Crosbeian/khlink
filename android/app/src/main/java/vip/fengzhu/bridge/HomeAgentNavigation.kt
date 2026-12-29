@@ -21,9 +21,9 @@ fun computerPresence(phoneHasNetwork: Boolean, lastSeen: Long?, now: Long): Comp
     else -> ComputerPresence.Offline
 }
 fun computerPresenceLabel(presence: ComputerPresence): String = when (presence) {
-    ComputerPresence.Online -> "在线"
-    ComputerPresence.Offline -> "离线"
-    ComputerPresence.Unknown -> "状态待确认"
+    ComputerPresence.Online -> "Online"
+    ComputerPresence.Offline -> "Offline"
+    ComputerPresence.Unknown -> "Unknown"
 }
 
 /** Adds the Hermes tab: replaces Antigravity, else takes a free slot; a full set of others is left as chosen. */

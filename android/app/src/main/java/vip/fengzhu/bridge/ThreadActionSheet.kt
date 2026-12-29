@@ -97,7 +97,7 @@ internal fun ThreadActionSheet(
             add(
                 PrimaryActionTile(
                     icon = Icons.Default.PushPin,
-                    label = if (thread.pinned) "取消置顶" else "置顶对话",
+                    label = if (thread.pinned) "Unpin" else "Pin chat",
                     highlighted = thread.pinned,
                     onClick = { haptics.tick(); togglePin() },
                 ),
@@ -107,7 +107,7 @@ internal fun ThreadActionSheet(
             add(
                 PrimaryActionTile(
                     icon = Icons.Default.Edit,
-                    label = "重命名",
+                    label = "Rename",
                     onClick = { haptics.tick(); rename() },
                 ),
             )
@@ -116,8 +116,8 @@ internal fun ThreadActionSheet(
             add(
                 PrimaryActionTile(
                     icon = Icons.Default.Archive,
-                    label = if (thread.archived) "取消归档" else "归档",
-                    sublabel = if (!thread.archived && tab == "antigravity") "仅本机" else null,
+                    label = if (thread.archived) "Unarchive" else "Archive",
+                    sublabel = if (!thread.archived && tab == "antigravity") "Local only" else null,
                     onClick = { haptics.tick(); archive() },
                 ),
             )
@@ -129,8 +129,8 @@ internal fun ThreadActionSheet(
             add(
                 SecondaryActionRow(
                     icon = Icons.Default.PushPin,
-                    title = "选择要置顶的会话",
-                    subtitle = "批量管理桌面置顶列表",
+                    title = "Choose pinned chats",
+                    subtitle = "Manage pinned chats on the PC",
                     onClick = { haptics.tick(); it() },
                 ),
             )
@@ -139,8 +139,8 @@ internal fun ThreadActionSheet(
             add(
                 SecondaryActionRow(
                     icon = Icons.Default.Face,
-                    title = "更换会话头像",
-                    subtitle = "仅在这台手机上显示",
+                    title = "Change chat picture",
+                    subtitle = "Only visible on this phone",
                     onClick = { haptics.tick(); it() },
                 ),
             )
@@ -149,8 +149,8 @@ internal fun ThreadActionSheet(
             add(
                 SecondaryActionRow(
                     icon = Icons.Default.Checklist,
-                    title = "多选管理",
-                    subtitle = "批量归档或整理多个对话",
+                    title = "Select chats",
+                    subtitle = "Archive or organise several chats",
                     onClick = { haptics.tick(); it() },
                 ),
             )
@@ -159,8 +159,8 @@ internal fun ThreadActionSheet(
             add(
                 SecondaryActionRow(
                     icon = Icons.AutoMirrored.Filled.Sort,
-                    title = "恢复默认排序",
-                    subtitle = "清除当前列表的手动拖动顺序",
+                    title = "Reset order",
+                    subtitle = "Clear manual sorting for this list",
                     tint = p.accent,
                     onClick = { haptics.tick(); resetOrder() },
                 ),
@@ -207,7 +207,7 @@ internal fun ThreadActionSheet(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = thread.title.ifBlank { "未命名任务" },
+                                text = thread.title.ifBlank { "Untitled task" },
                                 color = p.ink,
                                 fontSize = 15.5.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -269,13 +269,13 @@ internal fun ThreadActionSheet(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = when (tab) {
-                                    "dsh" -> "重命名与置顶会同步到 DSH 桌面端"
-                                    "hermes" -> "重命名与置顶会同步到 Hermes"
-                                    else -> "重命名与置顶会同步到电脑端（窗口将短暂切到前台）"
+                                    "dsh" -> "Pins and names sync with DSH Desktop."
+                                    "hermes" -> "Pins and names sync with Hermes."
+                                    else -> "Pins and names sync to the PC. The app briefly comes to the front."
                                 },
                                 color = p.muted,
                                 fontSize = 11.5.sp,
-                                maxLines = 1,
+                                maxLines = 3,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -440,7 +440,7 @@ internal fun ThreadActionSheet(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "取消",
+                        "Cancel",
                         color = p.muted,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Medium,
@@ -452,10 +452,10 @@ internal fun ThreadActionSheet(
 }
 
 private fun threadActionStatusBadge(thread: ThreadSummary, status: String, p: KhPalette): Pair<String, Color>? = when {
-    thread.archived -> "已归档" to p.muted
-    isWaitingThreadStatus(status) -> "等待回复" to p.warm
-    isRunningThreadStatus(status) || status.contains("mobile_running", true) -> "运行中" to p.warm
-    isBackgroundTaskStatus(status) -> "后台运行中" to Color(0xFF0284C7)
-    thread.pinned -> "已置顶" to p.accent
+    thread.archived -> "Archived" to p.muted
+    isWaitingThreadStatus(status) -> "Awaiting reply" to p.warm
+    isRunningThreadStatus(status) || status.contains("mobile_running", true) -> "Running" to p.warm
+    isBackgroundTaskStatus(status) -> "Background" to Color(0xFF0284C7)
+    thread.pinned -> "Pinned" to p.accent
     else -> null
 }

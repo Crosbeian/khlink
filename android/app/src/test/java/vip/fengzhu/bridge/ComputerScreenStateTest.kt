@@ -21,9 +21,9 @@ class ComputerScreenStateTest {
         assertEquals(false, selectedComputerScreen("one", screens)?.locked)
         assertEquals(true, selectedComputerScreen("two", screens)?.locked)
         assertNull(selectedComputerScreen("unknown", screens))
-        assertTrue(computerScreenSettingText(state, true).contains("等待电脑确认"))
-        assertTrue(computerScreenSettingText(state.copy(wakeError = true), true).contains("未能应用"))
-        assertTrue(computerScreenSettingText(state.copy(wakeActive = true), true).contains("已开启"))
-        assertTrue(computerScreenSettingText(state, false).contains("未连接"))
+        assertTrue(computerScreenSettingText(state, true).contains("Waiting for PC confirmation"))
+        assertTrue(computerScreenSettingText(state.copy(wakeError = true), true).contains("Could not apply"))
+        assertTrue(computerScreenSettingText(state.copy(wakeActive = true), true).contains("On"))
+        assertTrue(computerScreenSettingText(state, false).contains("offline"))
     }
 }
